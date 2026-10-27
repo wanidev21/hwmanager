@@ -92,10 +92,12 @@ hwmanager/
 
 ## Firestore 컬렉션
 customers, projects, assets, tickets(+ logs 하위: 진행 기록), kb_articles,
+tickets 처리 흐름 필드: symptom(증상) · case_no/case_opened/case_vendor(로그 접수·벤더 케이스, 처음 입력 시 '접수'→'진행중') · analysis(분석 결과) · action_plan(조치 계획) · action(조치 결과) — 상세의 단계 표시(접수→로그 수집·케이스→분석·조치 계획→부품·작업 일정(동시 진행, 한 단계)→완료)는 이 필드와 연결된 parts·jobs로 계산, status 값(접수/진행중/보류/완료)은 그대로. 케이스 없이 분석을 정리하면 케이스 단계는 '건너뜀'. 정리 칸 저장·부품 단계(parts.js)·연결 작업 등록/변경/완료(jobs.html)는 티켓 logs에 내용까지 자동 기록 → 직접 남기는 기록 종류는 점검·고객연락·메모만. 완료는 조치 결과(action)가 있어야 — 비어 있으면 조치 결과 입력 후 이어서 완료
+
 audit_logs(변경 이력, 추가 전용), config/access(허용 계정),
 jobs(작업 일정: date·time·customer/asset/ticket 연결·status 예정/완료/취소, items 맵 {id:{text,due_days,done,order}} — 체크는 `items.<id>.done` 필드 단위 갱신),
 job_templates(준비 템플릿: name, items[{text, due_days}], 비어 있으면 jobs.html의 기본 템플릿 사용·첫 저장 시 함께 저장),
-parts(부품·RMA: ticket_id·customer_id·asset_id 연결, status 요청/입고/교체/반납/종결, dates{단계:날짜}, 반납 기한=dates.교체+return_days, return_required=false면 교체→종결),
+parts(부품·RMA: ticket_id·customer_id·asset_id 연결, status 요청/입고/교체/반납/종결, dates{단계:날짜}, kind used/unused/doa — Used=교체 후 불량 반납, Unused·DOA=입고 후 교체 없이 반납(dates.판정 기준 기한), DOA는 같은 부품 재요청 기록(doa_of) 자동 생성. 판정 시점은 보통 작업 당일 — jobs.html에서 작업 완료 시 연결 티켓의 입고 부품마다 '부품 결과'(교체 완료·미사용·DOA + S/N) 입력(`Parts.applyResult`), 이어서 펌웨어 확인. 부품 카드의 입고 단계 버튼(교체·Unused·DOA)은 예외용(입고 검수 불량 등). 작업 상세에 연결 부품·미입고 경고 표시. 반납 기한=dates.교체(또는 판정)+return_days, return_required=false면 교체→종결. 단계가 바뀌면 연결 티켓 logs에 자동 기록),
 internal_assets, tech_domains, tech_topics, tech_notes, releases,
 delivery_notes(asset_ids·asset_items: 연결 장비 색인 — 장비 이력에서 array-contains 조회), delivery_items(asset_ids·asset_hosts: 품목이 들어간 장비, PC 편집 화면 '장비' 칸에서 연결), calendar_events, users
 
@@ -138,6 +140,10 @@ customers → projects (customer_id) → assets (customer_id, project_id)
 
 ## 모바일
 - PWA로 통일 (2026-10 결정). 예전 Capacitor 앱 `C:\waniwani\Claude\HWManagerMobile`(이메일 로그인, 구버전 포크)은 더 이상 개발하지 않음
+- **PC와 폰은 성격이 다름 (2026-10-28)**: 같은 데이터, 다른 첫 화면·배치
+  - 폰 = 현장 도구(나·오늘·이 장비): 홈 '내 작업 · 오늘/내일'(담당자 = 로그인 이름, 없으면 팀 작업 — 장비 IP·BMC IP·위치·다음 준비 항목), 먼저 확인, 장비 검색. 홈·장비·장애 화면 오른쪽 아래 '+ 장애' 버튼(index.html `qi-modal`: 장비 검색 → 장애 티켓 등록 창을 그 장비로)
+  - 폰 더보기 = 아래에서 올라오는 시트(사이드바를 CSS로 바꿈, 하단 탭과 겹치는 메뉴 숨김, 캘린더 포함 `.nav-mobile-only`)
+  - PC = 관리 도구: 홈은 진행중 장애 표(경과일) · 다가오는 작업 · 고객사별 현황표(장비·진행중 장애·RMA·7일 내 작업·워런티 만료)
 
 ## 모바일 설치 안내
 - PC 사이드바 "📱 모바일 설치" → `static/icons/install-qr.svg` (배포 주소 QR, segno로 생성). 주소가 바뀌면 QR 재생성

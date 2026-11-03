@@ -79,6 +79,97 @@
   .td-related-item:hover { background:var(--surface-2); }
   .td-related-item span:first-of-type { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   .tk-host { display:block; font-family:var(--font-mono); font-size:11px; color:var(--text-hint); font-weight:400; }
+
+  /* ── PC: 상세를 열면 목록은 좁게(제목·상태), 상세는 넓게 ── */
+  @media (min-width:1101px) {
+    .ticket-layout.detail-open .ticket-list-col { flex:0 0 330px; }
+    .ticket-layout.detail-open .ticket-detail-col { flex:1; width:auto; min-width:0; }
+    .ticket-layout.detail-open #ticket-tbody td:nth-child(n+3):not(:nth-child(4)),
+    .ticket-layout.detail-open .ticket-list-col thead th:nth-child(n+3):not(:nth-child(4)) { display:none; }
+    .ticket-layout.detail-open #ticket-tbody td:nth-child(2) { max-width:220px !important; }
+  }
+  @media (min-width:769px) and (max-width:1100px) {
+    .ticket-layout.detail-open .ticket-list-col { display:none; }
+    .ticket-layout.detail-open .ticket-detail-col { flex:1; width:auto; }
+  }
+
+  /* ── 상세: 머리 · 처리 단계 · 다음 할 일 ── */
+  .td-title { font-size:18px; font-weight:700; line-height:1.4; margin-bottom:10px; letter-spacing:-0.01em; }
+  .td-meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px 16px; font-size:13px; margin-bottom:14px; }
+  .td-meta > div > span:first-child { display:block; font-size:11px; color:var(--text-hint); margin-bottom:2px; }
+  .td-asset-sub { display:block; font-style:normal; font-family:var(--font-mono); font-size:11px; color:var(--text-sub); margin-top:2px; }
+  .td-steps { list-style:none; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); border:1px solid var(--ink); background:var(--surface); margin:0 0 10px; padding:0; }
+  .td-step { padding:8px 10px; border-left:1px solid var(--border); min-width:0; }
+  .td-step:first-child { border-left:none; }
+  .s-label { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; }
+  .s-no { width:18px; height:18px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; border:1px solid var(--ink); background:var(--surface); }
+  .s-sub { display:block; font-size:11px; color:var(--text-sub); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:14px; }
+  .td-step.done .s-no { background:var(--ink); color:var(--bg); }
+  .td-step.cur { background:var(--primary-light); box-shadow:inset 0 -3px 0 var(--primary); }
+  .td-step.cur .s-no { background:var(--primary); color:#111111; border-color:#111111; }
+  .td-step.skip { color:var(--text-hint); }
+  .td-step.skip .s-no { border-style:dashed; border-color:var(--text-hint); }
+  .td-next { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; background:var(--surface-2); border:1px solid var(--border); font-size:13px; margin-bottom:10px; }
+  .td-next-label { font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; padding:2px 6px; background:var(--primary); color:#111111; }
+  .td-next-text { flex:1; min-width:200px; }
+  .td-next-btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .td-status { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--text-sub); }
+  .td-status > span { margin-right:4px; }
+
+  /* ── 상세 본문: 왼쪽 정리 칸(번호 순) / 오른쪽 진행 기록 (넓은 화면). 폰은 진행 기록이 먼저 ── */
+  .td-grid { display:flex; flex-direction:column; gap:18px; margin-top:16px; }
+  /* 정리 칸이 주, 진행 기록은 이력 확인용 좁은 칸 */
+  @media (min-width:1280px) { .td-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(260px,1fr); align-items:start; } }
+  .tl-head small { font-size:11px; font-weight:400; color:var(--text-hint); margin-left:4px; }
+  .td-log .tl-text { font-size:12px; }
+  @media (max-width:768px) {
+    .td-steps { grid-template-columns:repeat(3, minmax(0,1fr)); }
+    .td-step:nth-child(4) { border-left:none; }
+    .td-step:nth-child(n+4) { border-top:1px solid var(--border); }
+    .td-form-row { grid-template-columns:minmax(0,1fr); }
+  }
+  .td-log .tl-head { margin-top:0; }
+  .td-log .tl-compose { margin-top:0; margin-bottom:12px; }
+  .td-sec { border:1px solid var(--ink); background:var(--surface); margin-bottom:10px; }
+  .td-sec.cur { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); }
+  .td-sec-head { display:flex; align-items:center; gap:8px; min-height:38px; padding:4px 8px 4px 10px; border-bottom:1px solid var(--border); background:var(--surface-2); }
+  .td-sec-head h4 { flex:1; font-size:13px; font-weight:700; }
+  .td-no { width:20px; height:20px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; border:1px solid var(--ink); background:var(--surface); }
+  .td-sec.done .td-no { background:var(--ink); color:var(--bg); }
+  .td-sec.cur .td-no { background:var(--primary); color:#111111; }
+  .td-sec-body { padding:10px 12px; }
+  .td-sec-body .pt-card:first-child { margin-top:0; }
+  .td-sec-body .td-related-item { margin:0 -12px; }
+  .td-sec-body .td-related-item:first-child { margin-top:-10px; border-top:none; }
+  .td-sec-body .td-related-item:last-child { margin-bottom:-10px; }
+  .td-text { font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
+  .td-from-log { color:var(--text-sub); margin-bottom:8px; }
+  .td-from-log span { display:block; font-size:11px; color:var(--text-hint); margin-top:2px; }
+  .td-empty { width:100%; text-align:left; background:none; border:1px dashed var(--border); padding:10px; color:var(--text-sub); font:inherit; font-size:13px; cursor:pointer; }
+  .td-empty:hover { border-color:var(--ink); color:var(--text); }
+  .td-hint { font-size:12px; color:var(--text-hint); line-height:1.5; }
+  .td-kv { display:grid; grid-template-columns:90px 1fr; gap:6px 10px; font-size:13px; margin:0; }
+  .td-kv dt { font-size:12px; color:var(--text-sub); }
+  .td-kv dd { margin:0; }
+  .td-form { display:flex; flex-direction:column; gap:8px; }
+  .td-form label > span { display:block; font-size:12px; font-weight:600; color:var(--text-sub); margin-bottom:4px; }
+  .td-form-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:8px; }
+  .td-form-foot { display:flex; justify-content:flex-end; gap:6px; }
+  .td-related-head { background:var(--surface-2) !important; color:var(--text) !important; border-bottom:1px solid var(--border); }
+
+  /* ── 등록 창: 장비 검색 ── */
+  .tk-combo { position:relative; }
+  .tk-combo-box { position:relative; }
+  .tk-combo-box input { font-family:var(--font-mono); padding-right:34px; }
+  .tk-combo-box input::placeholder { font-family:var(--font-body); }
+  .tk-combo-clear { position:absolute; right:2px; top:50%; transform:translateY(-50%); width:32px; height:32px; border:none; background:none; color:var(--text-sub); font-size:18px; cursor:pointer; }
+  .tk-combo-list { position:absolute; left:0; right:0; top:100%; z-index:20; max-height:280px; overflow-y:auto; background:var(--surface); border:1px solid var(--ink); border-top:none; box-shadow:4px 4px 0 rgba(17,17,17,0.15); }
+  .tk-combo-item { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border-bottom:1px solid var(--border); cursor:pointer; }
+  .tk-combo-item.sel, .tk-combo-item:hover { background:var(--primary-light); }
+  .tk-combo-host { font-family:var(--font-mono); font-size:13px; font-weight:600; }
+  .tk-combo-meta { font-size:11px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tk-combo-more { padding:8px 10px; font-size:12px; color:var(--text-hint); }
+
 </style>
 
 <div id="stat-grid"></div>
@@ -142,10 +233,16 @@
       <div class="form-group"><label class="form-label">제목 *</label><input type="text" class="form-input" id="f-title" placeholder="장애 내용 요약"></div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">고객사</label>
-          <select class="form-select" id="f-customer" onchange="tkFillAssets()"><option value="">선택 안 함</option></select>
+          <select class="form-select" id="f-customer" onchange="tkCustomerChanged()"><option value="">선택 안 함</option></select>
         </div>
-        <div class="form-group"><label class="form-label">장비</label>
-          <select class="form-select" id="f-asset" onchange="tkAssetPicked()"><option value="">선택 안 함</option></select>
+        <div class="form-group tk-combo"><label class="form-label" for="f-asset-q">장비</label>
+          <input type="hidden" id="f-asset">
+          <div class="tk-combo-box">
+            <input type="text" class="form-input" id="f-asset-q" placeholder="Hostname · S/N · IP 일부 입력" autocomplete="off" autocapitalize="off" spellcheck="false"
+                   oninput="tkComboInput()" onfocus="tkComboInput()" onkeydown="tkComboKey(event)" onblur="setTimeout(tkComboClose, 150)">
+            <button type="button" class="tk-combo-clear" id="f-asset-clear" onclick="tkPickAsset('')" aria-label="장비 선택 해제" style="display:none;">×</button>
+          </div>
+          <div class="tk-combo-list" id="f-asset-list" style="display:none;"></div>
         </div>
       </div>
       <div class="form-row">
@@ -167,12 +264,10 @@
         <label class="form-label">완료일</label>
         <input type="date" class="form-input" id="f-completed-at">
       </div>
-      <!-- 예전 방식(증상·조치 칸)으로 작성된 티켓을 수정할 때만 표시. 새 티켓은 진행 기록으로 -->
-      <div id="legacy-fields" style="display:none;">
-        <div class="form-group"><label class="form-label">증상 (예전 기록)</label><textarea class="form-textarea" id="f-symptom" rows="3"></textarea></div>
-        <div class="form-group"><label class="form-label">조치내용 (예전 기록)</label><textarea class="form-textarea" id="f-action" rows="3"></textarea></div>
+      <div class="form-group"><label class="form-label">증상</label>
+        <textarea class="form-textarea" id="f-symptom" rows="3" placeholder="대략적인 증상 (예: 부팅 중 PSOD, iDRAC에 DIMM A3 경고) — 자세한 경과는 진행 기록에"></textarea>
       </div>
-      <div id="new-hint" class="text-hint" style="font-size:12px;font-weight:600;">등록 후 진행 기록에 증상·점검·조치 내용을 시간순으로 남기세요.</div>
+      <div id="new-hint" class="text-hint" style="font-size:12px;font-weight:600;">등록 후 상세에서 로그·케이스 오픈 → 분석·조치 계획 → 부품(RMA) → 작업 일정 순으로 진행합니다.</div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal()">취소</button>
@@ -306,7 +401,7 @@ function tkFiltered() {
   const cf = document.getElementById('filter-customer').value;
   const yf = document.getElementById('filter-year').value;
   return allTickets.filter(t =>
-    (!q || [t.title, ticketCusts[t.customer_id], t.assignee, t.symptom, t.action, tkHost(t.asset_id, t), (t.log_keys || []).join(' ')]
+    (!q || [t.title, ticketCusts[t.customer_id], t.assignee, t.symptom, t.action, t.case_no, t.analysis, t.action_plan, tkHost(t.asset_id, t), (t.log_keys || []).join(' ')]
       .some(v => String(v ?? '').toLowerCase().includes(q))) &&
     (!sf || (sf === '처리중' ? t.status !== '완료' : t.status===sf)) &&
     (!pf || t.priority===pf) &&
@@ -333,7 +428,9 @@ function renderTickets() {
 }
 
 // 진행 기록 종류 (자동: 등록·상태)
-const TL_TYPES = ['증상', '점검', '조치', '벤더', '부품', '고객연락', '메모'];
+// 직접 남기는 기록은 단계 칸에 담기지 않는 것만 (증상·케이스·분석·계획·부품·작업·조치는 자동 기록)
+const TL_TYPES = ['점검', '고객연락', '메모'];
+const TL_OLD_TYPES = ['증상', '조치', '벤더', '부품'];   // 예전 기록 수정용
 const TL_HINTS = {
   '증상': '예: 부팅 중 PSOD 발생, iDRAC에 메모리 경고',
   '점검': '예: HDD fail 확인 (Slot 3)',
@@ -374,7 +471,7 @@ function tlDur(ms) {
 function tlAllLogs(t) {
   const created = tlDate(t.created_at);
   const list = [...tlLogs];
-  if (created) list.push({ id: '_created', type: '등록', text: '티켓 등록', at: created, auto: true, by_name: t.created_by_name || '' });
+  if (created) list.push({ id: '_created', type: '등록', text: t.symptom ? `티켓 등록\n증상: ${t.symptom}` : '티켓 등록', at: created, auto: true, by_name: t.created_by_name || '' });
   return list.sort((a, b) => (tlDate(a.at) || 0) - (tlDate(b.at) || 0));
 }
 
@@ -407,10 +504,21 @@ function showDetail(id, scroll) {
   // 같은 티켓의 실시간 갱신이면 정보 영역만 다시 그림 (입력 중인 기록이 지워지지 않도록)
   if (tlTicketId !== id || !document.getElementById('td-info')) {
     if (tlStop) tlStop();
-    tlTicketId = id; tlLogs = []; tlEditingId = null;
+    tlTicketId = id; tlLogs = []; tlEditingId = null; tdEditing = null;
     document.getElementById('detail-panel').innerHTML = `
       <div id="td-info"></div>
-      <div class="tl-compose">
+      <div class="td-grid">
+      <div class="td-flow" id="td-flow"></div>
+      <div class="td-log">
+      <div class="tl-head">
+        <span>진행 기록 <small>자동 기록</small></span>
+        <span class="flex gap-1">
+          <button class="btn btn-sm" id="tl-memo-btn" onclick="tlToggleCompose()">${FS.icon('plus', 14)} 메모</button>
+          <button class="btn btn-sm" onclick="tlCopyReport()" title="보고용 복사">${FS.icon('copy', 14)} 복사</button>
+        </span>
+      </div>
+      <!-- 직접 쓰는 기록은 드묾 (단계 칸·부품·작업이 자동 기록) → '+ 메모'를 누를 때만 -->
+      <div class="tl-compose" id="tl-compose" style="display:none;">
         <div class="tl-types" id="tl-types"></div>
         <div class="tl-parts" id="tl-parts" style="display:none;">
           <input type="text" class="form-input" id="tl-pn" placeholder="P/N" autocomplete="off">
@@ -424,11 +532,9 @@ function showDetail(id, scroll) {
           <button class="btn btn-primary btn-sm" id="tl-save" onclick="tlAdd()">${FS.icon('plus', 14)} 기록</button>
         </div>
       </div>
-      <div class="tl-head">
-        <span>진행 기록</span>
-        <button class="btn btn-sm" onclick="tlCopyReport()">${FS.icon('copy', 14)} 보고용 복사</button>
+      <div id="td-timeline" class="tl-list"></div>
       </div>
-      <div id="td-timeline" class="tl-list"></div>`;
+      </div>`;
     tlRenderTypes();
     tlStop = FS.watch([[`tickets/${id}/logs`]], ([logs]) => {
       if (tlTicketId !== id) return;
@@ -453,15 +559,89 @@ function closeTicketDetail() {
   tlStop = null; tlTicketId = null; ticketSelectedId = null;
 }
 
+// ── 처리 흐름: 접수 → 로그·케이스 오픈 → 분석·조치 계획 → 부품(RMA) → 작업 일정 → 완료 ──
+// 단계는 티켓·부품·작업 데이터로 계산 (상태 값은 접수/진행중/보류/완료 그대로 — 목록·배지·엑셀과 호환)
+let tdEditing = null;   // 지금 수정 중인 칸 ('symptom' | 'case' | 'analysis' | 'plan' | 'result')
+const TD_FIELD = { symptom: 'symptom', analysis: 'analysis', plan: 'action_plan', result: 'action' };
+const TD_LABEL = { symptom: '증상', case: '로그·케이스 오픈', analysis: '분석 결과', plan: '조치 계획', result: '조치 결과' };
+
+function tdLinked(t) {
+  return {
+    parts: ticketParts.filter(p => p.ticket_id === t.id),
+    jobs: ticketJobs.filter(j => j.ticket_id === t.id && (j.status || '예정') !== '취소'),
+  };
+}
+function tdSteps(t) {
+  const { parts, jobs } = tdLinked(t);
+  const closed = t.status === '완료';
+  const PART_DONE = ['교체', '반납', '종결'];
+  const nextJob = jobs.filter(j => (j.status || '예정') === '예정').sort((a, b) => (a.date || '').localeCompare(b.date || ''))[0];
+  const minStage = parts.length ? Parts.STAGES[Math.min(...parts.map(p => Math.max(0, Parts.STAGES.indexOf(p.status || '요청'))))] : '';
+  const steps = [
+    { k: 'symptom', label: '접수', done: true, sub: FS.formatDate(t.created_at) },
+    // 벤더 케이스가 필요 없는 장애(재장착 등)도 있으므로, 케이스 없이 분석을 정리했으면 건너뛴 것으로
+    { k: 'case', label: '로그 수집·케이스', done: !!(t.case_no || t.case_opened),
+      skip: !(t.case_no || t.case_opened) && !!(t.analysis || t.action_plan), sub: t.case_no || (t.analysis || t.action_plan ? '벤더 케이스 없음' : '') },
+    { k: 'analysis', label: '분석·조치 계획', done: !!(t.analysis && t.action_plan), sub: t.action_plan ? '계획 있음' : t.analysis ? '분석만' : '' },
+    // 부품(RMA)과 작업 일정은 함께 진행 (배송 중 고객과 일정 조율) → 한 단계. 둘 다 끝나야 완료
+    // 부품은 교체(또는 Unused·DOA 판정)까지 되면 끝 — 불량 반납은 티켓 완료 뒤에도 부품·RMA 화면에서 추적
+    { k: 'hw', label: '부품·작업 일정', skip: !parts.length && !jobs.length,
+      done: (parts.length || jobs.length) > 0 && parts.every(p => PART_DONE.includes(p.status) || (Parts.kindOf(p) !== 'used' && (p.status || '요청') !== '요청'))
+            && jobs.every(j => j.status === '완료'),
+      sub: [parts.length && `부품 ${parts.length}건·${minStage}`, nextJob && `작업 ${(nextJob.date || '').slice(5).replace('-', '.')}`].filter(Boolean).join(' · ') || '필요 시' },
+    { k: 'done', label: '완료', done: closed, sub: closed ? FS.formatDate(t.completed_at) : '' },
+  ];
+  // 완료된 티켓은 남은 단계가 없음. 아니면 '건너뛸 수 있는' 단계를 빼고 첫 미완료 단계가 지금 단계
+  const cur = closed ? null : steps.find(s => !s.done && !s.skip);
+  steps.forEach(s => { s.cur = s === cur; });
+  return steps;
+}
+function tdNextHtml(t, steps) {
+  const cur = steps.find(s => s.cur);
+  if (!cur) return '';
+  const id = t.id;
+  const { parts, jobs } = tdLinked(t);
+  const NEXT = {
+    case: ['로그를 받아 벤더 케이스를 열고 케이스 번호를 기록하세요 (벤더 케이스가 필요 없으면 바로 분석 결과로)',
+           `<button class="btn btn-primary btn-sm" onclick="tdEdit('case')">케이스 입력</button><button class="btn btn-sm" onclick="tdEdit('analysis')">분석 결과 입력</button>`],
+    analysis: [t.analysis ? '분석 결과에 따른 조치 계획(Action plan)을 정리하세요' : '분석 결과와 조치 계획(Action plan)을 정리하세요',
+               `<button class="btn btn-primary btn-sm" onclick="tdEdit('${t.analysis ? 'plan' : 'analysis'}')">${t.analysis ? '조치 계획 입력' : '분석 결과 입력'}</button>`],
+    hw: (() => {
+      const planned = jobs.some(j => (j.status || '예정') === '예정');
+      const waitIn = parts.find(x => (x.status || '요청') === '요청');
+      const arrived = parts.find(x => (x.status || '요청') === '입고' && Parts.kindOf(x) === 'used');
+      if (waitIn) return [`부품 <b>${FS.esc(waitIn.name || '')}</b> 입고 대기 — 받으면 입고 처리하세요${planned ? '' : ' (배송 중에 고객과 작업 일정을 잡아 두면 좋습니다)'}`,
+                          `<button class="btn btn-sm" onclick="tdScroll('parts')">부품 보기</button>${planned ? '' : `<button class="btn btn-sm" onclick="tkPlanJob('${id}')">${FS.icon('plus', 14)} 작업 일정</button>`}`];
+      if (arrived && !planned) return [`부품 <b>${FS.esc(arrived.name || '')}</b> 입고됨 — 고객과 작업 일정을 잡으세요`,
+                          `<button class="btn btn-primary btn-sm" onclick="tkPlanJob('${id}')">${FS.icon('plus', 14)} 작업 일정</button>`];
+      if (arrived) return ['작업 당일, 작업 일정에서 완료할 때 부품 결과(교체·미사용·DOA)를 입력하세요',
+                          `<button class="btn btn-sm" onclick="tdScroll('job')">작업 보기</button>`];
+      return [jobs.some(j => (j.status || '예정') === '예정') ? '고객과 확정한 일정에 작업하고, 끝나면 작업 일정에서 완료 처리하세요' : '고객과 작업 일정을 잡으세요',
+              `<button class="btn btn-sm" onclick="tdScroll('job')">작업 보기</button>${!jobs.length ? `<button class="btn btn-sm" onclick="tkPlanJob('${id}')">${FS.icon('plus', 14)} 작업 일정</button>` : ''}`];
+    })(),
+    done: [parts.length || jobs.length ? '모든 단계가 끝났으면 조치 결과를 정리하고 완료 처리하세요'
+                                       : 'H/W 교체가 필요하면 부품·작업 일정을 추가하고, 아니면 조치 결과를 정리해 완료 처리하세요',
+           `${!parts.length ? `<button class="btn btn-sm" onclick="tkAddPart('${id}')">${FS.icon('plus', 14)} 부품</button>` : ''}
+            ${!jobs.length ? `<button class="btn btn-sm" onclick="tkPlanJob('${id}')">${FS.icon('plus', 14)} 작업 일정</button>` : ''}
+            <button class="btn btn-primary btn-sm" onclick="changeStatus('${id}','완료')">${t.action ? '완료 처리' : '조치 결과 정리 → 완료'}</button>`],
+  };
+  const [text, btns] = NEXT[cur.k] || ['', ''];
+  return `<div class="td-next"><span class="td-next-label">다음</span><span class="td-next-text">${text}</span><span class="td-next-btns">${btns}</span></div>`;
+}
+
 function tlRenderInfo() {
   const id = tlTicketId;
   const t = allTickets.find(x => x.id === id);
   const box = document.getElementById('td-info');
   if (!t || !box) return;
+  const a = ticketAssets.find(x => x.id === t.asset_id);
+  const host = tkHost(t.asset_id, t);
+  const steps = tdSteps(t);
   box.innerHTML = `
     <div class="flex-between mb-2">
       <div class="flex gap-2">
         <span class="badge ${STATUS_BADGE[t.status||'접수']||'badge-gray'}">${FS.esc(t.status||'접수')}</span>
+        ${t.priority ? `<span class="badge ${PRIORITY_BADGE[t.priority]||'badge-gray'}">${FS.esc(t.priority)}</span>` : ''}
         ${tlElapsed(t) ? `<span class="td-elapsed">${FS.esc(tlElapsed(t))}</span>` : ''}
       </div>
       <div class="flex gap-1">
@@ -470,89 +650,186 @@ function tlRenderInfo() {
         <button class="btn btn-ghost btn-sm" onclick="closeTicketDetail()" aria-label="닫기">${FS.icon('close', 16)}</button>
       </div>
     </div>
-    <h3 style="font-size:16px;font-weight:700;margin-bottom:12px;line-height:1.4;">${FS.esc(t.title||'')}</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:12px;">
-      <div><span class="text-hint">고객사</span><br>${FS.esc(ticketCusts[t.customer_id]||'-')}</div>
-      <div><span class="text-hint">장비</span><br>${ticketAssets.some(a => a.id === t.asset_id) ? `<span class="td-asset" onclick="tkOpenAsset('${t.asset_id}')">${FS.esc(tkHost(t.asset_id, t))}</span>` : FS.esc(tkHost(t.asset_id, t) || '-')}</div>
-      <div><span class="text-hint">담당자</span><br>${FS.esc(t.assignee||'-')}</div>
-      <div><span class="text-hint">우선순위</span><br>${t.priority ? `<span class="badge ${PRIORITY_BADGE[t.priority]||'badge-gray'}">${FS.esc(t.priority)}</span>` : '-'}</div>
-      <div><span class="text-hint">등록일</span><br>${FS.formatDate(t.created_at)||'-'}</div>
-      ${t.completed_at?`<div><span class="text-hint">완료일</span><br><span style="color:var(--success);font-weight:600;">${FS.formatDate(t.completed_at)||'-'}</span></div>`:''}
+    <h3 class="td-title">${FS.esc(t.title||'')}</h3>
+    <div class="td-meta">
+      <div><span>고객사</span>${FS.esc(ticketCusts[t.customer_id]||'-')}</div>
+      <div><span>장비</span>${a ? `<span class="td-asset" onclick="tkOpenAsset('${t.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}
+        ${a && (a.serial || a.ip_address || a.bmc_ip) ? `<em class="td-asset-sub">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</em>` : ''}</div>
+      <div><span>담당</span>${FS.esc(t.assignee||'-')}</div>
+      <div><span>등록</span>${FS.formatDate(t.created_at)||'-'}${t.completed_at ? ` → <b style="color:var(--success);">${FS.formatDate(t.completed_at)} 완료</b>` : ''}</div>
     </div>
-    ${t.symptom?`<div class="mb-2"><div class="text-hint" style="font-size:11px;font-weight:700;margin-bottom:4px;">증상</div><p style="font-size:13px;white-space:pre-wrap;line-height:1.6;">${FS.esc(t.symptom)}</p></div>`:''}
-    ${t.action?`<div class="mb-2"><div class="text-hint" style="font-size:11px;font-weight:700;margin-bottom:4px;">조치내용 (최종)</div><p style="font-size:13px;white-space:pre-wrap;line-height:1.6;">${FS.esc(t.action)}</p></div>`:''}
-    <div class="mt-3">
-      <label class="form-label">상태 변경</label>
-      <div class="flex gap-1" style="flex-wrap:wrap;">
-        ${['접수','진행중','보류','완료'].map(s=>`
-          <button class="btn btn-sm ${t.status===s?'btn-primary':''}" onclick="changeStatus('${id}','${s}')">${s}</button>
-        `).join('')}
-      </div>
-    </div>
-    ${tkPartsHtml(t)}
-    ${tkJobsHtml(t)}
-    ${tkRelatedHtml(t)}`;
+    <ol class="td-steps">${steps.map((s, i) => `
+      <li class="td-step${s.done ? ' done' : ''}${s.cur ? ' cur' : ''}${s.skip && !s.done ? ' skip' : ''}">
+        <span class="s-label"><span class="s-no">${i + 1}</span>${s.label}</span>
+        <span class="s-sub">${FS.esc(s.sub || '')}</span>
+      </li>`).join('')}</ol>
+    ${tdNextHtml(t, steps)}
+    <div class="td-status">
+      <span>상태</span>
+      ${['접수','진행중','보류','완료'].map(s => `<button class="btn btn-sm ${t.status===s?'btn-primary':''}" onclick="changeStatus('${id}','${s}')">${s}</button>`).join('')}
+    </div>`;
+  tdRenderFlow(t, steps);
+}
+
+// 왼쪽 정리 칸: ① 증상 ② 로그·케이스 ③ 분석 결과 ④ 조치 계획 ⑤ 부품 ⑥ 작업 일정 ⑦ 조치 결과 (+ 같은 장비의 장애)
+function tdRenderFlow(t, steps) {
+  const box = document.getElementById('td-flow');
+  if (!box) return;
+  // 수정 중인 입력값 보존 (실시간 갱신으로 다시 그려도 지워지지 않도록)
+  const keep = [...box.querySelectorAll('[id^="td-e-"]')].map(el => [el.id, el.value]);
+  const stepOf = k => steps.find(s => s.k === k) || {};
+  const cls = k => (stepOf(k).cur ? ' cur' : '') + (stepOf(k).done && k !== 'symptom' ? ' done' : '');
+
+  const head = (no, title, key, btn = '') => `<div class="td-sec-head"><span class="td-no">${no}</span><h4>${title}</h4>${btn}</div>`;
+  const editBtn = key => tdEditing === key ? '' : `<button class="btn btn-ghost btn-sm" onclick="tdEdit('${key}')">${FS.icon('edit', 14)} 수정</button>`;
+  const formFoot = key => `<div class="td-form-foot"><button class="btn btn-sm" onclick="tdEditing=null;tdCompleteAfter=null;tlRenderInfo()">취소</button><button class="btn btn-primary btn-sm" onclick="tdSave('${key}')">${key === 'result' && tdCompleteAfter === t.id ? '저장하고 완료' : '저장'}</button></div>`;
+  const textSec = (no, key, title, placeholder, empty, extra = '') => {
+    const v = t[TD_FIELD[key]] || '';
+    const body = tdEditing === key
+      ? `<div class="td-form"><textarea class="form-textarea" id="td-e-${key}" rows="4" placeholder="${placeholder}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')tdSave('${key}')">${FS.esc(v)}</textarea>${formFoot(key)}</div>`
+      : v ? `<div class="td-text">${FS.esc(v)}</div>` : `${extra}<button class="td-empty" onclick="tdEdit('${key}')">+ ${empty}</button>`;
+    return `<section class="td-sec${key === 'plan' ? cls('analysis') : key === 'analysis' ? cls('analysis') : ''}" id="td-sec-${key}">${head(no, title, key, v ? editBtn(key) : '')}<div class="td-sec-body">${body}</div></section>`;
+  };
+
+  // ① 증상: 따로 정리한 게 없으면 진행 기록의 '증상'을 참고로 보여 줌
+  const symLogs = tlLogs.filter(l => l.type === '증상' && l.text).sort((a, b) => (tlDate(a.at) || 0) - (tlDate(b.at) || 0));
+  const symHint = !t.symptom && symLogs.length
+    ? `<div class="td-text td-from-log">${symLogs.slice(0, 3).map(l => FS.esc(l.text)).join('\n')}<span>진행 기록의 증상</span></div>` : '';
+
+  // ② 로그·케이스 오픈
+  const hasCase = !!(t.case_no || t.case_opened || t.case_vendor);
+  const caseBody = tdEditing === 'case'
+    ? `<div class="td-form">
+        <div class="td-form-row">
+          <label><span>케이스·SR 번호</span><input type="text" class="form-input pt-mono" id="td-e-case_no" value="${FS.esc(t.case_no || '')}" placeholder="예: Dell SR 123456789" autocomplete="off" spellcheck="false"></label>
+          <label><span>오픈일</span><input type="date" class="form-input" id="td-e-case_opened" value="${FS.esc(t.case_opened || FS.localDate())}"></label>
+        </div>
+        <label><span>벤더 · 담당 엔지니어</span><input type="text" class="form-input" id="td-e-case_vendor" value="${FS.esc(t.case_vendor || '')}" placeholder="예: Dell TSR 김OO / 로그: TSR 수집 완료"></label>
+        ${formFoot('case')}
+      </div>`
+    : hasCase ? `<dl class="td-kv">
+        <dt>케이스 번호</dt><dd class="pt-mono" style="user-select:all;">${FS.esc(t.case_no || '-')}</dd>
+        <dt>오픈일</dt><dd>${FS.formatDate(t.case_opened) || '-'}</dd>
+        ${t.case_vendor ? `<dt>벤더·담당</dt><dd>${FS.esc(t.case_vendor)}</dd>` : ''}
+      </dl>` : `<button class="td-empty" onclick="tdEdit('case')">+ 로그를 받아 케이스를 열었으면 케이스 번호 입력</button>`;
+
+  const { parts, jobs } = tdLinked(t);
+  box.innerHTML =
+    textSec(1, 'symptom', '증상', '대략적인 증상 (예: 부팅 중 PSOD, iDRAC에 DIMM A3 경고)', '증상 정리', symHint) +
+    `<section class="td-sec${cls('case')}" id="td-sec-case">${head(2, '로그 수집 · 케이스 오픈', 'case', hasCase ? editBtn('case') : '')}<div class="td-sec-body">${caseBody}</div></section>` +
+    textSec(3, 'analysis', '분석 결과', '로그 분석 결과·원인 (예: DIMM A3 UCE — 메모리 불량)', '분석 결과 입력') +
+    textSec(4, 'plan', '조치 계획 (Action plan)', '예: DIMM A3 교체 → 메모리 테스트 → 서비스 투입', '조치 계획 입력') +
+    `<section class="td-sec${cls('hw')}" id="td-sec-parts">${head(5, `부품 (RMA)${parts.length ? ' ' + parts.length + '건' : ''}`, 'parts',
+        `<button class="btn btn-sm" onclick="tkAddPart('${t.id}')">${FS.icon('plus', 14)} 부품</button>`)}<div class="td-sec-body">${tkPartsBody(parts)}</div></section>` +
+    `<section class="td-sec${cls('hw')}" id="td-sec-job">${head(6, `작업 일정${jobs.length ? ' ' + jobs.length + '건' : ''}`, 'job',
+        `<button class="btn btn-sm" onclick="tkPlanJob('${t.id}')">${FS.icon('plus', 14)} 작업 일정</button>`)}<div class="td-sec-body">${tkJobsBody(t)}</div></section>` +
+    textSec(7, 'result', '조치 결과', '최종 조치 내용 (예: DIMM A3 교체 후 72시간 이상 없음)', '조치 결과 정리 (완료 보고용)') +
+    tkRelatedHtml(t);
+
+  keep.forEach(([i, v]) => { const el = document.getElementById(i); if (el) el.value = v; });
+}
+
+function tdEdit(key) {
+  tdEditing = key;
+  tlRenderInfo();
+  const el = document.querySelector(`#td-sec-${key} textarea, #td-sec-${key} input`);
+  if (el) { FS.scrollToEl(el.closest('.td-sec'), 'nearest'); el.focus(); }
+}
+function tdScroll(key) {
+  const el = document.getElementById('td-sec-' + key);
+  if (el) FS.scrollToEl(el, 'nearest');
+}
+
+// 정리 칸 저장. 케이스를 처음 열면 진행 기록에 남기고 '접수' → '진행중'
+function tdSave(key) {
+  const id = tlTicketId;
+  const t = allTickets.find(x => x.id === id);
+  if (!t) return;
+  const val = i => (document.getElementById(i)?.value || '').trim();
+  const before = { ...t };
+  const data = key === 'case'
+    ? { case_no: val('td-e-case_no'), case_opened: val('td-e-case_opened'), case_vendor: val('td-e-case_vendor') }
+    : { [TD_FIELD[key]]: val('td-e-' + key) };
+  FS.updateNow('tickets', id, data);   // 오프라인이어도 바로 반영
+  Object.assign(t, data);
+  FS.audit('수정', '티켓', id, t.title, TD_LABEL[key]);
+  const LOG_TYPE = { symptom: '증상', case: '벤더', analysis: '분석', plan: '계획', result: '조치' };
+  if (key === 'case') {
+    tlIndex(id, [data.case_no]);
+    const info = [data.case_vendor, data.case_no].filter(Boolean).join(' · ');
+    const changed = ['case_no', 'case_opened', 'case_vendor'].some(f => (before[f] || '') !== data[f]);
+    if (data.case_no && !before.case_no) tdAutoLog(id, '벤더', `케이스 오픈 — ${info}`);
+    else if (changed && info) tdAutoLog(id, '벤더', `케이스 정보 수정 — ${info}`);
+  } else {
+    const f = TD_FIELD[key];
+    if (data[f] && data[f] !== (before[f] || '')) tdAutoLog(id, LOG_TYPE[key], `${TD_LABEL[key]}${before[f] ? ' (수정)' : ''}\n${data[f]}`);
+  }
+  tdEditing = null;
+  // 케이스를 열면 '접수' → '진행중'. 완료 대기 중이던 조치 결과를 저장하면 이어서 완료
+  if (key === 'case' && data.case_no && !before.case_no && (t.status || '접수') === '접수') { changeStatus(id, '진행중'); return; }
+  if (key === 'result' && tdCompleteAfter === id && data.action) { tdCompleteAfter = null; changeStatus(id, '완료'); return; }
+  tlRenderInfo();
+  Toast.success(`${TD_LABEL[key]} 저장`);
+}
+let tdCompleteAfter = null;   // 조치 결과를 정리하면 완료 처리할 티켓
+function tdAutoLog(ticketId, type, text) {
+  tlLogsRef(ticketId).add({
+    type, text, at: firebase.firestore.Timestamp.now(),
+    ...tlAuthor(), auto: true,
+    created_at: firebase.firestore.FieldValue.serverTimestamp(),
+  }).catch(e => console.warn('자동 기록 실패', e));
 }
 
 // ── 부품·RMA: 이 티켓의 교체 부품. 카드 아래 버튼 한 번으로 다음 단계 (static/js/parts.js) ──
 let ticketParts = [];
-function tkPartsHtml(t) {
-  const list = ticketParts.filter(p => p.ticket_id === t.id)
-    .sort((a, b) => Parts.isOpen(b) - Parts.isOpen(a) || (a.created_at?.seconds || 0) - (b.created_at?.seconds || 0));
-  return `<div class="td-related">
-    <div class="td-related-head">
-      <span>부품·RMA ${list.length ? list.length + '건' : ''}</span>
-      <button class="btn btn-sm" onclick="tkAddPart('${t.id}')">${FS.icon('plus', 14)} 부품 추가</button>
-    </div>
-    ${list.map(p => {
-      const due = Parts.due(p);
-      const n = Parts.next(p);
-      const meta = [p.pn && 'P/N ' + p.pn, p.case_no && 'RMA ' + p.case_no, p.old_sn && '불량 ' + p.old_sn].filter(Boolean).join(' · ');
-      return `<div class="pt-card${due?.cls === 'over' ? ' over' : ''}">
-        <div class="pt-card-body" onclick="Parts.openModal('${p.id}', null, ticketParts)">
-          <div class="pt-card-main">
-            <span class="pt-card-name">${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
-            ${meta ? `<span class="pt-card-meta">${FS.esc(meta)}</span>` : ''}
-          </div>
-          <div class="pt-card-side">
-            <span class="pt-stage">${FS.esc(p.status || '요청')}</span>
-            ${Parts.stepsHtml(p)}
-            ${due ? `<span class="pt-due ${due.cls}">${due.text}</span>` : ''}
-          </div>
+function tkPartsBody(list) {
+  list = [...list].sort((a, b) => Parts.isOpen(b) - Parts.isOpen(a) || (a.created_at?.seconds || 0) - (b.created_at?.seconds || 0));
+  if (!list.length) return '<div class="td-hint">H/W 교체가 필요하면 부품을 추가하세요 — P/N·FRU·RMA 번호와 입고·교체·반납 단계를 관리합니다</div>';
+  return list.map(p => {
+    const due = Parts.due(p);
+    const n = Parts.next(p);
+    const meta = [p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru, p.case_no && 'RMA ' + p.case_no, p.old_sn && '불량 ' + p.old_sn].filter(Boolean).join(' · ');
+    return `<div class="pt-card${due?.cls === 'over' ? ' over' : ''}">
+      <div class="pt-card-body" onclick="Parts.openModal('${p.id}', null, ticketParts)">
+        <div class="pt-card-main">
+          <span class="pt-card-name">${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
+          ${meta ? `<span class="pt-card-meta">${FS.esc(meta)}</span>` : ''}
         </div>
-        ${n ? `<button class="pt-next" onclick="Parts.advance('${p.id}', ticketParts)">${FS.icon('check', 16)} ${n} 처리 <span class="text-hint" style="font-weight:600;">— ${Parts.STAGE_HINT[n]}</span></button>` : ''}
-      </div>`;
-    }).join('')}
-  </div>`;
+        <div class="pt-card-side">
+          <span class="pt-stage">${FS.esc(Parts.label(p))}</span>
+          ${Parts.stepsHtml(p)}
+          ${due ? `<span class="pt-due ${due.cls}">${due.text}</span>` : ''}
+        </div>
+      </div>
+      ${Parts.actionsHtml(p, 'ticketParts')}
+    </div>`;
+  }).join('');
 }
 function tkAddPart(ticketId) {
   const t = allTickets.find(x => x.id === ticketId);
   if (!t) return;
   Parts.openModal(null, { ticket_id: t.id, ticket_title: t.title || '', customer_id: t.customer_id || '',
                           asset_id: t.asset_id || '', asset_host: tkHost(t.asset_id, t) || '' }, ticketParts);
+  // RMA 번호는 티켓의 케이스(SR) 번호와 다른 경우가 많아 미리 채우지 않음
 }
 
 // ── 작업 일정 (부품 교체 방문 등): 이 티켓으로 잡은 작업과 준비 진행 ──
-function tkJobsHtml(t) {
+function tkJobsBody(t) {
   const jobs = ticketJobs.filter(j => j.ticket_id === t.id)
     .sort((a, b) => ((a.status || '예정') !== '예정') - ((b.status || '예정') !== '예정') || (a.date || '').localeCompare(b.date || ''));
+  if (!jobs.length) return '<div class="td-hint">현장 작업이 필요하면 고객과 일정을 잡으세요 — 준비 체크리스트가 함께 만들어집니다</div>';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dday = ds => { const d = Math.round((new Date(ds + 'T00:00:00') - today) / 86400000); return d === 0 ? 'D-DAY' : d < 0 ? `D+${-d}` : `D-${d}`; };
-  return `<div class="td-related">
-    <div class="td-related-head">
-      <span>작업 일정 ${jobs.length ? jobs.length + '건' : ''}</span>
-      <button class="btn btn-sm" onclick="tkPlanJob('${t.id}')">${FS.icon('plus', 14)} 작업 일정 잡기</button>
-    </div>
-    ${jobs.map(j => {
-      const items = Object.values(j.items || {});
-      const st = j.status || '예정';
-      return `<div class="td-related-item" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
-        <span>${FS.esc(j.title || '')}<span class="tk-host">${FS.esc(j.date || '')}${j.time ? ' ' + FS.esc(j.time) : ''}${items.length ? ` · 준비 ${items.filter(i => i.done).length}/${items.length}` : ''}</span></span>
-        <span class="badge ${st === '예정' ? 'badge-warning' : 'badge-gray'}">${st === '예정' && j.date ? dday(j.date) : FS.esc(st)}</span>
-      </div>`;
-    }).join('')}
-  </div>`;
+  return jobs.map(j => {
+    const items = Object.values(j.items || {});
+    const st = j.status || '예정';
+    return `<div class="td-related-item" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
+      <span>${FS.esc(j.title || '')}<span class="tk-host">${FS.esc(j.date || '')}${j.time ? ' ' + FS.esc(j.time) : ''}${items.length ? ` · 준비 ${items.filter(i => i.done).length}/${items.length}` : ''}</span></span>
+      <span class="badge ${st === '예정' ? 'badge-warning' : 'badge-gray'}">${st === '예정' && j.date ? dday(j.date) : FS.esc(st)}</span>
+    </div>`;
+  }).join('');
 }
+
 function tkPlanJob(ticketId) {
   const t = allTickets.find(x => x.id === ticketId);
   if (!t) return;
@@ -570,26 +847,70 @@ function tkAssetInfo(assetId) {
   const a = ticketAssets.find(x => x.id === assetId);
   return a ? { asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' } : {};
 }
-function tkFillAssets(selected) {
-  const cid = document.getElementById('f-customer').value;
-  const sel = document.getElementById('f-asset');
-  const list = ticketAssets
-    .filter(a => !cid || a.customer_id === cid)
-    .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || ''));
-  FS.setOptions(sel, list.map(a => ({
-    value: a.id,
-    label: `${a.hostname || '-'}${a.serial ? ' · ' + a.serial : ''}${cid ? '' : ' (' + (ticketCusts[a.customer_id] || '-') + ')'}`,
-  })));
-  if (selected !== undefined) sel.value = selected || '';
+// 장비 선택: 장비가 수백 대여도 고르기 쉽도록 드롭다운 대신 검색 (Hostname·S/N·IP·BMC IP·모델 일부)
+let tkComboList = [], tkComboSel = 0;
+function tkAssetLabel(a) { return a ? `${a.hostname || '-'}${a.serial ? ' · ' + a.serial : ''}` : ''; }
+function tkSetAsset(id, fallbackLabel) {
+  const a = ticketAssets.find(x => x.id === id);
+  document.getElementById('f-asset').value = id || '';
+  document.getElementById('f-asset-q').value = a ? tkAssetLabel(a) : (id ? fallbackLabel || '' : '');
+  document.getElementById('f-asset-clear').style.display = id ? '' : 'none';
 }
-function tkAssetPicked() {
-  // 장비를 먼저 고르면 고객사 자동 지정
+function tkPickAsset(id) {
+  tkSetAsset(id);
+  tkComboClose();
+  const a = ticketAssets.find(x => x.id === id);
+  if (a && a.customer_id && document.getElementById('f-customer').value !== a.customer_id)
+    document.getElementById('f-customer').value = a.customer_id;   // 장비를 먼저 고르면 고객사 자동
+  if (!id) document.getElementById('f-asset-q').focus();
+}
+function tkCustomerChanged() {
+  const cid = document.getElementById('f-customer').value;
   const a = ticketAssets.find(x => x.id === document.getElementById('f-asset').value);
-  if (a && a.customer_id && document.getElementById('f-customer').value !== a.customer_id) {
-    document.getElementById('f-customer').value = a.customer_id;
-    tkFillAssets(a.id);
+  if (a && cid && a.customer_id !== cid) tkSetAsset('');   // 다른 고객사 장비는 해제
+}
+function tkComboInput() {
+  const inp = document.getElementById('f-asset-q');
+  const cur = ticketAssets.find(x => x.id === document.getElementById('f-asset').value);
+  if (cur && inp.value !== tkAssetLabel(cur)) tkSetAsset('');   // 고른 뒤 글자를 고치면 다시 검색
+  const q = (document.getElementById('f-asset').value ? '' : inp.value).trim().toLowerCase();
+  const cid = document.getElementById('f-customer').value;
+  const has = v => String(v ?? '').toLowerCase().includes(q);
+  const all = ticketAssets
+    .filter(a => (!cid || a.customer_id === cid) && (!q || has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model)))
+    .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }));
+  tkComboList = all.slice(0, 40);
+  tkComboSel = 0;
+  tkComboRender(all.length);
+}
+function tkComboRender(total) {
+  const box = document.getElementById('f-asset-list');
+  const cid = document.getElementById('f-customer').value;
+  box.style.display = '';
+  box.innerHTML = tkComboList.length ? tkComboList.map((a, i) => `
+    <div class="tk-combo-item${i === tkComboSel ? ' sel' : ''}" onmousedown="event.preventDefault();tkPickAsset('${a.id}')">
+      <span class="tk-combo-host">${FS.esc(a.hostname || '-')}</span>
+      <span class="tk-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip, cid ? '' : ticketCusts[a.customer_id]].filter(Boolean).join(' · '))}</span>
+    </div>`).join('') + (total > tkComboList.length ? `<div class="tk-combo-more">외 ${total - tkComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
+    : '<div class="tk-combo-more">일치하는 장비가 없습니다</div>';
+  box.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+}
+function tkComboKey(e) {
+  const box = document.getElementById('f-asset-list');
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (box.style.display === 'none') { tkComboInput(); return; }
+    tkComboSel = Math.max(0, Math.min(tkComboList.length - 1, tkComboSel + (e.key === 'ArrowDown' ? 1 : -1)));
+    tkComboRender(tkComboList.length);
+  } else if (e.key === 'Enter' && box.style.display !== 'none' && tkComboList[tkComboSel]) {
+    e.preventDefault();
+    tkPickAsset(tkComboList[tkComboSel].id);
+  } else if (e.key === 'Escape' && box.style.display !== 'none') {
+    e.stopPropagation();
+    tkComboClose();
   }
 }
+function tkComboClose() { document.getElementById('f-asset-list').style.display = 'none'; }
 function tkOpenAsset(assetId) {
   window.hwPageFilter = { page: 'customers', assetId };
   loadPage('customers');
@@ -654,7 +975,7 @@ function tlRenderTimeline() {
       return `<div class="tl-item t-${FS.esc(l.type)}">
         <div class="tl-edit">
           <div class="flex gap-1" style="flex-wrap:wrap;">
-            <select class="form-select" id="tl-e-type" style="width:auto;height:32px;">${TL_TYPES.map(ty => `<option${ty === l.type ? ' selected' : ''}>${ty}</option>`).join('')}</select>
+            <select class="form-select" id="tl-e-type" style="width:auto;height:32px;">${[...TL_TYPES, ...(TL_TYPES.includes(l.type) ? [] : [l.type])].map(ty => `<option${ty === l.type ? ' selected' : ''}>${FS.esc(ty)}</option>`).join('')}</select>
             <input type="datetime-local" class="form-input tl-when" id="tl-e-at" value="${tlLocalInput(tlDate(l.at) || new Date())}">
           </div>
           <div class="tl-parts">
@@ -715,8 +1036,17 @@ async function tlAdd() {
   textEl.value = '';
   if (isPart) { document.getElementById('tl-pn').value = ''; document.getElementById('tl-fru').value = ''; }
   if (when) tlToggleWhen();
-  textEl.focus();   // 같은 종류로 바로 다음 기록
+  tlToggleCompose(false);   // 기록하면 입력칸은 다시 접음
   if (!navigator.onLine) Toast.info('오프라인 — 연결되면 자동으로 저장됩니다');
+}
+
+function tlToggleCompose(open) {
+  const box = document.getElementById('tl-compose');
+  if (!box) return;
+  const show = open ?? box.style.display === 'none';
+  box.style.display = show ? '' : 'none';
+  document.getElementById('tl-memo-btn').classList.toggle('btn-primary', show);
+  if (show) document.getElementById('tl-text').focus();
 }
 
 // 티켓 검색용: 기록 내용·P/N·FRU를 티켓 문서에 모아 둠 (목록 검색에서 SR 번호·부품번호로 찾기)
@@ -776,6 +1106,9 @@ async function tlCopyReport() {
   const host = tkHost(t.asset_id, t), sn = a?.serial || t.asset_serial, model = a?.model || t.asset_model;
   if (host || sn || model) lines.push(`장비: ${[host, model, sn ? 'S/N ' + sn : ''].filter(Boolean).join(' · ')}`);
   if (t.symptom) lines.push('', '■ 증상', t.symptom);
+  if (t.case_no) lines.push('', '■ 벤더 케이스', [t.case_vendor, t.case_no, t.case_opened && `(${FS.formatDate(t.case_opened)} 오픈)`].filter(Boolean).join(' '));
+  if (t.analysis) lines.push('', '■ 분석 결과', t.analysis);
+  if (t.action_plan) lines.push('', '■ 조치 계획', t.action_plan);
   lines.push('', '■ 진행 경과');
   tlAllLogs(t).forEach(l => {
     const parts = [l.pn ? `P/N ${l.pn}` : '', l.fru ? `FRU ${l.fru}` : ''].filter(Boolean).join(', ');
@@ -803,6 +1136,13 @@ async function tlCopyReport() {
 async function changeStatus(id, status) {
   const cur = allTickets.find(x=>x.id===id);
   if (cur && cur.status === status) return;   // 같은 상태 재선택 시 완료일 덮어쓰기 방지
+  // 완료는 고객 보고 시점 — 조치 결과가 비어 있으면 먼저 정리하고, 저장하면 이어서 완료 (tdSave)
+  if (status === '완료' && cur && !cur.action && tlTicketId === id) {
+    tdCompleteAfter = id;
+    Toast.info('조치 결과를 정리하면 완료 처리됩니다');
+    tdEdit('result');
+    return;
+  }
   const today = FS.localDate();
   const updateData = {
     status,
@@ -844,27 +1184,23 @@ function openModal(id, prefill) {
     document.getElementById('edit-id').value=id;
     document.getElementById('f-title').value=t.title||'';
     document.getElementById('f-customer').value=t.customer_id||'';
-    tkFillAssets(t.asset_id || '');
+    tkSetAsset(t.asset_id || '', t.asset_host);
     document.getElementById('f-assignee').value=t.assignee||'';
     document.getElementById('f-priority').value=t.priority||'보통';
     document.getElementById('f-status').value=t.status||'접수';
     document.getElementById('f-completed-at').value=toDateInputVal(t.completed_at);
     document.getElementById('f-symptom').value=t.symptom||'';
-    document.getElementById('f-action').value=t.action||'';
-    const legacy = !!(t.symptom || t.action);
-    document.getElementById('legacy-fields').style.display = legacy ? '' : 'none';
     document.getElementById('new-hint').style.display = 'none';
   } else {
     document.getElementById('modal-title').textContent='티켓 등록';
     document.getElementById('edit-id').value='';
-    ['f-title','f-assignee','f-symptom','f-action','f-completed-at'].forEach(i=>document.getElementById(i).value='');
-    document.getElementById('legacy-fields').style.display = 'none';
+    ['f-title','f-assignee','f-symptom','f-completed-at'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('new-hint').style.display = '';
     setTimeout(() => document.getElementById('f-title').focus(), 50);
     document.getElementById('f-priority').value='보통';
     document.getElementById('f-status').value='접수';
     document.getElementById('f-customer').value=prefill?.customer_id||'';
-    tkFillAssets(prefill?.asset_id || '');
+    tkSetAsset(prefill?.asset_id || '');
     if (prefill?.assignee) document.getElementById('f-assignee').value = prefill.assignee;
     if (prefill?.asset_id) {
       const host = tkHost(prefill.asset_id);
@@ -889,12 +1225,8 @@ async function saveTicket() {
     assignee: document.getElementById('f-assignee').value.trim(),
     priority: document.getElementById('f-priority').value,
     status,
+    symptom: document.getElementById('f-symptom').value.trim(),
   };
-  // 예전 증상·조치 칸은 표시된 경우(예전 티켓 수정)에만 저장
-  if (document.getElementById('legacy-fields').style.display !== 'none') {
-    data.symptom = document.getElementById('f-symptom').value.trim();
-    data.action  = document.getElementById('f-action').value.trim();
-  }
   const id = document.getElementById('edit-id').value;
   if (status === '완료') {
     data.completed_at = document.getElementById('f-completed-at').value
@@ -918,14 +1250,13 @@ async function saveTicket() {
     if (!allTickets.some(x => x.id === newId))
       allTickets.unshift({id:newId, ...data, created_at: { toDate: () => new Date(), seconds: Date.now() / 1000 }});
     if (status !== '접수') tlAutoStatus(newId, '접수', status);   // 바로 진행중·완료로 등록한 경우도 기록
-    Toast.success('티켓이 등록되었습니다 — 진행 기록을 남겨 주세요');
+    Toast.success('티켓이 등록되었습니다 — 로그를 받아 케이스를 여는 것부터 진행하세요');
     closeModal();
     renderStats();
     renderTickets();
-    // 등록 직후: 상세(타임라인)를 열고 '증상' 기록부터
-    tlType = '증상';
+    // 등록 직후: 상세를 열어 처리 단계부터 (메모가 필요하면 '+ 메모')
+    tlType = '점검';
     showDetail(newId, true);
-    setTimeout(() => document.getElementById('tl-text')?.focus(), 100);
     return;
   }
   closeModal();
@@ -980,7 +1311,7 @@ async function exportTicketsXlsx(btn) {
     const partsOf = t => ticketParts.filter(x => x.ticket_id === t.id)
       .map(x => `${x.name || ''}${x.qty > 1 ? ' ×' + x.qty : ''}${x.pn ? ' (P/N ' + x.pn + ')' : ''} [${x.status || '요청'}]`).join(' / ');
 
-    const listRows = [['No', '등록일', '완료일', '처리일수', '고객사', '장비', 'S/N', '모델', '제목', '우선순위', '상태', '담당자', '증상', '조치 내용', '교체 부품']];
+    const listRows = [['No', '등록일', '완료일', '처리일수', '고객사', '장비', 'S/N', '모델', '제목', '우선순위', '상태', '담당자', '증상', '케이스 번호', '분석 결과', '조치 계획', '조치 내용', '교체 부품']];
     const logRows = [['No', '제목', '장비', '일시', '종류', '내용', 'P/N', 'FRU', '작성자']];
     list.forEach((t, i) => {
       const a = ticketAssets.find(x => x.id === t.asset_id);
@@ -988,7 +1319,7 @@ async function exportTicketsXlsx(btn) {
       listRows.push([i + 1, FS.formatDate(t.created_at), t.completed_at ? FS.formatDate(t.completed_at) : '', days(t),
         ticketCusts[t.customer_id] || '', host, a?.serial || t.asset_serial || '', a?.model || t.asset_model || '',
         t.title || '', t.priority || '', t.status || '접수', t.assignee || '',
-        texts(t, '증상', t.symptom), texts(t, '조치', t.action), partsOf(t)]);
+        texts(t, '증상', t.symptom), t.case_no || '', t.analysis || '', t.action_plan || '', texts(t, '조치', t.action), partsOf(t)]);
       logRows.push([i + 1, t.title || '', host, dt(tlDate(t.created_at)), '등록', '티켓 등록', '', '', t.created_by_name || '']);
       logsBy[t.id].forEach(l => logRows.push([i + 1, t.title || '', host, dt(tlDate(l.at)), l.type || '', l.text || '', l.pn || '', l.fru || '', l.by_name || '']));
     });

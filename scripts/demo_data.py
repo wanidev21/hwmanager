@@ -165,12 +165,14 @@ def seed_tickets(cust, asset):
     A = lambda h: {'asset_id': asset[h], 'asset_host': h}
     T = {}
 
-    def ticket(key, ck, host, title, priority, status, assignee, opened, logs, completed=None):
+    # flow: 처리 흐름 필드 (symptom·case_no·case_opened·case_vendor·analysis·action_plan·action) — 티켓 상세 단계 표시용
+    def ticket(key, ck, host, title, priority, status, assignee, opened, logs, completed=None, **flow):
         a = next(x for x in ASSETS if x[1] == host)
         data = {'title': title, 'customer_id': cust[ck], **A(host), 'asset_serial': a[3], 'asset_model': a[2],
                 'assignee': assignee, 'priority': priority, 'status': status,
                 'completed_at': d(completed) if completed is not None else None,
-                'log_keys': [l[2] for l in logs][:20]}
+                'log_keys': [l[2] for l in logs][:20],
+                **{k: (d(v) if k == 'case_opened' else v) for k, v in flow.items()}}
         tid = put('tickets', data, opened)
         for (day, hhmm, text, typ, *extra) in logs:
             h, m = map(int, hhmm.split(':'))
@@ -191,45 +193,63 @@ def seed_tickets(cust, asset):
         (-2, '14:30', 'nvidia-bug-report, SEL 로그 수집해 Supermicro RMA 접수 (SMC-RMA-2610-0571)', '벤더'),
         (-1, '16:20', 'H100 SXM5 모듈 RMA 승인 — 3~4영업일 내 입고 예정', '부품', me, '699-2G520-0200-030', 'GPU5'),
         (-1, '16:45', '고객: 교체 전까지 7GPU로 학습 계속 진행하기로 함', '고객연락'),
-    ])
+    ], symptom='학습 잡 중단, nvidia-smi에서 GPU#5 인식 안 됨 (재부팅 후 재현)',
+       case_no='SMC-RMA-2610-0571', case_opened=-2, case_vendor='Supermicro RMA · nvidia-bug-report·SEL 로그 제출',
+       analysis='Xid 79 반복 — GPU#5 SXM5 모듈 하드웨어 불량으로 판단 (벤더 확인)',
+       action_plan='GPU#5 모듈 RMA 교체 → DCGM 진단·NCCL 테스트 → 학습 잡 재투입')
     ticket('psu', 'hanbit', 'hb-cmp-04', 'hb-cmp-04 PSU#2 Failed — iDRAC 경고', '높음', '진행중', me, -3, [
         (-3, '07:50', 'iDRAC 알림: PSU 2 failed. 이중화로 서비스 영향 없음', '증상'),
         (-3, '09:30', 'iDRAC LC 로그 확인 — PSU2 입력 정상, 출력 fault. 케이블 재장착 후에도 동일', '점검'),
         (-3, '10:10', 'Dell 기술지원 접수, 교체 부품 발송 요청', '벤더'),
         (-1, '15:00', '교체 PSU 입고 (1400W)', '부품', me, '0H1VGC', 'PSU2'),
         (-1, '15:20', '고객 김도윤 과장: 오늘 22시 작업 승인', '고객연락'),
-    ])
+    ], symptom='iDRAC 알림 PSU 2 failed — 이중화로 서비스 영향 없음',
+       case_no='SR 198445012', case_opened=-3, case_vendor='Dell ProSupport · LC 로그 제출',
+       analysis='PSU2 입력 정상, 출력 fault — 케이블 재장착 후에도 동일 → PSU 불량',
+       action_plan='PSU2 핫스왑 교체 (22시 작업 창) → iDRAC 이중화 상태 확인')
     ticket('raid', 'daesung', 'ds-erp-db02', 'ds-erp-db02 RAID 가상 디스크 Degraded (Slot 4)', '높음', '완료', TEAM[1], -12, [
         (-12, '08:30', 'iLO: Logical drive 2 degraded, Bay 4 failed', '증상', TEAM[1]),
         (-12, '09:10', 'ssacli로 Bay 4 failed 확인, 핫스페어 없음', '점검', TEAM[1]),
         (-10, '14:00', '2.4TB SAS 디스크 핫스왑 교체, 리빌드 시작', '조치', TEAM[1]),
         (-9, '09:00', '리빌드 완료, 가상 디스크 Optimal', '조치', TEAM[1]),
         (-9, '09:05', '진행중 → 완료', '상태', TEAM[1]),
-    ], completed=-9)
+    ], completed=-9, symptom='iLO 알림: Logical drive 2 degraded (Bay 4)',
+       case_no='HPE 5079011236', case_opened=-12, case_vendor='HPE 기술지원 · AHS 로그 제출',
+       analysis='Bay 4 2.4TB SAS 디스크 failed, 핫스페어 없음', action_plan='Bay 4 핫스왑 교체 → 리빌드 확인',
+       action='Bay 4 디스크 교체, 리빌드 완료 — 가상 디스크 Optimal')
     ticket('ssd', 'daesung', 'ds-mes-01', 'ds-mes-01 OS 디스크 SMART 경고 (Wearout)', '높음', '진행중', TEAM[0], -16, [
         (-16, '10:00', 'iLO: Drive Bay 1 predictive failure (SSD wearout 98%)', '증상', TEAM[0]),
         (-14, '22:30', 'RAID1 한쪽 SSD 교체 완료, 리빌드 정상', '조치', TEAM[0]),
         (-13, '09:00', '불량 SSD 반납 필요 — HPE 반납 라벨 수령 대기', '부품', TEAM[0], 'P47808-B21', 'Bay1'),
-    ])
+    ], symptom='iLO: Drive Bay 1 predictive failure (SSD wearout 98%)',
+       case_no='HPE 5078812345', case_opened=-16, case_vendor='HPE 기술지원 · AHS 로그 제출',
+       analysis='OS RAID1 한쪽 SSD 수명 소진 — 예방 교체 대상', action_plan='Bay 1 SSD 교체 → 리빌드 확인 → 불량 SSD 반납')
     ticket('dimm', 'moa', 'moa-db-01', 'moa-db-01 메모리 CE 다수 발생 (DIMM A3)', '보통', '진행중', TEAM[1], -10, [
         (-10, '11:00', 'XCC 이벤트: DIMM A3 correctable error threshold', '증상', TEAM[1]),
         (-8, '22:00', '정기 점검 창에서 DIMM A3 교체 (64GB DDR5 RDIMM)', '조치', TEAM[1]),
         (-8, '22:40', '교체 후 메모리 테스트 통과, 2주 모니터링 후 종결 예정', '메모', TEAM[1]),
-    ])
+    ], symptom='XCC 이벤트: DIMM A3 correctable error threshold',
+       case_no='LNV-RMA-77120934', case_opened=-10, case_vendor='Lenovo 기술지원 · FFDC 로그 제출',
+       analysis='DIMM A3 CE 임계 초과 반복 — 메모리 모듈 불량', action_plan='DIMM A3 교체 → 메모리 테스트 → 2주 모니터링 후 종결')
     ticket('bmc', 'nuri', 'nuri-col-02', 'nuri-col-02 iDRAC 웹 접속 불가', '낮음', '보류', TEAM[2], -6, [
         (-6, '13:00', 'iDRAC 웹 응답 없음, ping은 정상', '증상', TEAM[2]),
         (-6, '13:40', 'racadm racreset은 OS 접근 필요 — 고객 일정 대기', '점검', TEAM[2]),
         (-5, '10:00', '진행중 → 보류', '상태', TEAM[2]),
-    ])
+    ], symptom='iDRAC 웹 응답 없음, ping은 정상',
+       analysis='iDRAC 서비스 hang 추정 — 벤더 케이스 없이 racreset으로 조치 가능',
+       action_plan='고객 일정 확보 후 OS에서 racadm racreset → 웹 접속 확인')
     ticket('me5', 'hanbit', 'hb-bkp-ctl-b', 'hb-bkp 컨트롤러 펌웨어 권고 업데이트 (Dell DSA)', '보통', '진행중', me, -7, [
         (-7, '10:00', 'Dell 보안 권고: ME5 펌웨어 ME5.1.2.0.1 업데이트 권장', '벤더'),
         (-6, '11:00', '고객과 작업 일정 협의 — 새벽 2시 작업 창 확보', '고객연락'),
-    ])
+    ], symptom='Dell 보안 권고(DSA): ME5 컨트롤러 펌웨어 업데이트 권장',
+       analysis='현재 ME5.1.1.0.5 — 권고 대상 버전', action_plan='ME5.1.2.0.1 업데이트, 컨트롤러 순차 재시작 (새벽 2시 작업 창)')
     ticket('ib', 'sejong', 'ib-sw-01', 'ib-sw-01 포트 17 링크 플래핑', '보통', '완료', me, -25, [
         (-25, '09:00', 'UFM 알림: 포트 17 link down/up 반복', '증상'),
         (-24, '15:00', '케이블 교체 (NDR OSFP 2m) 후 정상, BER 정상 범위', '조치', me, 'MCP4Y10-N002', ''),
         (-23, '09:00', '진행중 → 완료', '상태'),
-    ], completed=-23)
+    ], completed=-23, symptom='UFM 알림: 포트 17 link down/up 반복',
+       analysis='포트 17 NDR 케이블 불량 (반대편 포트 교차 시험으로 확인)', action_plan='OSFP 케이블 교체 → BER 확인',
+       action='NDR OSFP 2m 케이블 교체 후 링크 안정, BER 정상 범위')
     return T
 
 

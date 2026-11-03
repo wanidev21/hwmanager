@@ -848,6 +848,10 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
 .topbar-group { font-size:12px; font-weight:600; color:var(--text-hint); white-space:nowrap; }
 .topbar-page  { font-family:var(--font-heading); font-size:18px; font-weight:700; letter-spacing:-0.02em; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
+/* 폰 전용 메뉴 항목·시트 머리 (PC에서는 숨김) */
+.nav-mobile-only, .sheet-head { display:none; }
+@media (max-width: 768px) { .nav-mobile-only { display:flex; } }
+
 /* 하단 탭 바 (모바일 전용, 데스크탑 숨김) */
 .tabbar { display:none; }
 
@@ -867,21 +871,36 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
     height: 100dvh;
   }
 
-  /* 사이드바: 슬라이드-인 드로어 */
+  /* 사이드바 → 더보기 시트: 아래에서 올라옴 (엄지가 닿는 범위에서 모든 메뉴). 하단 탭과 겹치는 메뉴는 숨김 */
   .sidebar {
     position: fixed;
-    left: -100%;
-    top: 0;
-    width: 280px;
-    height: 100%;
+    left: 0; right: 0; bottom: 0; top: auto;
+    width: 100%;
+    height: auto;
+    max-height: 88dvh;
     z-index: 500;
-    transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border-right: none;
+    border-top: 2px solid var(--primary);
+    transform: translateY(105%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: none;
   }
   .sidebar.open {
-    left: 0;
-    box-shadow: 4px 0 32px rgba(0,0,0,0.18);
+    transform: translateY(0);
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.25);
   }
+  .sidebar-logo { display: none; }
+  .sheet-head { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 16px 4px; }
+  .sheet-grip { width: 40px; height: 4px; background: #5A564D; }
+  .sheet-title { align-self: flex-start; font-size: 13px; font-weight: 600; color: #9C978B; }
+  .sidebar-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 8px 14px 14px; min-height: 0; }
+  .sidebar-nav .nav-group-label { grid-column: 1 / -1; padding: 8px 2px 0; }
+  #admin-section { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sidebar-nav .nav-item { height: 56px; padding: 0 12px; font-size: 14px; border: 1px solid #3A3833; }
+  .sidebar-nav .nav-item[data-page="overview"],
+  .sidebar-nav .nav-item[data-page="tickets"],
+  .sidebar-nav .nav-item[data-page="jobs"],
+  .sidebar-nav .nav-item[data-page="customers"] { display: none; }
 
   /* 오버레이 */
   .sidebar-overlay {
@@ -899,17 +918,21 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
     backdrop-filter: blur(1px);
   }
 
-  /* 메뉴는 하단 탭 바의 '더보기'로 열므로 상단 햄버거는 숨김 */
+  /* 상단 햄버거: 하단 탭이 가려지거나 '더보기'를 못 찾아도 전체 메뉴로 들어갈 수 있게 */
   .topbar-menu-btn {
-    display: none;
+    display: flex;
   }
   .topbar-group, #breadcrumb-sep { display: none !important; }
 
-  /* 하단 탭 바: 검정 띠, 현재 화면은 주황 */
+  /* 하단 탭 바: 검정 띠, 현재 화면은 주황.
+     화면에 고정 — 흐름 안에 두면 PWA 첫 실행처럼 뷰포트 높이가 잘못 잡히는 순간
+     탭이 화면 밖으로 밀려 보이지 않는다 */
   .tabbar {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    flex-shrink: 0;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 400;
     background: #111111;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 2px solid #111111;
@@ -1173,6 +1196,11 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
 .pt-due.soon { background:var(--signal); color:#111111; border-color:#111111; }
 .pt-next { width:100%; border:none; border-top:1px solid var(--border); background:var(--surface-2); color:var(--text); height:40px; font-family:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; }
 .pt-next:hover, .pt-next:active { background:var(--signal); color:#111111; }
+.pt-next-row { display:flex; border-top:1px solid var(--border); }
+.pt-next-row .pt-next { flex:1; border-top:none; }
+.pt-alt { flex-shrink:0; min-width:76px; border:none; border-left:1px solid var(--border); background:var(--surface); color:var(--text); font-family:var(--font-mono); font-size:12px; font-weight:600; cursor:pointer; }
+.pt-alt:hover, .pt-alt:active { background:var(--primary-light); }
+.pt-wait { flex:1; display:flex; align-items:center; padding:0 12px; min-height:40px; font-size:12px; font-weight:600; color:var(--text-sub); background:var(--surface-2); }
 @media (max-width: 768px) { .pt-next { height:46px; font-size:14px; } }
 
 /* ── 급한 일 배지 (index.html _renderTodayBadges) ── */
@@ -1188,3 +1216,27 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
 
 /* PC 전용 (엑셀 내보내기 등 — 폰에서는 숨김) */
 @media (max-width: 768px) { .pc-only { display:none !important; } }
+
+/* ── 폰: 장애 빠른 등록 버튼·장비 선택 시트 (index.html) ── */
+.fab { display:none; }
+@media (max-width: 768px) {
+  body[data-page="overview"] .fab, body[data-page="customers"] .fab, body[data-page="tickets"] .fab {
+    display:flex; align-items:center; gap:6px; position:fixed; z-index:400;
+    right:16px; bottom:calc(76px + env(safe-area-inset-bottom));
+    height:52px; padding:0 18px 0 14px; border:2px solid #111111; background:var(--primary); color:#111111;
+    font-family:inherit; font-size:15px; font-weight:700; box-shadow:3px 3px 0 rgba(17,17,17,0.35);
+    -webkit-tap-highlight-color:transparent;
+  }
+  body[data-page="overview"] .fab:active, body[data-page="customers"] .fab:active, body[data-page="tickets"] .fab:active { transform:translate(2px,2px); box-shadow:none; }
+  .content { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* 마지막 목록이 하단 탭·버튼에 가리지 않도록 */
+}
+.qi-panel { display:flex; flex-direction:column; max-width:560px; }
+.qi-bar { display:flex; align-items:center; gap:10px; height:56px; padding:0 14px; border-bottom:1px solid var(--ink); flex-shrink:0; }
+.qi-bar input { flex:1; min-width:0; height:100%; border:none; outline:none; background:transparent; color:var(--text); font-family:var(--font-mono); font-size:16px; }
+.qi-bar input::placeholder { font-family:var(--font-body); }
+.qi-results { flex:1; min-height:200px; max-height:50dvh; overflow-y:auto; overscroll-behavior:contain; }
+.qi-foot { padding:12px 14px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--border); flex-shrink:0; }
+@media (max-width: 768px) {
+  /* 장애 상세(기록 입력)를 연 동안은 버튼이 입력칸을 가리지 않도록 숨김 */
+  body[data-page="tickets"]:has(.ticket-layout.detail-open) .fab { display:none; }
+}

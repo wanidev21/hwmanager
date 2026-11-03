@@ -1,5 +1,28 @@
 <!-- 작업 일정: 예정된 현장 작업과 준비 체크리스트 (팀 공용). 준비 항목 기한 = 작업일 - N일 -->
 <style>
+  /* 작업의 부품 (연결 티켓) */
+  .jb-parts { margin-top:12px; border:1px solid var(--ink); background:var(--surface); }
+  .jb-parts-head { padding:7px 10px; font-size:12px; font-weight:700; background:var(--surface-2); border-bottom:1px solid var(--border); }
+  .jb-parts-warn { display:flex; align-items:center; gap:6px; padding:8px 10px; font-size:12px; font-weight:600; color:#111111; background:var(--signal); }
+  .jb-part { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--border); font-size:13px; }
+  .jb-part:first-of-type { border-top:none; }
+  .jb-part-name { flex:1; min-width:0; font-weight:600; }
+  .jb-part-name .mono { display:block; font-size:11px; font-weight:400; color:var(--text-sub); }
+  .jb-part-st { flex-shrink:0; font-size:12px; font-weight:600; color:var(--text-sub); }
+  .jb-part-st.warn { color:var(--primary-text); }
+  .jb-parts > .btn { margin:0 10px 10px; width:calc(100% - 20px) !important; }
+  /* 부품 결과 창: 현장에서 한 손으로 고르도록 큰 버튼 */
+  .jb-pr { border:1px solid var(--ink); padding:10px; margin-bottom:10px; }
+  .jb-pr-name { font-weight:700; margin-bottom:8px; }
+  .jb-pr-name .mono { font-weight:400; font-size:12px; color:var(--text-sub); }
+  .jb-pr-choices { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; }
+  .jb-pr-choices button { height:48px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  .jb-pr-choices button.on { background:var(--ink); color:var(--bg); }
+  .jb-pr-choices button[data-v="doa"].on { background:var(--primary); color:#111111; }
+  html[data-theme="dark"] .jb-pr-choices button.on:not([data-v="doa"]) { background:#ECEAE4; color:#111111; }
+  .jb-pr-sn { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-top:10px; }
+  .jb-pr-sn label > span { display:block; font-size:12px; font-weight:600; color:var(--text-sub); margin-bottom:4px; }
+  @media (max-width:768px) { .jb-pr-sn { grid-template-columns:minmax(0,1fr); } }
   .jb-toolbar { gap:8px; }
   .jb-filters { flex-wrap:wrap; align-items:center; }
   .jb-seg { display:flex; border:1px solid var(--ink); }
@@ -179,6 +202,24 @@
   </div>
 </div>
 
+<!-- 작업 완료 → 부품 결과 (교체·미사용·DOA는 작업 당일 현장에서 정해짐) -->
+<div class="modal-overlay" id="jb-pr-modal" style="display:none;" onclick="if(event.target===this)jbClosePr()">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <h3>부품 결과</h3>
+      <button class="modal-close" onclick="jbClosePr()">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:13px;margin-bottom:12px;line-height:1.5;">이번 작업에서 부품을 어떻게 처리했나요? 고른 것만 반영됩니다. <b>DOA</b>를 고르면 같은 부품을 다시 요청합니다.</div>
+      <div id="jb-pr-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="jbClosePr()">나중에 입력</button>
+      <button class="btn btn-primary" onclick="jbSavePr()">반영</button>
+    </div>
+  </div>
+</div>
+
 <!-- 준비 템플릿 관리 (PC) -->
 <!-- 작업 완료 → 펌웨어 버전 확인 (바뀐 값만 장비에 반영) -->
 <div class="modal-overlay" id="jb-fw-modal" style="display:none;" onclick="if(event.target===this)jbCloseFw()">
@@ -263,9 +304,9 @@ function init() {
       || (document.getElementById('jb-modal')?.style.display === 'flex' && (document.getElementById('f-jb-title').value.trim() || document.getElementById('f-jb-memo').value.trim()));
     return !typing || await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
   };
-  FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users']],
-    ([jobs, tpls, custs, assets, tickets, users]) => {
-      jbJobs = jobs; jbTemplatesDb = tpls; jbAssets = assets; jbTickets = tickets;
+  FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts']],
+    ([jobs, tpls, custs, assets, tickets, users, parts]) => {
+      jbJobs = jobs; jbTemplatesDb = tpls; jbAssets = assets; jbTickets = tickets; jbParts = parts;
       jbCusts = custs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       // 담당자 추천: 팀원 이름 + 티켓·작업에 이미 쓴 담당자
       jbPeople = [...new Set([...users.map(u => u.displayName), ...tickets.map(t => t.assignee), ...jobs.map(j => j.assignee)]
@@ -494,7 +535,8 @@ function jbRenderDetail() {
       <div><span class="text-hint">담당자</span><br>${FS.esc(j.assignee || '-')}</div>
       <div><span class="text-hint">장애 티켓</span><br>${ticket ? `<span class="jb-link" onclick="jbOpenTicket('${ticket.id}')">${FS.esc(ticket.title || '열기')}</span>` : FS.esc(j.ticket_title || '-')}</div>
     </div>
-    ${j.memo ? `<div class="jb-memo">${FS.esc(j.memo)}</div>` : ''}`;
+    ${j.memo ? `<div class="jb-memo">${FS.esc(j.memo)}</div>` : ''}
+    ${jbPartsHtml(j, st)}`;
 
   const items = jbItems(j);
   const { done, total } = jbProgress(j);
@@ -531,7 +573,80 @@ function jbRenderDetail() {
       </div>
     </div>
     ${jbFwSummary(j, st, assetOk)}
-    ${ticket ? `<button class="btn mt-3" style="width:100%;" onclick="jbOpenTicket('${ticket.id}')">${FS.icon('alert', 16)} 장애 티켓에 진행 기록 남기기</button>` : ''}`;
+    ${ticket ? `<button class="btn mt-3" style="width:100%;" onclick="jbOpenTicket('${ticket.id}')">${FS.icon('alert', 16)} 장애 티켓 열기</button>` : ''}`;
+}
+
+// ── 이 작업(연결 티켓)의 부품: 현장에 가져갈 것 · 미입고 경고 · 결과 ──
+let jbParts = [];
+function jbLinkedParts(j) { return j.ticket_id ? jbParts.filter(p => p.ticket_id === j.ticket_id) : []; }
+function jbPendingParts(j) { return jbLinkedParts(j).filter(p => (p.status || '요청') === '입고' && Parts.kindOf(p) === 'used'); }
+function jbPartsHtml(j, st) {
+  const list = jbLinkedParts(j).filter(p => st !== '예정' || (p.status || '요청') !== '종결');
+  if (!list.length) return '';
+  const notIn = st === '예정' ? list.filter(p => (p.status || '요청') === '요청') : [];
+  return `<div class="jb-parts">
+    <div class="jb-parts-head">부품 ${list.length}건${st === '예정' ? ' — 현장에 가져갈 것' : ''}</div>
+    ${notIn.length ? `<div class="jb-parts-warn">${FS.icon('alert', 14)} 아직 입고 안 된 부품 ${notIn.length}건 — 작업 전에 입고를 확인하세요</div>` : ''}
+    ${list.map(p => `<div class="jb-part">
+      <span class="jb-part-name">${FS.esc(p.name || '')}${p.qty > 1 ? ' ×' + p.qty : ''}<span class="mono">${FS.esc([p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru].filter(Boolean).join(' · '))}</span></span>
+      <span class="jb-part-st${(p.status || '요청') === '요청' && st === '예정' ? ' warn' : ''}">${FS.esc(Parts.label(p))}</span>
+    </div>`).join('')}
+    ${st === '완료' && jbPendingParts(j).length ? `<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="jbOpenPr('${j.id}')">부품 결과 입력 (교체·미사용·DOA)</button>` : ''}
+  </div>`;
+}
+
+// 작업 완료 → 부품 결과 → (장비 연결 시) 펌웨어 버전 확인
+let jbPrJobId = null;
+function jbOpenPr(jobId) {
+  const j = jbJobs.find(x => x.id === jobId);
+  const list = j ? jbPendingParts(j) : [];
+  if (!list.length) return false;
+  jbPrJobId = jobId;
+  document.getElementById('jb-pr-list').innerHTML = list.map(p => `
+    <div class="jb-pr" data-id="${p.id}">
+      <div class="jb-pr-name">${FS.esc(p.name || '')}${p.qty > 1 ? ' ×' + p.qty : ''} <span class="mono">${FS.esc([p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru].filter(Boolean).join(' · '))}</span></div>
+      <div class="jb-pr-choices" role="radiogroup" aria-label="${FS.esc(p.name || '')} 결과">
+        <button type="button" data-v="used" onclick="jbPrPick(this)">교체 완료</button>
+        <button type="button" data-v="unused" onclick="jbPrPick(this)">미사용</button>
+        <button type="button" data-v="doa" onclick="jbPrPick(this)">DOA</button>
+      </div>
+      <div class="jb-pr-sn" style="display:none;">
+        <label><span class="jb-pr-new-l">새 부품 S/N</span><input type="text" class="form-input mono" data-f="new_sn" value="${FS.esc(p.new_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="jb-pr-old"><span>떼어낸 불량 부품 S/N</span><input type="text" class="form-input mono" data-f="old_sn" value="${FS.esc(p.old_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+    </div>`).join('');
+  document.getElementById('jb-pr-modal').style.display = 'flex';
+  return true;
+}
+function jbPrPick(btn) {
+  const box = btn.closest('.jb-pr');
+  box.querySelectorAll('.jb-pr-choices button').forEach(b => b.classList.toggle('on', b === btn));
+  box.dataset.v = btn.dataset.v;
+  box.querySelector('.jb-pr-sn').style.display = '';
+  // 미사용·DOA는 반납할 '받은 부품' S/N만, 교체는 새 부품·불량 부품 둘 다
+  box.querySelector('.jb-pr-old').style.display = btn.dataset.v === 'used' ? '' : 'none';
+  box.querySelector('.jb-pr-new-l').textContent = btn.dataset.v === 'used' ? '새 부품 S/N' : '반납할 부품 S/N';
+}
+function jbClosePr() {
+  document.getElementById('jb-pr-modal').style.display = 'none';
+  const id = jbPrJobId; jbPrJobId = null;
+  const j = jbJobs.find(x => x.id === id);
+  if (j && (j.status || '예정') === '완료' && jbAssets.some(a => a.id === j.asset_id) && !j.fw_changes) jbOpenFw(id);
+}
+function jbSavePr() {
+  const picked = [...document.querySelectorAll('#jb-pr-list .jb-pr')].filter(b => b.dataset.v);
+  if (!picked.length) { Toast.error('부품마다 결과를 고르세요 (나중에 입력하려면 "나중에 입력")'); return; }
+  let doa = 0;
+  picked.forEach(box => {
+    const p = jbParts.find(x => x.id === box.dataset.id);
+    if (!p) return;
+    const sn = Object.fromEntries([...box.querySelectorAll('input[data-f]')].filter(i => i.offsetParent).map(i => [i.dataset.f, i.value.trim()]));
+    Parts.applyResult(p, box.dataset.v, sn);
+    if (box.dataset.v === 'doa') doa++;
+  });
+  Toast.success(doa ? `부품 결과 반영 — DOA ${doa}건은 새 부품을 다시 요청했습니다. 입고되면 작업 일정을 다시 잡으세요` : '부품 결과를 반영했습니다', doa ? 5000 : undefined);
+  jbClosePr();
+  jbRenderDetail();
 }
 
 function jbOpenAsset(assetId) { window.hwPageFilter = { page: 'customers', assetId }; loadPage('customers'); }
@@ -580,14 +695,27 @@ async function jbDelItem(jobId, itemId) {
   jbRenderDetail(); jbRenderList();
 }
 
+// 티켓에 연결된 작업은 티켓 진행 기록에 자동으로 남김 (티켓 상세에서 흐름이 이어지도록)
+function jbLogTicket(ticketId, text) {
+  const u = FS.getCurrentUser();
+  if (!ticketId || !u) return;
+  firebase.firestore().collection('tickets').doc(ticketId).collection('logs').add({
+    type: '작업', text, at: firebase.firestore.Timestamp.now(), by: u.uid, by_name: u.displayName || u.email || '', auto: true,
+    created_at: firebase.firestore.FieldValue.serverTimestamp(),
+  }).catch(e => console.warn('작업 기록 실패', e));
+}
+const jbWhen = d => `${d.date || ''}${d.time ? ' ' + d.time : ''}`;
+
 function jbSetStatus(id, status) {
   const j = jbJobs.find(x => x.id === id);
   if (!j || (j.status || '예정') === status) return;
   FS.updateNow('jobs', id, { status, completed_at: status === '완료' ? FS.localDate() : null });
+  jbLogTicket(j.ticket_id, `작업 ${status === '예정' ? '다시 예정' : status}: ${j.title || ''} (${jbWhen(j)})`);
   j.status = status;
   if (status !== '예정') Toast.success(`작업을 '${status}'(으)로 표시했습니다`);
   jbRenderDetail(); jbRenderList();
-  if (status === '완료' && jbAssets.some(a => a.id === j.asset_id)) jbOpenFw(id);
+  // 완료: 입고된 부품이 있으면 결과(교체·미사용·DOA)부터, 닫으면 펌웨어 버전 확인으로 이어짐
+  if (status === '완료' && !jbOpenPr(id) && jbAssets.some(a => a.id === j.asset_id)) jbOpenFw(id);
 }
 
 // ── 작업 완료 후 펌웨어 버전 (BIOS·BMC·RAID) → 장비 정보 갱신 ──
@@ -748,6 +876,8 @@ function jbSave() {
     FS.updateNow('jobs', id, data);
     FS.audit('수정', '작업', id, title, `${date}${data.asset_host ? ' · ' + data.asset_host : ''}`);
     const j = jbJobs.find(x => x.id === id);
+    if (j && jbWhen(j) !== jbWhen(data)) jbLogTicket(data.ticket_id, `작업 일정 변경: ${title} — ${jbWhen(j)} → ${jbWhen(data)}`);
+    else if (j && !j.ticket_id && data.ticket_id) jbLogTicket(data.ticket_id, `작업 일정 연결: ${title} (${jbWhen(data)})`);
     if (j) Object.assign(j, data);
     Toast.success('작업이 수정되었습니다');
     jbCloseModal();
@@ -759,6 +889,7 @@ function jbSave() {
   const items = jbItemsFromTemplate(jbTemplates().find(x => x.name === type));
   const newId = FS.addNow('jobs', { ...data, status: '예정', items, ...FS.creator() });
   FS.audit('등록', '작업', newId, title, `${date}${data.asset_host ? ' · ' + data.asset_host : ''}`);
+  jbLogTicket(ticketId, `작업 일정 등록: ${title} (${jbWhen(data)}${data.assignee ? ' · ' + data.assignee : ''})`);
   if (!jbJobs.some(x => x.id === newId)) jbJobs.push({ id: newId, ...data, status: '예정', items });
   jbCloseModal();
   if (jbView === '완료') jbSetView('예정');

@@ -27,7 +27,9 @@
 <body>
   <div class="layout">
     <!-- 사이드바 -->
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="전체 메뉴">
+      <!-- 폰: 아래에서 올라오는 시트의 손잡이·제목 (PC에서는 숨김) -->
+      <div class="sheet-head"><span class="sheet-grip" aria-hidden="true"></span><span class="sheet-title">전체 메뉴</span></div>
       <div class="sidebar-logo" id="sidebar-logo" title="홈으로 이동">
         <div class="logo-icon"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><rect x="18" y="24" width="64" height="22" fill="#FF5A1F"/><rect x="24" y="32" width="30" height="6" fill="#111111"/><rect x="68" y="31" width="8" height="8" fill="#FFD23F"/><rect x="18" y="54" width="64" height="22" fill="#FF5A1F"/><rect x="24" y="62" width="30" height="6" fill="#111111"/><rect x="68" y="61" width="8" height="8" fill="#111111"/></svg></div>
         <div class="logo-text">HW Manager</div>
@@ -55,6 +57,11 @@
         </a>
         <a class="nav-item" data-page="delivery" href="#">
           <span class="nav-icon"><i data-icon="clipboard"></i></span> 납품확인서
+        </a>
+
+        <!-- 캘린더: PC는 작업 일정 화면의 버튼으로, 폰은 더보기 시트에서 바로 -->
+        <a class="nav-item nav-mobile-only" data-page="calendar" href="#">
+          <span class="nav-icon"><i data-icon="calendar"></i></span> 캘린더
         </a>
 
         <div class="nav-group-label">개인</div>
@@ -154,6 +161,23 @@
   </div>
 
   <!-- 전체 검색 (장비·고객사·프로젝트·티켓·작업) -->
+  <!-- 폰: 현장에서 장애 빠른 등록 (홈·장비·장애 화면). 장비를 고르면 장애 티켓 등록 창이 그 장비로 채워져 열림 -->
+  <button class="fab" id="fab-incident" aria-label="장애 등록"><i data-icon="plus" data-size="20"></i>장애</button>
+  <div class="modal-overlay" id="qi-modal" style="display:none;">
+    <div class="modal qi-panel">
+      <div class="modal-header">
+        <h3>장애 등록 — 장비 선택</h3>
+        <button class="modal-close" id="qi-close" aria-label="닫기">×</button>
+      </div>
+      <div class="qi-bar">
+        <i data-icon="search" data-size="20"></i>
+        <input type="search" id="qi-q" placeholder="호스트명 · S/N · IP · BMC IP" aria-label="장비 검색" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="qi-results" id="qi-results"></div>
+      <div class="qi-foot"><button class="btn" id="qi-noasset" style="width:100%;">장비 없이 등록</button></div>
+    </div>
+  </div>
+
   <div class="modal-overlay gs-overlay" id="search-modal" style="display:none;">
     <div class="gs-panel" role="dialog" aria-label="전체 검색">
       <div class="gs-bar">
@@ -263,11 +287,12 @@
       }
 
       currentPage = page;
+      document.body.dataset.page = page;   // 폰 '+ 장애' 버튼 표시 화면 (app.css .fab)
       window.pageViewState = null;   // 이 화면이 정의하지 않으면 이전 화면 것이 남지 않도록 (스냅샷 저장 뒤)
 
       document.querySelectorAll('.nav-item, .tab-item').forEach(el => {
-        // 캘린더는 메뉴에 없으므로 작업 일정을 켜 둠
-        el.classList.toggle('active', el.dataset.page === (page === 'calendar' ? 'jobs' : page));
+        // 캘린더는 PC 메뉴에 없으므로 작업 일정을 켜 둠 (폰 더보기 시트에는 캘린더 항목이 있음)
+        el.classList.toggle('active', el.dataset.page === page || (page === 'calendar' && el.dataset.page === 'jobs' && !el.classList.contains('tab-item')));
       });
       const group = PAGE_GROUPS[page] || '';
       document.getElementById('page-group').textContent = group;
@@ -647,6 +672,47 @@
     }
     function closeSearch() { searchModal.style.display = 'none'; }
 
+    // ── 장애 빠른 등록 (폰): 장비 검색 → 고르면 장애 티켓 등록 창을 그 장비로 열기 ──
+    const qiModal = document.getElementById('qi-modal');
+    const qiInput = document.getElementById('qi-q');
+    function _qiRender() {
+      const q = qiInput.value.trim().toLowerCase();
+      const box = document.getElementById('qi-results');
+      if (!q) { box.innerHTML = '<div class="gs-hint">장비 이름이나 S/N 일부를 입력하세요</div>'; return; }
+      const cust = id => (gsData.customers.find(c => c.id === id) || {}).name || '';
+      const has = v => String(v ?? '').toLowerCase().includes(q);
+      const hits = gsData.assets
+        .filter(a => has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model))
+        .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }))
+        .slice(0, 30);
+      box.innerHTML = hits.length ? hits.map(a => `
+        <div class="gs-hit" data-asset="${a.id}">
+          <span class="gs-title mono">${FS.esc(a.hostname || a.serial || '-')}</span>
+          <span class="gs-meta">${FS.esc([cust(a.customer_id), a.serial && 'S/N ' + a.serial, a.ip_address].filter(Boolean).join(' · '))}</span>
+        </div>`).join('') : '<div class="gs-hint">일치하는 장비가 없습니다</div>';
+    }
+    function _qiOpen(prefill) {
+      qiModal.style.display = 'none';
+      window.hwPageFilter = { page: 'tickets', newFor: prefill };
+      loadPage('tickets', { force: true });
+    }
+    document.getElementById('fab-incident').addEventListener('click', () => {
+      _gsStart();
+      qiInput.value = '';
+      _qiRender();
+      qiModal.style.display = 'flex';
+      qiInput.focus();   // 클릭 처리 안에서 바로 포커스해야 폰 키보드가 올라옴
+    });
+    qiInput.addEventListener('input', _qiRender);
+    document.getElementById('qi-results').addEventListener('click', e => {
+      const hit = e.target.closest('[data-asset]');
+      const a = hit && gsData.assets.find(x => x.id === hit.dataset.asset);
+      if (a) _qiOpen({ customer_id: a.customer_id || '', asset_id: a.id });
+    });
+    document.getElementById('qi-noasset').addEventListener('click', () => _qiOpen({}));
+    document.getElementById('qi-close').addEventListener('click', () => qiModal.style.display = 'none');
+    qiModal.addEventListener('click', e => { if (e.target === qiModal) qiModal.style.display = 'none'; });
+
     // 검색어 → 결과 [{group, page, filter, title, meta, score}]. 앞부분 일치일수록 위로
     function _gsSearch(q) {
       const lc = v => String(v ?? '').toLowerCase();
@@ -957,7 +1023,7 @@
       try {
         const userDoc = await FS.getOne('users', user.uid);
         if (userDoc && userDoc.role === 'admin') {
-          document.getElementById('admin-section').style.display = 'block';
+          document.getElementById('admin-section').style.display = '';
         }
       } catch (e) {}
 

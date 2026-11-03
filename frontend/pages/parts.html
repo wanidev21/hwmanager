@@ -108,7 +108,7 @@ function ppRender() {
     const due = Parts.due(p);
     const n = Parts.next(p);
     const st = p.status || '요청';
-    const meta = [p.pn && 'P/N ' + p.pn, p.case_no && 'RMA ' + p.case_no,
+    const meta = [p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru, p.case_no && 'RMA ' + p.case_no,
                   p.old_sn && '불량 ' + p.old_sn, st === '반납' && p.tracking ? '운송장 ' + p.tracking : ''].filter(Boolean).join(' · ');
     const ticketOk = p.ticket_id && ppTickets.some(t => t.id === p.ticket_id);
     const link = [ppCusts[p.customer_id], p.asset_host].filter(Boolean).map(FS.esc).join(' · ');
@@ -122,12 +122,12 @@ function ppRender() {
             : FS.esc(p.ticket_title)}` : ''}</span>
         </div>
         <div class="pt-card-side">
-          <span class="pt-stage">${FS.esc(st)}${p.dates?.[st] ? ` <span class="text-hint pt-mono" style="font-weight:400;font-size:11px;">${FS.formatDate(p.dates[st]).slice(5)}</span>` : ''}</span>
+          <span class="pt-stage">${FS.esc(Parts.label(p))}${p.dates?.[st] ? ` <span class="text-hint pt-mono" style="font-weight:400;font-size:11px;">${FS.formatDate(p.dates[st]).slice(5)}</span>` : ''}</span>
           ${Parts.stepsHtml(p)}
           ${due ? `<span class="pt-due ${due.cls}">${due.text}</span>` : ''}
         </div>
       </div>
-      ${n ? `<button class="pt-next" onclick="Parts.advance('${p.id}', ppParts)">${FS.icon('check', 16)} ${n} 처리 <span class="text-hint" style="font-weight:600;">— ${Parts.STAGE_HINT[n]}</span></button>` : ''}
+      ${Parts.actionsHtml(p, 'ppParts')}
     </div>`;
   }).join('');
 }

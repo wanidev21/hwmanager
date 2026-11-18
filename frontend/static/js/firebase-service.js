@@ -228,6 +228,16 @@ window.FS = {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     _track(_db.collection(collection).doc(id).update({ ...data, updated_at: now })).catch(_writeFailed);
   },
+  // 이름이 바뀌면 연결 문서에 남겨 둔 이름(asset_host·ticket_title 등)도 갱신 — 화면·검색이 옛 이름으로 남지 않도록
+  // cols: 대상 컬렉션, field: 연결 필드(asset_id·ticket_id), patch: 바꿀 값. 바꾼 문서 수를 돌려줌
+  async relinkName(cols, field, id, patch) {
+    let n = 0;
+    for (const c of cols) {
+      const snap = await _db.collection(c).where(field, '==', id).get();
+      snap.docs.forEach(d => { this.updateNow(c, d.id, patch); n++; });
+    }
+    return n;
+  },
   async update(collection, id, data) {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     await _track(_db.collection(collection).doc(id).update({

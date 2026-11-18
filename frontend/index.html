@@ -725,6 +725,9 @@
       const cust = id => (gsData.customers.find(c => c.id === id) || {}).name || '';
       const proj = id => (gsData.projects.find(p => p.id === id) || {}).name || '';
       const join = arr => arr.filter(Boolean).join(' · ');
+      // 장비 이름·티켓 제목은 지금 값 우선 (문서에 남긴 이름은 삭제됐거나 바뀌기 전 이름)
+      const host = x => (gsData.assets.find(a => a.id === x.asset_id) || {}).hostname || x.asset_host || '';
+      const tkTitle = x => (gsData.tickets.find(t => t.id === x.ticket_id) || {}).title || x.ticket_title || '';
       const out = [];
       const add = (group, list, fn, limit = 5) => {
         list.map(x => fn(x)).filter(r => r && r.score)
@@ -750,24 +753,24 @@
         meta: join([cust(p.customer_id), p.warranty_expire ? '워런티 ' + FS.formatDate(p.warranty_expire) : '']),
       }));
       add('장애 티켓', gsData.tickets, t => ({
-        score: score(t.title, t.asset_host, t.asset_serial, t.assignee, t.symptom),
+        score: score(t.title, host(t), t.asset_host, t.asset_serial, t.assignee, t.symptom),
         page: 'tickets', filter: { ticketId: t.id },
         title: t.title || '(제목 없음)',
-        meta: join([t.status || '접수', t.priority, cust(t.customer_id), t.asset_host, t.assignee]),
+        meta: join([t.status || '접수', t.priority, cust(t.customer_id), host(t), t.assignee]),
         done: t.status === '완료',
       }));
       add('작업', gsData.jobs, j => ({
-        score: score(j.title, j.asset_host, j.assignee, j.ticket_title, j.memo),
+        score: score(j.title, host(j), j.asset_host, j.assignee, tkTitle(j), j.memo),
         page: 'jobs', filter: { jobId: j.id },
         title: j.title || '(제목 없음)',
-        meta: join([j.date ? FS.formatDate(j.date) + (j.time ? ' ' + j.time : '') : '', j.status || '예정', cust(j.customer_id), j.asset_host, j.assignee]),
+        meta: join([j.date ? FS.formatDate(j.date) + (j.time ? ' ' + j.time : '') : '', j.status || '예정', cust(j.customer_id), host(j), j.assignee]),
         done: (j.status || '예정') !== '예정',
       }));
       add('부품·RMA', gsData.parts, p => ({
-        score: score(p.pn, p.fru, p.case_no, p.new_sn, p.old_sn, p.tracking, p.name),
+        score: score(p.pn, p.fru, p.case_no, p.new_sn, p.old_sn, p.tracking, p.name, host(p)),
         page: 'parts', filter: { partId: p.id }, mono: true,
         title: [p.name, p.pn].filter(Boolean).join(' · ') || '(부품)',
-        meta: join([p.status || '요청', cust(p.customer_id), p.asset_host, p.case_no ? 'RMA ' + p.case_no : '']),
+        meta: join([p.status || '요청', cust(p.customer_id), host(p), p.case_no ? 'RMA ' + p.case_no : '']),
         done: (p.status || '요청') === '종결',
       }));
       return out;
@@ -881,6 +884,17 @@
       } catch (e) {}
     }
     setInterval(_renderTodayBadges, 10 * 60 * 1000);   // 자정이 지나면 기한 계산이 바뀌므로
+    // 날짜가 바뀌면(자정을 넘겨 켜 둔 경우·다음 날 앱으로 돌아온 경우) 배지와 홈의 '오늘·내일'·기한을 다시 계산
+    let _today = FS.localDate();
+    function _checkDayChange() {
+      if (FS.localDate() === _today) return;
+      _today = FS.localDate();
+      _renderTodayBadges();
+      const modalOpen = [...document.querySelectorAll('.modal-overlay')].some(m => m.style.display === 'flex');
+      if (currentPage === 'overview' && !modalOpen) loadPage('overview', { force: true });
+    }
+    setInterval(_checkDayChange, 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _checkDayChange(); });
 
     // ── 저장 대기 배지 ── 오프라인 / 저장 대기 n건 / 다시 연결되면 '동기화 완료' 잠깐
     const syncBadge = document.getElementById('sync-badge');

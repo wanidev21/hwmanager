@@ -96,7 +96,7 @@ hwmanager/
 
 ## Firestore 컬렉션
 customers, projects, assets, tickets(+ logs 하위: 진행 기록), kb_articles,
-tickets 처리 흐름 필드: symptom(증상) · case_no/case_opened/case_vendor(로그 접수·벤더 케이스, 처음 입력 시 '접수'→'진행중') · analysis(분석 결과) · action_plan(조치 계획) · action(조치 결과) — 상세의 단계 표시(접수→로그 수집·케이스→분석·조치 계획→부품·작업 일정(동시 진행, 한 단계)→완료)는 이 필드와 연결된 parts·jobs로 계산, status 값(접수/진행중/보류/완료)은 그대로. 케이스 없이 분석을 정리하면 케이스 단계는 '건너뜀'. 정리 칸 저장·부품 단계(parts.js)·연결 작업 등록/변경/완료(jobs.html)는 티켓 logs에 내용까지 자동 기록 → 직접 남기는 기록 종류는 점검·고객연락·메모만. 완료는 조치 결과(action)가 있어야 — 비어 있으면 조치 결과 입력 후 이어서 완료
+tickets 처리 흐름 필드: symptom(증상) · case_no/case_opened/case_vendor(로그 접수·벤더 케이스, 처음 입력 시 '접수'→'진행중') · analysis(분석 결과) · action_plan(조치 계획) · action(조치 결과) — 상세의 단계 표시(접수→로그 수집·케이스→분석·조치 계획→부품·작업 일정(동시 진행, 한 단계)→완료)는 이 필드와 연결된 parts·jobs로 계산, status 값(접수/진행중/보류/완료)은 그대로. 케이스 없이 분석을 정리하면 케이스 단계는 '건너뜀'. 정리 칸 저장·부품 단계(parts.js)·연결 작업 등록/변경/완료(jobs.html)는 티켓 logs에 내용까지 자동 기록 → 직접 남기는 기록 종류는 점검·고객연락·메모만. 완료는 조치 결과(action)가 있어야 — 비어 있으면(등록·수정 창에서 '완료'를 골라도) 조치 결과 입력 후 이어서 완료, 완료 티켓의 조치 결과는 비울 수 없음. 케이스 오픈 기준은 `tdCaseOpen`(번호·벤더 없이 오픈일만이면 저장 안 함). 티켓 삭제 시 연결 부품·작업은 남기고 ticket_id만 비움. 장비 이름·티켓 제목을 바꾸면 `FS.relinkName`으로 연결 문서의 asset_host·ticket_title도 갱신
 
 audit_logs(변경 이력, 추가 전용), config/access(허용 계정),
 jobs(작업 일정: date·time·customer/asset/ticket 연결·status 예정/완료/취소, items 맵 {id:{text,due_days,done,order}} — 체크는 `items.<id>.done` 필드 단위 갱신),
@@ -147,7 +147,7 @@ customers → projects (customer_id) → assets (customer_id, project_id)
 - **PC와 폰은 성격이 다름 (2026-10-28)**: 같은 데이터, 다른 첫 화면·배치
   - 폰 = 현장 도구(나·오늘·이 장비): 홈 '내 작업 · 오늘/내일'(담당자 = 로그인 이름, 없으면 팀 작업 — 장비 IP·BMC IP·위치·다음 준비 항목), 먼저 확인, 장비 검색. 홈·장비·장애 화면 오른쪽 아래 '+ 장애' 버튼(index.html `qi-modal`: 장비 검색 → 장애 티켓 등록 창을 그 장비로)
   - 폰 더보기 = 아래에서 올라오는 시트(사이드바를 CSS로 바꿈, 하단 탭과 겹치는 메뉴 숨김, 캘린더 포함 `.nav-mobile-only`)
-  - PC = 관리 도구: 홈은 진행중 장애 표(경과일) · 다가오는 작업 · 고객사별 현황표(장비·진행중 장애·RMA·7일 내 작업·워런티 만료)
+  - PC = 관리 도구: 홈은 미완료 장애 표(보류 포함, 경과일) · 다가오는 작업 · 고객사별 현황표(장비·미완료 장애·RMA·7일 내 작업·워런티 만료)
 
 ## 모바일 설치 안내
 - PC 사이드바 "📱 모바일 설치" → `static/icons/install-qr.svg` (배포 주소 QR, segno로 생성). 주소가 바뀌면 QR 재생성

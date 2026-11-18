@@ -88,7 +88,7 @@ function renderAccess() {
     <div class="acc-row">
       <span>${FS.esc(e)}</span>
       ${e === me ? '<span class="badge badge-gray" style="flex:none;">나</span>'
-        : `<button class="btn btn-sm btn-danger" onclick="removeAccess('${FS.esc(e)}')">빼기</button>`}
+        : `<button class="btn btn-sm btn-danger" data-email="${FS.esc(e)}" onclick="removeAccess(this.dataset.email)">빼기</button>`}
     </div>`).join('') || '<div class="acc-row"><span>없음</span></div>';
 }
 async function addAccess() {

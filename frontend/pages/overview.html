@@ -38,7 +38,8 @@
   .ov-panel-head { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--ink); }
   .ov-panel-head h2 { font-size:15px; font-weight:700; }
   .ov-panel-head small { font-family:var(--font-mono); font-size:12px; color:var(--text-sub); }
-  .ov-panel-head .ov-more { background:none; border:none; padding:0; font-family:inherit; font-size:12px; font-weight:600; color:var(--primary-text); text-decoration:underline; cursor:pointer; }
+  .ov-panel-head .ov-more { background:none; border:none; padding:15px 8px; margin:-15px -8px;   /* 글자는 작아도 누르는 영역은 44px 안팎 */
+    font-family:inherit; font-size:12px; font-weight:600; color:var(--primary-text); text-decoration:underline; cursor:pointer; }
 
   .ov-row { display:flex; align-items:center; gap:12px; padding:11px 16px; border-bottom:1px solid var(--border); cursor:pointer; }
   .ov-row:last-child { border-bottom:none; }
@@ -141,11 +142,11 @@
 
 <div class="ov-cols">
   <section class="ov-panel ov-pc-only">
-    <div class="ov-panel-head"><h2>진행중 장애</h2><button class="ov-more" onclick="window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')">전체 보기</button></div>
+    <div class="ov-panel-head"><h2>미완료 장애</h2><button class="ov-more" onclick="window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')">전체 보기</button></div>
     <div class="ov-tbl-wrap" id="ov-open"></div>
   </section>
   <section class="ov-panel ov-first">
-    <div class="ov-panel-head"><h2>먼저 확인</h2><small id="ov-todo-count"></small></div>
+    <div class="ov-panel-head"><h2>먼저 확인</h2></div>
     <div id="ov-todo"></div>
   </section>
   <section class="ov-panel" id="ov-upcoming">
@@ -257,7 +258,8 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
 
   // ── 신호 3칸 ──
   const pri = p => openTickets.filter(t => t.priority === p).length;
-  const sub = [pri('긴급') && `긴급 ${pri('긴급')}`, pri('높음') && `높음 ${pri('높음')}`].filter(Boolean).join(' · ');
+  const held = openTickets.filter(t => t.status === '보류').length;
+  const sub = [pri('긴급') && `긴급 ${pri('긴급')}`, pri('높음') && `높음 ${pri('높음')}`, held && `보류 ${held}`].filter(Boolean).join(' · ');
   const overdueParts = returning.filter(x => x.due.d < 0).length;
   const sig = (n, label, subText, hot, onclick) =>
     `<button class="ov-sig${!n ? ' zero' : hot ? ' hot' : ''}" onclick="${onclick}">
@@ -265,7 +267,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       <span class="ov-sig-txt"><span class="ov-sig-l">${label}</span><span class="ov-sig-s">${FS.esc(subText || '')}</span></span>
     </button>`;
   document.getElementById('ov-signals').innerHTML =
-    sig(openTickets.length, '진행중 장애', sub, pri('긴급') > 0, "window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')") +
+    sig(openTickets.length, '미완료 장애', sub, pri('긴급') > 0, "window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')") +
     sig(upcoming.length, '7일 내 작업', jobsWarned ? `준비 급함 ${jobsWarned}건` : '', false, "loadPage('jobs')") +
     sig(returning.length, '부품 반납', overdueParts ? `${overdueParts}건 기한 지남` : '', overdueParts > 0, "loadPage('parts')");
 
@@ -291,7 +293,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       cat: '부품',
       title: `${p.name || '부품'} 불량 반납`,
       meta: [custMap[p.customer_id], p.asset_host, p.case_no ? 'RMA ' + p.case_no : ''].filter(Boolean).join(' · '),
-      tag: due.d < 0 ? `반납 D+${-due.d}` : `반납 D-${due.d}`, cls: due.d < 0 ? 't-over' : 't-soon',
+      tag: due.text, cls: due.d < 0 ? 't-over' : 't-soon',
       onclick: `window.hwPageFilter={page:'parts',partId:'${p.id}'};loadPage('parts')`,
     }));
   projects
@@ -306,7 +308,6 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       onclick: "window.hwPageFilter={page:'warranty',status:'urgent'};loadPage('warranty')",
     }));
 
-  document.getElementById('ov-todo-count').textContent = `${todo.length}건`;
   document.getElementById('ov-todo').innerHTML = todo.length ? todo.map(it => `
     <div class="ov-row" onclick="${it.onclick}">
       <span class="ov-cat">${it.cat}</span>
@@ -333,7 +334,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
         <td>${FS.esc(t.assignee || '-')}</td>
         <td class="num${age >= 7 ? ' hot' : ''}">${age === null ? '-' : age === 0 ? '오늘' : age + 1 + '일째'}</td>
       </tr>`; }).join('')}</tbody></table>${openSorted.length > 8 ? `<div class="ov-allclear" style="padding:10px;">외 ${openSorted.length - 8}건 — 전체 보기</div>` : ''}`
-    : '<div class="ov-allclear">진행중인 장애가 없습니다</div>';
+    : '<div class="ov-allclear">미완료 장애가 없습니다</div>';
 
   // ── PC: 고객사별 현황 (장비·진행중 장애·RMA·7일 내 작업·가장 가까운 워런티 만료) ──
   const custRows = customers.map(c => {
@@ -348,7 +349,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
   const go = f => `event.stopPropagation();window.hwPageFilter=${FS.esc(JSON.stringify(f))};loadPage('${f.page}')`;
   const cell = (v, f, cls = '') => `<td class="num${!v ? ' zero' : cls}">${v ? `<button class="ov-link" onclick="${go(f)}">${v}</button>` : '-'}</td>`;
   document.getElementById('ov-custs').innerHTML = custRows.length ? `<table class="ov-tbl">
-    <thead><tr><th>고객사</th><th class="num">장비</th><th class="num">진행중 장애</th><th class="num">RMA 진행</th><th class="num">7일 내 작업</th><th class="num">워런티 만료</th></tr></thead>
+    <thead><tr><th>고객사</th><th class="num">장비</th><th class="num">미완료 장애</th><th class="num">RMA 진행</th><th class="num">7일 내 작업</th><th class="num">워런티 만료</th></tr></thead>
     <tbody>${custRows.map(r => `
       <tr onclick="window.hwPageFilter={page:'customers',customerId:'${r.c.id}'};loadPage('customers')">
         <td style="font-weight:600;">${FS.esc(r.c.name || '-')}</td>
@@ -374,6 +375,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       : d < 0 ? `<span class="ov-tag t-over">D+${-d}</span>` : '<span class="ov-tag t-soon">내일</span>';
     const items = Object.values(j.items || {}).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
     const next = items.find(it => !it.done);
+    const notIn = j.ticket_id ? parts.filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '요청').length : 0;
     const net = [a.ip_address && `<b>IP</b>${FS.esc(a.ip_address)}`, a.bmc_ip && `<b>BMC</b>${FS.esc(a.bmc_ip)}`].filter(Boolean).join('  ');
     return `<div class="ov-job" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
       <div class="ov-job-when">
@@ -385,6 +387,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
         <span class="ov-meta">${FS.esc([custMap[j.customer_id], a.hostname || j.asset_host, a.location, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
         ${net ? `<span class="ov-net">${net}</span>` : ''}
         ${items.length ? `<span class="ov-next">준비 ${items.filter(it => it.done).length}/${items.length}${next ? ' · 다음: ' + FS.esc(next.text) : ' · 준비 완료'}</span>` : ''}
+        ${notIn ? `<span class="ov-warn w-over">부품 ${notIn}건 아직 입고 안 됨 — 작업 전 확인</span>` : ''}
       </div>
     </div>`;
   }).join('') : '<div class="ov-allclear">오늘·내일 예정된 작업이 없습니다</div>';

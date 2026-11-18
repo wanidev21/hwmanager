@@ -46,6 +46,8 @@ window.Parts = (() => {
   const isOpen = p => (p.status || '요청') !== '종결';
   // 화면에 보일 단계 이름 (Unused·DOA는 구분을 붙여서)
   const label = p => (p.status || '요청') + (kindOf(p) !== 'used' ? ' · ' + KINDS[kindOf(p)] : '');
+  // DOA로 다시 요청한 부품 표시 (원래 부품과 이름·P/N이 같아 구분이 안 되므로)
+  const redoTag = p => p.doa_of ? '<span class="pt-redo">DOA 재요청</span>' : '';
   const hint = (p, n) => n === '반납' && kindOf(p) !== 'used' ? `${KINDS[kindOf(p)]} 부품 발송` : STAGE_HINT[n];
 
   // 카드 아래 버튼: 다음 단계 한 번에. 입고된 부품은 교체 대신 Unused·DOA로도 처리 가능
@@ -126,20 +128,22 @@ window.Parts = (() => {
     const id = p.id;
     FS.audit('수정', '부품', id, p.name, `${KINDS[kind]} 판정${p.asset_host ? ' · ' + p.asset_host : ''}`);
     logTicket(p, `${p.name} — ${KINDS[kind]} 판정 (${KIND_HINT[kind]}) · 반납 기한 ${FS.formatDate(deadline(p))}`);
-    if (kind === 'doa') {
-      const again = {
-        name: p.name, pn: p.pn || '', fru: p.fru || '', qty: p.qty || 1, case_no: '',
-        new_sn: '', old_sn: p.old_sn || '',   // 장비의 원래 불량 부품은 아직 그대로
-        return_required: true, return_days: p.return_days ?? DEFAULT_RETURN_DAYS, tracking: '',
-        memo: `DOA 재요청 — 이전 부품${p.new_sn ? ' S/N ' + p.new_sn : ''}${p.case_no ? ' · RMA ' + p.case_no : ''}`,
-        status: '요청', dates: { '요청': date }, kind: 'used', doa_of: p.id,
-        ticket_id: p.ticket_id || '', ticket_title: p.ticket_title || '', customer_id: p.customer_id || '',
-        asset_id: p.asset_id || '', asset_host: p.asset_host || '',
-      };
-      const nid = FS.addNow('parts', { ...again, ...FS.creator() });
-      FS.audit('등록', '부품', nid, p.name, 'DOA 재요청');
-      logTicket(p, `${p.name} — DOA로 다시 요청 (새 RMA 번호를 입력하세요)`);
-    }
+    if (kind === 'doa') requestAgain(p, date);
+  }
+  // DOA: 같은 부품을 새로 요청한 기록 (doa_of = DOA 판정된 부품)
+  function requestAgain(p, date) {
+    const again = {
+      name: p.name, pn: p.pn || '', fru: p.fru || '', qty: p.qty || 1, case_no: '',
+      new_sn: '', old_sn: p.old_sn || '',   // 장비의 원래 불량 부품은 아직 그대로
+      return_required: true, return_days: p.return_days ?? DEFAULT_RETURN_DAYS, tracking: '',
+      memo: `DOA 재요청 — 이전 부품${p.new_sn ? ' S/N ' + p.new_sn : ''}${p.case_no ? ' · RMA ' + p.case_no : ''}`,
+      status: '요청', dates: { '요청': date }, kind: 'used', doa_of: p.id,
+      ticket_id: p.ticket_id || '', ticket_title: p.ticket_title || '', customer_id: p.customer_id || '',
+      asset_id: p.asset_id || '', asset_host: p.asset_host || '',
+    };
+    const nid = FS.addNow('parts', { ...again, ...FS.creator() });
+    FS.audit('등록', '부품', nid, p.name, 'DOA 재요청');
+    logTicket(p, `${p.name} — DOA로 다시 요청 (새 RMA 번호를 입력하세요)`);
   }
 
   // 작업 완료 때 현장 결과 적용: 'used'(교체 완료) | 'unused' | 'doa'. sn: {new_sn, old_sn}
@@ -263,6 +267,10 @@ window.Parts = (() => {
     if (!name) { Toast.error('부품을 입력하세요'); $('pt-name').focus(); return; }
     const status = $('pt-status').value;
     const old = editId ? editList.find(x => x.id === editId) : null;
+    // Unused·DOA는 받은 부품을 그대로 반납 — 교체 단계가 없고, 입고 전에는 판정할 수 없음
+    if ($('pt-kind').value !== 'used' && (status === '교체' || status === '요청')) {
+      Toast.error('Unused·DOA는 입고·반납·종결 단계에서만 고를 수 있습니다'); $('pt-status').focus(); return;
+    }
     const dates = { ...(old?.dates || {}) };
     if (!dates[status]) dates[status] = FS.localDate();   // 단계를 직접 바꾼 경우에도 날짜 남김
     const kind = $('pt-kind').value;
@@ -284,7 +292,10 @@ window.Parts = (() => {
       const changed = [(old?.status || '요청') !== status && `${old?.status || '요청'} → ${status}`,
                        kindOf(old || {}) !== kind && KINDS[kind]].filter(Boolean).join(' · ');
       if (changed) logTicket({ ...old, ...data }, `${name} — ${changed}`);
+      // 수정 창에서 DOA로 바꾼 경우에도 재요청 기록 (이미 있으면 다시 만들지 않음)
+      const newDoa = kind === 'doa' && kindOf(old || {}) !== 'doa' && !editList.some(x => x.doa_of === editId);
       Object.assign(old, data);
+      if (newDoa) requestAgain(old, FS.localDate());
     } else {
       const id = FS.addNow('parts', { ...data, ...preset, ...FS.creator() });
       FS.audit('등록', '부품', id, name, preset.asset_host || '');
@@ -306,5 +317,5 @@ window.Parts = (() => {
     Toast.success('삭제되었습니다');
   }
 
-  return { STAGES, STAGE_HINT, KINDS, KIND_HINT, kindOf, next, deadline, due, isOpen, label, stepsHtml, actionsHtml, advance, judge, applyResult, openModal };
+  return { STAGES, STAGE_HINT, KINDS, KIND_HINT, kindOf, next, deadline, due, isOpen, label, redoTag, stepsHtml, actionsHtml, advance, judge, applyResult, openModal };
 })();

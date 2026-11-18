@@ -588,7 +588,7 @@ function jbPartsHtml(j, st) {
     <div class="jb-parts-head">부품 ${list.length}건${st === '예정' ? ' — 현장에 가져갈 것' : ''}</div>
     ${notIn.length ? `<div class="jb-parts-warn">${FS.icon('alert', 14)} 아직 입고 안 된 부품 ${notIn.length}건 — 작업 전에 입고를 확인하세요</div>` : ''}
     ${list.map(p => `<div class="jb-part">
-      <span class="jb-part-name">${FS.esc(p.name || '')}${p.qty > 1 ? ' ×' + p.qty : ''}<span class="mono">${FS.esc([p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru].filter(Boolean).join(' · '))}</span></span>
+      <span class="jb-part-name">${Parts.redoTag(p)}${FS.esc(p.name || '')}${p.qty > 1 ? ' ×' + p.qty : ''}<span class="mono">${FS.esc([p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru].filter(Boolean).join(' · '))}</span></span>
       <span class="jb-part-st${(p.status || '요청') === '요청' && st === '예정' ? ' warn' : ''}">${FS.esc(Parts.label(p))}</span>
     </div>`).join('')}
     ${st === '완료' && jbPendingParts(j).length ? `<button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="jbOpenPr('${j.id}')">부품 결과 입력 (교체·미사용·DOA)</button>` : ''}
@@ -711,6 +711,7 @@ function jbSetStatus(id, status) {
   if (!j || (j.status || '예정') === status) return;
   FS.updateNow('jobs', id, { status, completed_at: status === '완료' ? FS.localDate() : null });
   jbLogTicket(j.ticket_id, `작업 ${status === '예정' ? '다시 예정' : status}: ${j.title || ''} (${jbWhen(j)})`);
+  FS.audit('수정', '작업', id, j.title, `${j.status || '예정'} → ${status}`);
   j.status = status;
   if (status !== '예정') Toast.success(`작업을 '${status}'(으)로 표시했습니다`);
   jbRenderDetail(); jbRenderList();
@@ -746,11 +747,18 @@ function jbSaveFw() {
   const changes = JB_FW.map(([f, l]) => ({ f, l, from: a[f] || '', to: document.getElementById('jb-fw-' + f).value.trim() }))
     .filter(c => c.to && c.to !== c.from);
   if (!changes.length) { jbCloseFw(); return; }
-  const rec = changes.map(({ l, from, to }) => ({ label: l, from, to }));
+  // 같은 작업에서 다시 기록하면 기존 기록에 합침 (항목별 처음 버전은 유지, 원래대로 돌아오면 기록에서 뺌)
+  const rec = (Array.isArray(j.fw_changes) ? j.fw_changes : []).map(c => ({ ...c }));
+  changes.forEach(({ l, from, to }) => {
+    const ex = rec.find(c => c.label === l);
+    if (ex) ex.to = to; else rec.push({ label: l, from, to });
+  });
+  for (let i = rec.length - 1; i >= 0; i--) if ((rec[i].from || '') === rec[i].to) rec.splice(i, 1);
   FS.updateNow('assets', a.id, Object.fromEntries(changes.map(c => [c.f, c.to])));
   FS.updateNow('jobs', j.id, { fw_changes: rec });
   const text = changes.map(c => `${c.l} ${c.from || '-'} → ${c.to}`).join(', ');
   FS.audit('수정', '장비', a.id, a.hostname, `${text} (작업: ${j.title || ''})`);
+  jbLogTicket(j.ticket_id, `펌웨어 버전 변경 (${a.hostname || ''}): ${text}`);   // 티켓 이력에서도 조치 내용이 보이도록
   changes.forEach(c => { a[c.f] = c.to; });   // 스냅샷 전 즉시 반영
   j.fw_changes = rec;
   jbCloseFw();
@@ -790,8 +798,9 @@ function jbFillTickets(selected) {
   const aid = document.getElementById('f-jb-asset').value;
   const sel = document.getElementById('f-jb-ticket');
   const keep = selected !== undefined ? selected : sel.value;
-  const list = jbTickets.filter(t => t.id === keep ||
-      (t.status !== '완료' && (!cid || t.customer_id === cid) && (!aid || t.asset_id === aid)))
+  // 고른 고객사·장비와 맞는 티켓만 (장비를 바꾸면 다른 장비의 티켓 연결은 풀림). 완료된 티켓은 이미 연결된 것만
+  const fits = t => (!cid || t.customer_id === cid) && (!aid || !t.asset_id || t.asset_id === aid);
+  const list = jbTickets.filter(t => fits(t) && (t.id === keep || t.status !== '완료'))
     .sort((a, b) => (b.created_at?.seconds || 0) - (a.created_at?.seconds || 0));
   FS.setOptions(sel, list.map(t => ({
     value: t.id,
@@ -855,6 +864,7 @@ function jbSave() {
   const a = jbAssets.find(x => x.id === assetId);
   const ticketId = document.getElementById('f-jb-ticket').value;
   const t = jbTickets.find(x => x.id === ticketId);
+  if (t && a && t.asset_id && t.asset_id !== a.id) { Toast.error('연결한 장애 티켓의 장비와 작업 장비가 다릅니다'); return; }
   const autoTitle = (host, ty, tk) => [host, ty || (tk ? tk.title : '')].filter(Boolean).join(' ');
   let title = document.getElementById('f-jb-title').value.trim();
   // 자동으로 붙은 제목을 그대로 둔 채 장비·종류를 바꾸면 제목도 새로

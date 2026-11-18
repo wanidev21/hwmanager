@@ -115,7 +115,7 @@ function ppRender() {
     return `<div class="pt-card${due?.cls === 'over' ? ' over' : ''}">
       <div class="pt-card-body" onclick="Parts.openModal('${p.id}', null, ppParts)">
         <div class="pt-card-main">
-          <span class="pt-card-name">${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
+          <span class="pt-card-name">${Parts.redoTag(p)}${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
           ${meta ? `<span class="pt-card-meta">${FS.esc(meta)}</span>` : ''}
           <span class="pp-link">${link}${p.ticket_title ? `${link ? ' · ' : ''}${ticketOk
             ? `<a href="#" onclick="event.stopPropagation();event.preventDefault();ppOpenTicket('${p.ticket_id}')">${FS.esc(p.ticket_title)}</a>`

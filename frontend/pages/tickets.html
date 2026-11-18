@@ -87,6 +87,9 @@
     .ticket-layout.detail-open #ticket-tbody td:nth-child(n+3):not(:nth-child(4)),
     .ticket-layout.detail-open .ticket-list-col thead th:nth-child(n+3):not(:nth-child(4)) { display:none; }
     .ticket-layout.detail-open #ticket-tbody td:nth-child(2) { max-width:220px !important; }
+    /* 상세를 열면 우선순위 칸이 숨으므로 점을 다시 보여 줌 (긴급을 목록에서 바로 찾도록) */
+    .ticket-layout.detail-open #ticket-tbody td:first-child,
+    .ticket-layout.detail-open .ticket-list-col thead th:first-child { display:table-cell; }
   }
   @media (min-width:769px) and (max-width:1100px) {
     .ticket-layout.detail-open .ticket-list-col { display:none; }
@@ -571,6 +574,8 @@ function tdLinked(t) {
     jobs: ticketJobs.filter(j => j.ticket_id === t.id && (j.status || '예정') !== '취소'),
   };
 }
+// 케이스를 연 것으로 보는 기준 (단계 표시·'접수→진행중' 전환·자동 기록 공통)
+function tdCaseOpen(t) { return !!(t && (t.case_no || t.case_opened)); }
 function tdSteps(t) {
   const { parts, jobs } = tdLinked(t);
   const closed = t.status === '완료';
@@ -580,8 +585,8 @@ function tdSteps(t) {
   const steps = [
     { k: 'symptom', label: '접수', done: true, sub: FS.formatDate(t.created_at) },
     // 벤더 케이스가 필요 없는 장애(재장착 등)도 있으므로, 케이스 없이 분석을 정리했으면 건너뛴 것으로
-    { k: 'case', label: '로그 수집·케이스', done: !!(t.case_no || t.case_opened),
-      skip: !(t.case_no || t.case_opened) && !!(t.analysis || t.action_plan), sub: t.case_no || (t.analysis || t.action_plan ? '벤더 케이스 없음' : '') },
+    { k: 'case', label: '로그 수집·케이스', done: tdCaseOpen(t),
+      skip: !tdCaseOpen(t) && !!(t.analysis || t.action_plan), sub: t.case_no || (t.analysis || t.action_plan ? '벤더 케이스 없음' : '') },
     { k: 'analysis', label: '분석·조치 계획', done: !!(t.analysis && t.action_plan), sub: t.action_plan ? '계획 있음' : t.analysis ? '분석만' : '' },
     // 부품(RMA)과 작업 일정은 함께 진행 (배송 중 고객과 일정 조율) → 한 단계. 둘 다 끝나야 완료
     // 부품은 교체(또는 Unused·DOA 판정)까지 되면 끝 — 불량 반납은 티켓 완료 뒤에도 부품·RMA 화면에서 추적
@@ -750,6 +755,9 @@ function tdSave(key) {
   const data = key === 'case'
     ? { case_no: val('td-e-case_no'), case_opened: val('td-e-case_opened'), case_vendor: val('td-e-case_vendor') }
     : { [TD_FIELD[key]]: val('td-e-' + key) };
+  if (key === 'result' && !data.action && t.status === '완료') { Toast.error('완료된 티켓은 조치 결과를 비울 수 없습니다'); return; }
+  // 케이스 번호·벤더 없이 오픈일(기본값 오늘)만 있으면 케이스를 연 것으로 보지 않음
+  if (key === 'case' && !data.case_no && !data.case_vendor) data.case_opened = '';
   FS.updateNow('tickets', id, data);   // 오프라인이어도 바로 반영
   Object.assign(t, data);
   FS.audit('수정', '티켓', id, t.title, TD_LABEL[key]);
@@ -758,7 +766,7 @@ function tdSave(key) {
     tlIndex(id, [data.case_no]);
     const info = [data.case_vendor, data.case_no].filter(Boolean).join(' · ');
     const changed = ['case_no', 'case_opened', 'case_vendor'].some(f => (before[f] || '') !== data[f]);
-    if (data.case_no && !before.case_no) tdAutoLog(id, '벤더', `케이스 오픈 — ${info}`);
+    if (tdCaseOpen(data) && !tdCaseOpen(before)) tdAutoLog(id, '벤더', `케이스 오픈 — ${info}`);
     else if (changed && info) tdAutoLog(id, '벤더', `케이스 정보 수정 — ${info}`);
   } else {
     const f = TD_FIELD[key];
@@ -766,7 +774,7 @@ function tdSave(key) {
   }
   tdEditing = null;
   // 케이스를 열면 '접수' → '진행중'. 완료 대기 중이던 조치 결과를 저장하면 이어서 완료
-  if (key === 'case' && data.case_no && !before.case_no && (t.status || '접수') === '접수') { changeStatus(id, '진행중'); return; }
+  if (key === 'case' && tdCaseOpen(data) && !tdCaseOpen(before) && (t.status || '접수') === '접수') { changeStatus(id, '진행중'); return; }
   if (key === 'result' && tdCompleteAfter === id && data.action) { tdCompleteAfter = null; changeStatus(id, '완료'); return; }
   tlRenderInfo();
   Toast.success(`${TD_LABEL[key]} 저장`);
@@ -792,7 +800,7 @@ function tkPartsBody(list) {
     return `<div class="pt-card${due?.cls === 'over' ? ' over' : ''}">
       <div class="pt-card-body" onclick="Parts.openModal('${p.id}', null, ticketParts)">
         <div class="pt-card-main">
-          <span class="pt-card-name">${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
+          <span class="pt-card-name">${Parts.redoTag(p)}${FS.esc(p.name)}${p.qty > 1 ? ' ×' + p.qty : ''}</span>
           ${meta ? `<span class="pt-card-meta">${FS.esc(meta)}</span>` : ''}
         </div>
         <div class="pt-card-side">
@@ -1216,7 +1224,12 @@ async function saveTicket() {
   if (window._tkSaving) return;   // 두 번 탭해 중복 등록 방지
   const title = document.getElementById('f-title').value.trim();
   if (!title) { Toast.error('제목을 입력하세요'); return; }
-  const status = document.getElementById('f-status').value;
+  let status = document.getElementById('f-status').value;
+  const editId = document.getElementById('edit-id').value;
+  const prev = editId ? allTickets.find(x => x.id === editId) : null;
+  // 완료는 조치 결과가 있어야 — 비어 있으면 완료 전 상태로 저장하고 상세에서 조치 결과부터 (저장하면 이어서 완료)
+  const needAction = status === '완료' && prev?.status !== '완료' && !(prev?.action || '').trim();
+  if (needAction) status = prev ? (prev.status || '접수') : '진행중';
   const data = {
     title,
     customer_id: document.getElementById('f-customer').value,
@@ -1238,6 +1251,8 @@ async function saveTicket() {
     const before = allTickets.find(x=>x.id===id);
     FS.updateNow('tickets', id, data);
     FS.audit('수정', '티켓', id, data.title, data.asset_host || '');
+    if (before && (before.title || '') !== data.title) FS.relinkName(['parts', 'jobs'], 'ticket_id', id, { ticket_title: data.title })
+      .catch(e => console.warn('티켓 제목 갱신 실패', e));
     if (before && (before.status || '접수') !== status) tlAutoStatus(id, before.status, status);
     const idx = allTickets.findIndex(x=>x.id===id);
     if (idx >= 0) allTickets[idx] = {...allTickets[idx], ...data};
@@ -1257,18 +1272,32 @@ async function saveTicket() {
     // 등록 직후: 상세를 열어 처리 단계부터 (메모가 필요하면 '+ 메모')
     tlType = '점검';
     showDetail(newId, true);
+    if (needAction) tkAskAction(newId);
     return;
   }
   closeModal();
   renderStats();
   renderTickets();
-  if (ticketSelectedId===id) showDetail(id);
+  if (ticketSelectedId===id || needAction) showDetail(id);
+  if (needAction) tkAskAction(id);
+}
+function tkAskAction(id) {
+  tdCompleteAfter = id;
+  Toast.info('조치 결과를 정리하면 완료 처리됩니다');
+  tdEdit('result');
 }
 
 async function deleteTicket(id) {
   const t = allTickets.find(x=>x.id===id);
-  if (!await Dialog.confirm(`'${t?.title || ''}' 티켓을 삭제하시겠습니까?\n진행 기록도 함께 삭제됩니다.`, true)) return;
+  // 연결된 부품·작업은 지우지 않고 연결만 끊음 (불량 부품 반납은 티켓과 상관없이 끝까지 추적). 당시 티켓 제목은 남김
+  const linkParts = ticketParts.filter(p => p.ticket_id === id);
+  const linkJobs = ticketJobs.filter(j => j.ticket_id === id);
+  const linkNote = linkParts.length || linkJobs.length
+    ? `\n연결된 ${[linkParts.length && `부품 ${linkParts.length}건`, linkJobs.length && `작업 ${linkJobs.length}건`].filter(Boolean).join('·')}은 남고 티켓 연결만 해제됩니다.` : '';
+  if (!await Dialog.confirm(`'${t?.title || ''}' 티켓을 삭제하시겠습니까?\n진행 기록도 함께 삭제됩니다.${linkNote}`, true)) return;
   try {
+    linkParts.forEach(p => FS.updateNow('parts', p.id, { ticket_id: '' }));
+    linkJobs.forEach(j => FS.updateNow('jobs', j.id, { ticket_id: '' }));
     const logs = await tlLogsRef(id).get();
     await Promise.allSettled(logs.docs.map(d => d.ref.delete()));
     await FS.remove('tickets', id);

@@ -409,6 +409,10 @@ function init() {
     allCustomers = custs;
     allProjects  = projs;
     allAssets    = assets;
+    // 장비 상세를 열어 둔 동안 바뀐 정보(IP·펌웨어 등) 반영
+    const avInfo = document.getElementById('av-info');
+    const avA = avAssetId && document.getElementById('asset-view-modal')?.style.display === 'flex' && assets.find(x => x.id === avAssetId);
+    if (avInfo && avA) avInfo.innerHTML = avInfoHtml(avA);
     allCustomers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
     // 다른 기기에서 선택 중인 항목이 삭제된 경우
@@ -642,9 +646,20 @@ function renderAssets() {
 function viewAsset(id) {
   const a = allAssets.find(x => x.id === id);
   if (!a) { Toast.error('이미 삭제된 항목입니다'); return; }
+  avAssetId = id;
+  document.getElementById('av-body').innerHTML = `<div id="av-info" style="display:contents;">${avInfoHtml(a)}</div>`;
+  document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
+  document.getElementById('av-ticket').onclick = () => {
+    window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id } };
+    loadPage('tickets');
+  };
+  document.getElementById('asset-view-modal').style.display = 'flex';
+  avLoadTickets(id);
+}
+// 장비 상세의 정보 칸 (열어 둔 동안 다른 기기에서 바뀌면 실시간 구독에서 다시 그림)
+function avInfoHtml(a) {
   const c = allCustomers.find(x => x.id === a.customer_id);
   const p = allProjects.find(x => x.id === a.project_id);
-  avAssetId = id;
   document.getElementById('av-title').textContent = a.hostname || '장비 정보';
   const fields = [
     ['고객사', c?.name], ['프로젝트', p?.name],
@@ -660,16 +675,8 @@ function viewAsset(id) {
     ['설치일', a.install_date], ['벤더케이스', a.vendor_case_no],
     ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')],
   ];
-  document.getElementById('av-body').innerHTML =
-    fields.map(([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}</div></div>`).join('') +
+  return fields.map(([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}</div></div>`).join('') +
     (a.memo ? `<div class="av-item av-full"><div class="av-label">메모</div><div class="av-val" style="white-space:pre-wrap;">${FS.esc(a.memo)}</div></div>` : '');
-  document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
-  document.getElementById('av-ticket').onclick = () => {
-    window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id } };
-    loadPage('tickets');
-  };
-  document.getElementById('asset-view-modal').style.display = 'flex';
-  avLoadTickets(id);
 }
 
 // 이 장비의 이력 타임라인: 납품·장애 티켓·작업 일정·부품 교체·변경 이력을 시간순으로 (1회 조회, 최근 것이 위)
@@ -1058,8 +1065,11 @@ async function saveAsset() {
   };
   const id = document.getElementById('f-asset-id').value;
   if (id) {
+    const prevHost = (allAssets.find(x => x.id === id) || {}).hostname || '';
     await FS.update('assets', id, data);
     FS.audit('수정', '장비', id, data.hostname, data.serial ? 'S/N ' + data.serial : '');
+    if (prevHost !== hostname) FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', id, { asset_host: hostname })
+      .catch(e => console.warn('장비 이름 갱신 실패', e));
     const idx = allAssets.findIndex(x => x.id === id);
     if (idx >= 0) allAssets[idx] = { ...allAssets[idx], ...data };
   } else {

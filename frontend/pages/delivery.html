@@ -63,31 +63,7 @@
 }
 .dn-list-toolbar { display:flex; align-items:center; gap:10px; margin-bottom:20px; }
 .dn-list-toolbar #delivery-search { max-width:280px; }
-@media (max-width:768px) {
-  /* 폰: 목록 행 터치 → 미리보기 (미리보기에서 수정·서명 가능, 목록의 인쇄·수정·삭제 버튼 열은 숨김) */
-  .dn-col-opt, .dn-pc-only { display:none !important; }
-  .dn-list-toolbar .form-select { width:auto !important; }
-  .dn-list-toolbar { flex-wrap:wrap; gap:8px; margin-bottom:14px; }
-  .dn-list-toolbar #delivery-search { max-width:none; flex:1 1 100%; }
-  .dn-list-toolbar #status-filter { flex:1; width:auto !important; }
-  .dn-list-toolbar .dn-spacer { display:none; }
-  #list-tbody td { padding-top:12px; padding-bottom:12px; }
-  .dn-grid4 { grid-template-columns:1fr 1fr !important; }
-  .dn-table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
-  .dn-table-scroll .item-table { min-width:700px; }
-  .dn-preview-modal .modal-body { padding:10px; }
-  .sig-area { grid-template-columns:1fr; gap:12px; }
-  /* 편집 툴바: 줄바꿈 + 상단 고정 (긴 문서에서도 저장 버튼에 바로 닿도록) */
-  .edit-toolbar {
-    flex-wrap:wrap; gap:6px; position:sticky; top:0; z-index:20;
-    background:var(--bg); padding-top:8px; margin-top:-8px; margin-bottom:14px; padding-bottom:10px;
-  }
-  .edit-toolbar h3 { flex:1 1 auto; }
-  .item-table { font-size:11px; }
-  .item-table thead th, .item-table tbody td { padding:5px 6px; }
-  /* iOS는 16px 미만 입력칸에 포커스하면 화면을 확대하므로 16px 이상 */
-  .item-table input, .item-table select { font-size:16px; min-height:40px; }
-}
+/* 납품확인서는 PC 전용 (폰에서는 index.html이 홈으로 보냄, 2026-11-19) */
 /* 서명 칸: 검정 펜으로 그리므로 다크모드에서도 흰 바탕 */
 .sig-box canvas {
   border:1px solid var(--ink); border-radius:0;
@@ -112,16 +88,6 @@
    인쇄 전용 스타일
 ════════════════════════════════════════════ */
 @media screen { .print-doc { display:none !important; } }
-/* 폰: 품목 확인 */
-.dp-meta { font-size:12px; color:var(--text-sub); margin-bottom:10px; line-height:1.6; }
-.dp-note { font-size:13px; background:var(--surface-2); border-left:3px solid var(--ink); padding:8px 10px; margin-bottom:10px; white-space:pre-wrap; }
-.dp-items { border:1px solid var(--ink); }
-.dp-item { display:flex; gap:10px; padding:10px 12px; border-top:1px solid var(--border); background:var(--surface); }
-.dp-item:first-child { border-top:none; }
-.dp-no { font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--text-hint); min-width:18px; }
-.dp-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-.dp-desc { font-size:14px; font-weight:700; word-break:break-word; user-select:text; }
-.dp-sub { font-size:12px; color:var(--text-sub); }
 /* 품목 ↔ 장비 연결 */
 .dn-link-btn { min-width:96px; height:30px; padding:0 8px; border:1.5px dashed var(--ink); background:var(--surface); color:var(--text-sub); font-family:inherit; font-size:12px; font-weight:600; white-space:nowrap; }
 .dn-link-btn.on { border-style:solid; background:var(--ink); color:var(--bg); font-family:var(--font-mono); }
@@ -136,15 +102,10 @@
 .dap-host { font-family:var(--font-mono); font-weight:600; font-size:13px; }
 .dap-meta { font-size:11px; color:var(--text-hint); font-family:var(--font-mono); }
 .dap-count { font-size:12px; font-weight:700; margin-right:auto; }
-.dp-assets { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
-.dp-asset { font-family:var(--font-mono); font-size:12px; font-weight:600; padding:3px 7px; border:1px solid var(--ink); background:var(--surface-2); color:var(--text); cursor:pointer; }
-.dp-asset:active { background:var(--signal); color:#111111; }
 .dnb-preview { font-family:var(--font-mono); font-size:12px; background:var(--surface-2); border-left:3px solid var(--ink); padding:8px 10px; line-height:1.7; max-height:160px; overflow-y:auto; white-space:pre; }
 .dnb-warn { font-size:12px; font-weight:600; color:#111111; background:var(--signal); padding:6px 10px; margin-top:8px; }
 .dnb-warn.err { background:var(--primary); }
-.dp-qty { font-family:var(--font-mono); font-size:14px; font-weight:600; white-space:nowrap; }
-mark.dp-hit { background:var(--signal); color:#111111; }
-
+mark
 @media print {
   @page { size:A4 portrait; margin:0; }
 
@@ -326,7 +287,6 @@ mark.dp-hit { background:var(--signal); color:#111111; }
     <div class="dn-spacer" style="flex:1;"></div>
     <button class="btn btn-primary dn-pc-only" onclick="openEditor()">+ 새 납품확인서</button>
   </div>
-  <div class="text-hint dn-mobile-note" style="font-size:12px;font-weight:600;margin:-4px 0 10px;">폰에서는 품목 확인만 됩니다. 작성·수정·서명·인쇄는 PC에서 하세요.</div>
   <div class="card" style="padding:0;overflow:hidden;">
     <div class="dn-list-scroll">
     <table class="table">
@@ -425,6 +385,7 @@ mark.dp-hit { background:var(--signal); color:#111111; }
         <tr>
           <th style="width:30px;text-align:center;">No.</th>
           <th>품목명 / Description</th>
+          <th style="width:175px;" title="화면 전용 — 인쇄 양식에는 나오지 않음">P/N</th>
           <th style="width:140px;">모델/규격</th>
           <th style="width:70px;text-align:center;">수량</th>
           <th style="width:70px;text-align:center;">단위</th>
@@ -530,17 +491,6 @@ mark.dp-hit { background:var(--signal); color:#111111; }
      인쇄 CSS의 display:block !important가 인쇄 때만 이를 덮어씀 -->
 <div class="print-doc" id="print-doc" style="display:none;"></div>
 
-<!-- 폰: 품목 확인 (A4 미리보기 대신 읽기 쉬운 목록) -->
-<div class="modal-overlay" id="parts-modal" style="display:none;" onclick="if(event.target===this)closeParts()">
-  <div class="modal" style="max-width:520px;">
-    <div class="modal-header">
-      <h3 id="dp-title">납품 품목</h3>
-      <button class="modal-close" onclick="closeParts()">×</button>
-    </div>
-    <div class="modal-body" id="dp-body"></div>
-  </div>
-</div>
-
 <script>
 FS.requireAuth();
 
@@ -550,7 +500,6 @@ const MODEL_OPTIONS = ['Server','Storage','GPU','Switch','NIC','HDD','SSD','NVMe
 let deliveryNotes = [], deliveryCusts = [];
 let deliveryItemsByNote = {};   // 품목 검색용 (delivery_id → 품목들)
 let dnAssets = [], dnProjects = [];   // 품목 ↔ 장비 연결용
-const dnIsPhone = () => window.matchMedia('(max-width:768px)').matches;
 let editingNoteId = null, useCustomerText = false, editingStatus = '작성중';
 let dnSaving = false;        // 저장 중복 클릭 방지
 let dnDirty = false;         // 편집 화면에 저장 안 된 변경이 있는지
@@ -586,7 +535,6 @@ function init() {
   window.beforePageLeave = () => dnConfirmLeave();
 
   // 목록·고객사만 실시간 반영 (작성 중인 편집 화면 입력값은 건드리지 않음)
-  document.querySelector('.dn-mobile-note').style.display = dnIsPhone() ? '' : 'none';
   let pendingNote = null;   // 장비 이력 등에서 특정 납품확인서를 열려고 온 경우
   if (window.hwPageFilter && window.hwPageFilter.page === 'delivery') {
     pendingNote = window.hwPageFilter.noteId || null;
@@ -635,7 +583,7 @@ function renderList() {
   const sf = document.getElementById('status-filter')?.value||'';
   const filtered = deliveryNotes.filter(n => {
     const cName = deliveryCusts.find(c=>c.id===n.customer_id)?.name || n.customer_name || '';
-    const itemText = (deliveryItemsByNote[n.id] || []).map(it => [it.description, it.model, it.note, ...(it.asset_hosts || [])].join(' ')).join(' ');
+    const itemText = (deliveryItemsByNote[n.id] || []).map(it => [it.description, it.pn, it.model, it.note, ...(it.asset_hosts || [])].join(' ')).join(' ');
     return (!q || [n.doc_number||'', cName, n.project_name||'', itemText].some(s=>s.toLowerCase().includes(q)))
         && (!sf || (n.status||'작성중') === sf);
   });
@@ -675,7 +623,6 @@ function showList(force) {
 }
 
 async function openEditor(id) {
-  if (dnIsPhone()) { Toast.info('작성·수정·서명은 PC에서 해 주세요'); return; }
   const myToken = ++dnEditorToken;
   dnDirty = false;
   editingNoteId = id || null;
@@ -746,15 +693,16 @@ function addItemRow(item) {
   tr.innerHTML = `
     <td style="text-align:center;color:var(--text-hint);font-size:11px;">${seq}</td>
     <td><div class="ac-wrap">
-      <input type="text" placeholder="품목명" value="${FS.esc(item?.description||'')}"
+      <input type="text" class="it-desc" placeholder="품목명" value="${FS.esc(item?.description||'')}"
         oninput="showAC(this)" onblur="setTimeout(()=>hideAC(this),150)" onfocus="showAC(this)">
       <div class="ac-list"></div>
     </div></td>
+    <td><input type="text" class="it-pn" placeholder="P/N" value="${FS.esc(item?.pn||'')}" spellcheck="false" style="font-family:var(--font-mono);font-size:12px;"></td>
     <td><select>${[...MODEL_OPTIONS, ...(item?.model && !MODEL_OPTIONS.includes(item.model) ? [item.model] : [])]   // 목록에 없는 기존 값도 유지 (저장 시 바뀌지 않도록)
       .map(m=>`<option ${m===(item?.model||'Server')?'selected':''}>${FS.esc(m)}</option>`).join('')}</select></td>
-    <td><input type="number" min="1" value="${FS.esc(item?.qty||1)}" style="text-align:center;"></td>
+    <td><input type="number" class="it-qty" min="1" value="${FS.esc(item?.qty||1)}" style="text-align:center;"></td>
     <td><select>${UNIT_OPTIONS.map(u=>`<option ${u===(item?.unit||'EA')?'selected':''}>${u}</option>`).join('')}</select></td>
-    <td><input type="text" placeholder="비고" value="${FS.esc(item?.note||'')}"></td>
+    <td><input type="text" class="it-note" placeholder="비고" value="${FS.esc(item?.note||'')}"></td>
     <td><button type="button" class="dn-link-btn" onclick="dnOpenAssetPicker(this.closest('tr'))"></button></td>
     <td><button class="btn btn-ghost btn-sm" onclick="removeRow(this)" style="color:var(--danger);">×</button></td>`;
   tr.dataset.assets = JSON.stringify(Array.isArray(item?.asset_ids) ? item.asset_ids : []);
@@ -785,14 +733,14 @@ function hideAC(input) { input.parentNode.querySelector('.ac-list').classList.re
 
 function getItemRows() {
   return [...document.querySelectorAll('#item-tbody tr')].map(tr=>{
-    const inputs = tr.querySelectorAll('input');
+    const v = c => tr.querySelector('.' + c)?.value.trim() || '';
     const sels = tr.querySelectorAll('select');
     const asset_ids = dnRowAssets(tr);
-    return { description:inputs[0]?.value.trim()||'', model:sels[0]?.value||'', qty:parseInt(inputs[1]?.value)||1, unit:sels[1]?.value||'EA', note:inputs[2]?.value.trim()||'',
+    return { description:v('it-desc'), pn:v('it-pn'), model:sels[0]?.value||'', qty:parseInt(v('it-qty'))||1, unit:sels[1]?.value||'EA', note:v('it-note'),
              asset_ids, asset_hosts: asset_ids.map(id => dnAssetName(id)) };   // 장비가 삭제돼도 이름은 남도록
   })
-    // 품목명·비고가 모두 빈 행은 저장하지 않음 (새 문서의 기본 빈 행 등)
-    .filter(r => r.description || r.note)
+    // 품목명·P/N·비고가 모두 빈 행은 저장하지 않음 (새 문서의 기본 빈 행 등)
+    .filter(r => r.description || r.pn || r.note)
     .map((r, i) => ({ seq:i+1, ...r }));
 }
 
@@ -1024,50 +972,15 @@ function closePreview() {
 async function openPreview(id) {
   const note = deliveryNotes.find(n=>n.id===id);
   if (!note) return;
-  if (dnIsPhone()) { openParts(note); return; }
   const items = await FS.getAll('delivery_items',[['delivery_id','==',id]]);
   items.sort((a,b)=>(a.seq||0)-(b.seq||0));
   const cName = deliveryCusts.find(c=>c.id===note.customer_id)?.name || note.customer_name || '';
   buildPrint(note, items, cName);
-  // 수정·서명·인쇄는 PC에서만 (폰은 위에서 품목 확인 화면으로)
   showPreview(`
     <button class="btn" onclick="closePreview()">닫기</button>
     <button class="btn" onclick="closePreview();openEditor('${id}')">${FS.icon('edit', 16)} 수정·서명</button>
     <button class="btn btn-primary dn-pc-only" onclick="closePreview();printById('${id}')">${FS.icon('printer', 16)} 인쇄</button>`);
 }
-// 폰: 품목(장비 내부 파트) 확인. 검색어가 있으면 해당 품목 강조
-function openParts(note) {
-  const items = deliveryItemsByNote[note.id] || [];
-  const cName = deliveryCusts.find(c => c.id === note.customer_id)?.name || note.customer_name || '';
-  const q = (document.getElementById('delivery-search').value || '').trim();
-  const hl = v => {
-    const s = FS.esc(v || '');
-    if (!q) return s;
-    const i = String(v || '').toLowerCase().indexOf(q.toLowerCase());
-    if (i < 0) return s;
-    const raw = String(v);
-    return FS.esc(raw.slice(0, i)) + '<mark class="dp-hit">' + FS.esc(raw.slice(i, i + q.length)) + '</mark>' + FS.esc(raw.slice(i + q.length));
-  };
-  document.getElementById('dp-title').textContent = note.doc_number || '납품 품목';
-  document.getElementById('dp-body').innerHTML = `
-    <div class="dp-meta">${[cName, note.project_name, note.delivery_date, note.status || '작성중'].filter(Boolean).map(FS.esc).join(' · ')}<br>품목 ${items.length}건</div>
-    ${note.note ? `<div class="dp-note">${FS.esc(note.note)}</div>` : ''}
-    <div class="dp-items">${items.length ? items.map((it, i) => `
-      <div class="dp-item">
-        <span class="dp-no">${i + 1}</span>
-        <div class="dp-main">
-          <span class="dp-desc">${hl(it.description || '-')}</span>
-          <span class="dp-sub">${[it.model ? hl(it.model) : '', it.note ? hl(it.note) : ''].filter(Boolean).join(' · ')}</span>
-          ${(it.asset_ids || []).length ? `<span class="dp-assets">${it.asset_ids.map((id, k) => dnAssets.some(a => a.id === id)
-            ? `<button class="dp-asset" onclick="dnGoAsset('${id}')">${hl(dnAssetName(id))}</button>`
-            : `<span class="dp-asset" style="cursor:default;opacity:.6;">${hl((it.asset_hosts || [])[k] || '삭제된 장비')}</span>`).join('')}</span>` : ''}
-        </div>
-        <span class="dp-qty">${FS.esc(it.qty || 1)} ${FS.esc(it.unit || '')}</span>
-      </div>`).join('') : '<div class="dp-item"><span class="dp-sub">품목이 없습니다</span></div>'}</div>`;
-  document.getElementById('parts-modal').style.display = 'flex';
-}
-function closeParts() { document.getElementById('parts-modal').style.display = 'none'; }
-
 // ── 품목 ↔ 장비 연결 (PC 편집 화면) ──
 function dnAssetName(id) {
   const a = dnAssets.find(x => x.id === id);
@@ -1087,14 +1000,13 @@ function dnAssetIndex(items) {
   items.forEach(it => (it.asset_ids || []).forEach(id => { (map[id] = map[id] || []).push(it.description || it.model || '품목'); }));
   return { asset_ids: Object.keys(map), asset_items: Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v.join(', ').slice(0, 300)])) };
 }
-function dnGoAsset(id) { closeParts(); window.hwPageFilter = { page: 'customers', assetId: id }; loadPage('customers'); }
 
 let dnPickRow = null;
 function dnOpenAssetPicker(tr) {
   dnPickRow = tr;
   const cid = useCustomerText ? '' : document.getElementById('h-customer').value;
-  const desc = tr.querySelector('input')?.value.trim() || '이 품목';
-  const qty = parseInt(tr.querySelectorAll('input')[1]?.value) || 0;
+  const desc = tr.querySelector('.it-desc')?.value.trim() || '이 품목';
+  const qty = parseInt(tr.querySelector('.it-qty')?.value) || 0;
   document.getElementById('dap-title').textContent = `${desc} — 들어간 장비`;
   document.getElementById('dap-hint').textContent = cid
     ? `${deliveryCusts.find(c => c.id === cid)?.name || ''} 장비${qty > 1 ? ` · 수량 ${qty}` : ''}`
@@ -1139,13 +1051,12 @@ const DN_TYPE_BY_MODEL = { Server: '서버', Storage: '스토리지', GPU: 'GPU�
 function dnOpenBulk() {
   const tr = dnPickRow;
   if (!tr) return;
-  const inputs = tr.querySelectorAll('input');
-  const desc = inputs[0]?.value.trim() || '';
+  const desc = tr.querySelector('.it-desc')?.value.trim() || '';
   const cid = useCustomerText ? '' : document.getElementById('h-customer').value;
   FS.setOptions(document.getElementById('dnb-cust'), [...deliveryCusts].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     .map(c => ({ value: c.id, label: c.name || c.id })));
   document.getElementById('dnb-cust').value = cid;
-  document.getElementById('dnb-qty').value = Math.min(200, parseInt(inputs[1]?.value) || 1);
+  document.getElementById('dnb-qty').value = Math.min(200, parseInt(tr.querySelector('.it-qty')?.value) || 1);
   document.getElementById('dnb-type').value = DN_TYPE_BY_MODEL[tr.querySelector('select')?.value] || '';
   document.getElementById('dnb-model').value = desc;
   document.getElementById('dnb-date').value = document.getElementById('h-date').value || FS.localDate();

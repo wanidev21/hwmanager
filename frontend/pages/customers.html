@@ -86,6 +86,17 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   .av-tl-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
   .av-tl-sub { font-size:11px; color:var(--text-hint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .av-tl-more { margin-top:8px; width:100%; }
+  /* 납품 구성: 이 장비에 연결된 납품 품목 (잘리지 않게 줄바꿈) */
+  .av-bom-doc { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:11px; color:var(--text-hint); font-family:var(--font-mono); }
+  .av-bom-doc a { margin-left:auto; font-family:var(--font-body); color:var(--primary-text); cursor:pointer; text-decoration:underline; }
+  .av-bom { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid var(--border); font-size:13px; }
+  .av-bom-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .av-bom-desc { font-weight:600; word-break:break-word; user-select:text; }
+  .av-bom-pn { font-family:var(--font-mono); font-size:12px; color:var(--text-sub); word-break:break-all; user-select:text; }
+  .av-bom-note { font-size:12px; color:var(--text-hint); word-break:break-word; }
+  .av-bom-cat { font-size:11px; font-weight:600; color:var(--text-sub); border:1px solid var(--border); padding:0 5px; margin-right:6px; white-space:nowrap; }
+  .av-bom-qty { font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+  .av-bom-qty small { display:block; font-size:11px; color:var(--text-hint); }
   @media (max-width:768px) { .av-tl { padding:11px 0; } .av-tl-kind span { display:none; } }
 </style>
 
@@ -686,15 +697,20 @@ async function avLoadTickets(assetId) {
   const box = document.createElement('div');
   box.className = 'av-item av-full';
   box.innerHTML = '<div class="av-label">이력</div><div class="av-val" style="color:var(--text-hint);">불러오는 중...</div>';
+  const bom = document.createElement('div');   // 납품 구성 (있을 때만 보임, 이력 위)
+  bom.className = 'av-item av-full'; bom.style.display = 'none';
+  body.appendChild(bom);
   body.appendChild(box);
-  const [tk, jb, au, pt, dn] = await Promise.allSettled([
+  const [tk, jb, au, pt, dn, di] = await Promise.allSettled([
     FS.getAll('tickets', [['asset_id', '==', assetId]]),
     FS.getAll('jobs', [['asset_id', '==', assetId]]),
     FS.getAll('audit_logs', [['entity_id', '==', assetId]]),
     FS.getAll('parts', [['asset_id', '==', assetId]]),
     FS.getAll('delivery_notes', [['asset_ids', 'array-contains', assetId]]),
+    FS.getAll('delivery_items', [['asset_ids', 'array-contains', assetId]]),
   ]);
   if (avAssetId !== assetId) return;   // 그 사이 다른 장비를 열었음
+  avRenderBom(bom, di.value || [], dn.value || []);
   const ms = v => !v ? 0 : typeof v === 'string' ? new Date(v + 'T00:00:00').getTime() : v.toDate ? v.toDate().getTime() : new Date(v).getTime();
   const TBADGE = { '접수':'badge-info','진행중':'badge-warning','처리중':'badge-warning','보류':'badge-gray','완료':'badge-success' };
   const JBADGE = { '예정':'badge-info','완료':'badge-success','취소':'badge-gray' };
@@ -715,7 +731,8 @@ async function avLoadTickets(assetId) {
     t: ms(n.delivery_date || n.created_at), kind: '납품', icon: 'clipboard',
     title: (n.asset_items && n.asset_items[assetId]) || '납품 품목', sub: [n.doc_number, n.project_name].filter(Boolean).join(' · '),
     badge: `<span class="badge ${(n.status || '작성중') === '완료' ? 'badge-success' : 'badge-warning'}">${FS.esc(n.status || '작성중')}</span>`,
-    open: `window.hwPageFilter={page:'delivery',noteId:'${n.id}'};loadPage('delivery')`,
+    // 납품확인서는 PC 전용 — 폰에서는 품목만 보여 주고 누르지 않음
+    open: matchMedia('(max-width:768px)').matches ? '' : `window.hwPageFilter={page:'delivery',noteId:'${n.id}'};loadPage('delivery')`,
   }));
   (pt.value || []).forEach(p => {
     const due = Parts.due(p);
@@ -750,6 +767,36 @@ async function avLoadTickets(assetId) {
     if (more) more.onclick = () => { shown += AV_TL_STEP * 2; draw(); };
   };
   draw();
+}
+// 납품 구성: 품목명(모델명) · P/N · 수량 + 분류 태그 · 비고. 품목 수량은 납품 전체 기준이라
+// 여러 장비에 연결된 품목은 '총 N · M대'(나누어떨어지면 대당 수량)로 표시
+function avRenderBom(el, items, notes) {
+  if (!items.length) return;
+  const noteOf = id => notes.find(n => n.id === id) || {};
+  const groups = {};
+  items.forEach(it => (groups[it.delivery_id] = groups[it.delivery_id] || []).push(it));
+  const ids = Object.keys(groups).sort((a, b) => (noteOf(b).delivery_date || '').localeCompare(noteOf(a).delivery_date || ''));
+  const isPhone = matchMedia('(max-width:768px)').matches;   // 납품확인서 화면은 PC 전용
+  const qtyHtml = it => {
+    const q = parseInt(it.qty) || 1, u = FS.esc(it.unit || 'EA'), n = (it.asset_ids || []).length;
+    if (n <= 1) return `× ${q} ${u}`;
+    return `총 ${q} ${u}<small>${n}대${q % n === 0 ? ` · 대당 ${q / n}` : ''}</small>`;
+  };
+  el.innerHTML = `<div class="av-label">납품 구성 <span style="font-weight:600;">${items.length}</span></div>` + ids.map(id => {
+    const n = noteOf(id);
+    const rows = groups[id].sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    return `<div class="av-bom-doc"><span>${FS.esc([n.doc_number, n.delivery_date].filter(Boolean).join(' · ') || '납품확인서')}</span>
+        ${isPhone ? '' : `<a onclick="window.hwPageFilter={page:'delivery',noteId:'${id}'};loadPage('delivery')">납품확인서 열기</a>`}</div>` +
+      rows.map(it => `<div class="av-bom">
+        <div class="av-bom-main">
+          <span class="av-bom-desc">${it.model ? `<span class="av-bom-cat">${FS.esc(it.model)}</span>` : ''}${FS.esc(it.description || '-')}</span>
+          ${it.pn ? `<span class="av-bom-pn">P/N ${FS.esc(it.pn)}</span>` : ''}
+          ${it.note ? `<span class="av-bom-note">${FS.esc(it.note)}</span>` : ''}
+        </div>
+        <span class="av-bom-qty">${qtyHtml(it)}</span>
+      </div>`).join('');
+  }).join('');
+  el.style.display = '';
 }
 function closeAssetView() { document.getElementById('asset-view-modal').style.display = 'none'; avAssetId = null; }
 

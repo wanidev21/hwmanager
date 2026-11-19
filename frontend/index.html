@@ -55,13 +55,9 @@
         <a class="nav-item" data-page="warranty" href="#">
           <span class="nav-icon"><i data-icon="shield"></i></span> 워런티 현황
         </a>
-        <a class="nav-item" data-page="delivery" href="#">
+        <!-- 납품확인서·캘린더는 PC 전용 (폰 메뉴에 없음, 2026-11-19). 캘린더는 작업 일정 화면의 버튼으로 -->
+        <a class="nav-item pc-only" data-page="delivery" href="#">
           <span class="nav-icon"><i data-icon="clipboard"></i></span> 납품확인서
-        </a>
-
-        <!-- 캘린더: PC는 작업 일정 화면의 버튼으로, 폰은 더보기 시트에서 바로 -->
-        <a class="nav-item nav-mobile-only" data-page="calendar" href="#">
-          <span class="nav-icon"><i data-icon="calendar"></i></span> 캘린더
         </a>
 
         <div class="nav-group-label">개인</div>
@@ -247,7 +243,10 @@
     // opts.nav: 메뉴·탭으로 이동 (뒤로 가기 버튼 없음). 그 외(화면 안의 링크)는 '‹ 원래 화면' 버튼 표시
     // opts.scroll: 복원할 스크롤 위치
     // opts.force: 같은 화면이어도 다시 열기 (전체 검색에서 지금 화면의 다른 항목을 연 경우)
+    // PC 전용 화면: 폰에서는 링크·뒤로 가기·새로고침으로 들어와도 홈으로
+    const PC_ONLY_PAGES = ['delivery', 'calendar'];
     async function loadPage(page, opts = {}) {
+      if (PC_ONLY_PAGES.includes(page) && matchMedia('(max-width:768px)').matches) page = 'overview';
       if (currentPage === page && !opts.force) return;
 
       // 페이지가 이탈 확인을 요청한 경우 (예: 납품확인서 작성 중 저장 안 한 내용)

@@ -74,12 +74,12 @@ hwmanager/
     └── pages/
         ├── overview.html      # 홈 (기본): 'OOO님, 오늘의 이슈 N건'(하단 탭 홈 배지와 같은 기준) · 신호 3칸 · 먼저 확인/다가오는 작업 (PC 2단)
         ├── customers.html     # 고객사·프로젝트·장비
-        ├── delivery.html      # 작성·수정·서명·인쇄는 PC 전용, 폰(768px 이하)은 품목 확인만
+        ├── delivery.html      # PC 전용 (폰 메뉴 없음, 2026-11-19 — 폰에서 열면 홈으로)
         ├── tickets.html
         ├── warranty.html
         ├── parts.html         # 부품·RMA 현황 (반납 기한순). 등록·단계 로직은 static/js/parts.js (티켓 상세와 공용)
         ├── jobs.html          # 작업 일정 + 준비 체크리스트 (팀 공용, 하단 탭 '작업')
-        ├── calendar.html      # 내 일정(개인 calendar_events) + 팀 작업 일정 표시. 사이드바 메뉴 없음 — 작업 일정 화면의 '캘린더' 버튼으로
+        ├── calendar.html      # 내 일정(개인 calendar_events) + 팀 작업 일정 표시. PC 전용 — 작업 일정 화면의 '캘린더' 버튼으로 (폰에는 없음)
         ├── kb.html
         ├── tech.html
         ├── users.html         # 관리자 전용 메뉴
@@ -103,7 +103,7 @@ jobs(작업 일정: date·time·customer/asset/ticket 연결·status 예정/완�
 job_templates(준비 템플릿: name, items[{text, due_days}], 비어 있으면 jobs.html의 기본 템플릿 사용·첫 저장 시 함께 저장),
 parts(부품·RMA: ticket_id·customer_id·asset_id 연결, status 요청/입고/교체/반납/종결, dates{단계:날짜}, kind used/unused/doa — Used=교체 후 불량 반납, Unused·DOA=입고 후 교체 없이 반납(dates.판정 기준 기한), DOA는 같은 부품 재요청 기록(doa_of) 자동 생성. 판정 시점은 보통 작업 당일 — jobs.html에서 작업 완료 시 연결 티켓의 입고 부품마다 '부품 결과'(교체 완료·미사용·DOA + S/N) 입력(`Parts.applyResult`), 이어서 펌웨어 확인. 부품 카드의 입고 단계 버튼(교체·Unused·DOA)은 예외용(입고 검수 불량 등). 작업 상세에 연결 부품·미입고 경고 표시. 반납 기한=dates.교체(또는 판정)+return_days, return_required=false면 교체→종결. 단계가 바뀌면 연결 티켓 logs에 자동 기록),
 internal_assets, tech_domains, tech_topics, tech_notes, releases,
-delivery_notes(asset_ids·asset_items: 연결 장비 색인 — 장비 이력에서 array-contains 조회), delivery_items(asset_ids·asset_hosts: 품목이 들어간 장비, PC 편집 화면 '장비' 칸에서 연결), calendar_events, users
+delivery_notes(asset_ids·asset_items: 연결 장비 색인 — 장비 이력에서 array-contains 조회), delivery_items(description(품목명=모델명)·pn(P/N, 화면 전용 — 인쇄 양식에는 없음)·model(실제로는 분류: SSD·Memory 등)·qty·unit·note, asset_ids·asset_hosts: 품목이 들어간 장비, PC 편집 화면 '장비' 칸에서 연결. 장비 상세 '납품 구성' 칸이 asset_ids array-contains로 조회 — 수량은 납품 전체 기준이라 여러 대에 연결된 품목은 '총 N · M대 · 대당'으로 표시), calendar_events, users
 
 - kb_articles / tech_* / releases: 문서에 `user_id` (작성자 uid) 기록
 
@@ -146,7 +146,8 @@ customers → projects (customer_id) → assets (customer_id, project_id)
 - PWA로 통일 (2026-10 결정). 예전 Capacitor 앱 `C:\waniwani\Claude\HWManagerMobile`(이메일 로그인, 구버전 포크)은 더 이상 개발하지 않음
 - **PC와 폰은 성격이 다름 (2026-10-28)**: 같은 데이터, 다른 첫 화면·배치
   - 폰 = 현장 도구(나·오늘·이 장비): 홈 '내 작업 · 오늘/내일'(담당자 = 로그인 이름, 없으면 팀 작업 — 장비 IP·BMC IP·위치·다음 준비 항목), 먼저 확인, 장비 검색. 홈·장비·장애 화면 오른쪽 아래 '+ 장애' 버튼(index.html `qi-modal`: 장비 검색 → 장애 티켓 등록 창을 그 장비로)
-  - 폰 더보기 = 아래에서 올라오는 시트(사이드바를 CSS로 바꿈, 하단 탭과 겹치는 메뉴 숨김, 캘린더 포함 `.nav-mobile-only`)
+  - 폰 더보기 = 아래에서 올라오는 시트(사이드바를 CSS로 바꿈, 하단 탭과 겹치는 메뉴 숨김)
+  - **PC 전용 화면 (2026-11-19)**: 납품확인서·캘린더는 폰에서 메뉴·버튼·장비 이력 링크 모두 숨김, 열려고 하면 index.html `PC_ONLY_PAGES`가 홈으로 보냄. 스모크 테스트도 폰에서는 건너뜀
   - PC = 관리 도구: 홈은 미완료 장애 표(보류 포함, 경과일) · 다가오는 작업 · 고객사별 현황표(장비·미완료 장애·RMA·7일 내 작업·워런티 만료)
 
 ## 모바일 설치 안내

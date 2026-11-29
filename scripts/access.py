@@ -9,7 +9,7 @@
   python scripts/access.py remove someone@gmail.com
 
 ※ Google Cloud 콘솔 OAuth 동의 화면의 '테스트 사용자'에도 같은 계정을 추가해야 로그인 가능
-   (Calendar 민감 스코프 때문에 테스트 모드)
+   (OAuth 앱이 '테스트' 게시 상태이기 때문 — 기본 스코프만 쓰므로 '프로덕션'으로 게시하면 불필요)
 """
 import os
 import sys

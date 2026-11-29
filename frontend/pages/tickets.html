@@ -1127,18 +1127,7 @@ async function tlCopyReport() {
   const el = tlElapsed(t);
   if (el.startsWith('총')) lines.push('', `${el} 소요`);
   const text = lines.join('\n');
-  try {
-    await navigator.clipboard.writeText(text);
-    Toast.success('진행 경과를 복사했습니다');
-  } catch (e) {
-    // 클립보드 권한이 없으면 선택 가능한 창으로
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.readOnly = true; document.body.appendChild(ta);
-    ta.select(); ta.setSelectionRange(0, text.length);   // iOS
-    const ok = document.execCommand('copy'); ta.remove();
-    if (ok) Toast.success('진행 경과를 복사했습니다');
-    else Toast.error('복사하지 못했습니다. 브라우저 권한을 확인하세요');
-  }
+  await FS.copyText(text, '진행 경과를 복사했습니다');
 }
 
 async function changeStatus(id, status) {

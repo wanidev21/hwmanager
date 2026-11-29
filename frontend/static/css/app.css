@@ -1241,3 +1241,13 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
   /* 장애 상세(기록 입력)를 연 동안은 버튼이 입력칸을 가리지 않도록 숨김 */
   body[data-page="tickets"]:has(.ticket-layout.detail-open) .fab { display:none; }
 }
+
+/* 값 옆 복사 버튼 (FS.copyBtn) — IP·BMC IP·S/N. 아이콘은 작게, 누르는 영역은 넉넉하게 */
+.copy-btn {
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
+  width:32px; height:32px; margin:-8px -6px -8px 2px; padding:0; vertical-align:middle;
+  border:0; background:transparent; color:var(--text-hint); cursor:pointer;
+}
+.copy-btn:hover { color:var(--text); background:var(--surface-2); }
+.copy-btn:active { color:var(--primary-text); }
+@media (max-width: 768px) { .copy-btn { width:44px; height:44px; margin:-12px -10px -12px 0; } }

@@ -548,7 +548,7 @@ function jbRenderDetail() {
     if (it.done) {
       dueText = `완료${it.done_by_name ? ' · ' + FS.esc(it.done_by_name) : ''}${it.done_at ? ' · ' + jbFmt(FS.localDate(it.done_at.toDate ? it.done_at.toDate() : new Date(it.done_at))) : ''}`;
     } else if (due) {
-      const label = (JB_DUES.find(([v]) => v === it.due_days) || [, `${it.due_days}일 전`])[1];
+      const label = (JB_DUES.find(([v]) => v === it.due_days) || [, `${FS.esc(it.due_days)}일 전`])[1];   // due_days는 문서 값 — 숫자가 아닐 수 있으므로 이스케이프
       const d = jbDays(due);
       const tail = state === 'over' ? ` — <b>${-d}일 지남</b>` : state === 'today' ? ' — <b>오늘까지</b>' : '';
       dueText = `${label} · ${jbFmt(due)}까지${tail}`;

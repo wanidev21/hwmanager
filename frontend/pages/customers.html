@@ -686,7 +686,8 @@ function avInfoHtml(a) {
     ['설치일', a.install_date], ['벤더케이스', a.vendor_case_no],
     ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')],
   ];
-  return fields.map(([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}</div></div>`).join('') +
+  const AV_COPY = ['S/N', 'IP', 'BMC IP'];   // 현장에서 터미널·BMC 웹으로 옮겨 쓰는 값은 복사 버튼
+  return fields.map(([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</div></div>`).join('') +
     (a.memo ? `<div class="av-item av-full"><div class="av-label">메모</div><div class="av-val" style="white-space:pre-wrap;">${FS.esc(a.memo)}</div></div>` : '');
 }
 

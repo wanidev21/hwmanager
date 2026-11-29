@@ -504,6 +504,10 @@ let editingNoteId = null, useCustomerText = false, editingStatus = '작성중';
 let dnSaving = false;        // 저장 중복 클릭 방지
 let dnDirty = false;         // 편집 화면에 저장 안 된 변경이 있는지
 let dnEditorToken = 0;       // openEditor 경합 방지 (A 열다가 B 열면 A의 늦은 결과 무시)
+// 동시 편집 감지: 편집 화면을 열 때의 문서 수정 번호(rev)와 품목 id 목록. 저장 시 달라졌으면 덮어쓸지 확인
+let dnOpenedRev = 0, dnOpenedItemIds = null;
+let dnItemsLoadFailed = false;   // 품목을 불러오지 못한 채 저장하면 기존 품목이 지워지므로 저장 차단
+let dnItemsReady = true;         // 기존 문서의 품목을 다 불러오기 전에는 저장 차단 (빈 행으로 덮어쓰기 방지)
 const dnSigToken = {};       // 캔버스별 서명 이미지 로드 경합 방지
 const DN_ONE_PAGE_MAX = 12;  // 이 품목 수 이하면 한 장 레이아웃 (초과 시 여러 장)
 
@@ -626,6 +630,7 @@ async function openEditor(id) {
   const myToken = ++dnEditorToken;
   dnDirty = false;
   editingNoteId = id || null;
+  dnOpenedRev = 0; dnOpenedItemIds = null; dnItemsLoadFailed = false; dnItemsReady = !id;
   document.getElementById('view-list').classList.remove('active');
   document.getElementById('view-edit').classList.add('active');
   document.getElementById('page-content')?.scrollTo(0, 0);   // 목록을 내려 둔 상태에서도 편집 화면 맨 위부터
@@ -643,6 +648,7 @@ async function openEditor(id) {
     document.getElementById('edit-title').textContent = '납품확인서 수정';
     const note = deliveryNotes.find(n=>n.id===id);
     editingStatus = note?.status || '작성중';
+    dnOpenedRev = note?.rev || 0;
     if (note) {
       if (note.customer_name && !note.customer_id) {
         useCustomerText = true;
@@ -667,12 +673,15 @@ async function openEditor(id) {
     let items = [];
     try {
       items = await FS.getAll('delivery_items',[['delivery_id','==',id]]);
+      if (myToken === dnEditorToken) dnOpenedItemIds = items.map(i => i.id).sort();
     } catch (e) {
-      Toast.error('품목을 불러오지 못했습니다: ' + (e.code || e.message));
+      if (myToken === dnEditorToken) dnItemsLoadFailed = true;
+      Toast.error('품목을 불러오지 못했습니다. 이 상태로는 저장할 수 없으니 연결 후 다시 열어 주세요: ' + (e.code || e.message));
     }
     if (myToken !== dnEditorToken) return;   // 그 사이 다른 문서를 열었거나 목록으로 나감
     items.sort((a,b)=>(a.seq||0)-(b.seq||0));
     items.length ? items.forEach(addItemRow) : addItemRow();
+    if (!dnItemsLoadFailed) dnItemsReady = true;
   } else {
     document.getElementById('edit-title').textContent = '새 납품확인서';
     editingStatus = '작성중';
@@ -757,8 +766,9 @@ async function saveDraft(status) {
     await dnSaveNote(status);
   } catch (e) {
     dnDirty = dnDirty || wasDirty;
+    if (e.code === 'dn/conflict' || e.code === 'dn/loading') { Toast.info(e.message); return; }
     console.error('[delivery] save', e);
-    Toast.error('저장 실패: ' + (e.code || e.message));
+    Toast.error('저장 실패: ' + (e.code && !e.code.startsWith('dn/') ? e.code : e.message));
   } finally {
     dnSaving = false;
     btns.forEach(b => { b.disabled = false; });
@@ -766,6 +776,12 @@ async function saveDraft(status) {
 }
 
 async function dnSaveNote(status) {
+  if (editingNoteId && dnItemsLoadFailed) {
+    throw new Error('품목을 불러오지 못한 문서라 저장하지 않았습니다 (기존 품목 보호). 목록으로 나갔다가 다시 열어 주세요');
+  }
+  if (editingNoteId && !dnItemsReady) {
+    throw Object.assign(new Error('품목을 불러오는 중입니다. 잠시 후 다시 저장해 주세요'), { code: 'dn/loading' });
+  }
   const customerId = useCustomerText ? '' : document.getElementById('h-customer').value;
   const customerName = useCustomerText
     ? document.getElementById('h-customer-text').value.trim()
@@ -799,24 +815,39 @@ async function dnSaveNote(status) {
   const batch = db.batch();
   const itemsCol = db.collection('delivery_items');
   let noteId = editingNoteId;
+  let rev = 1;
   if (noteId) {
     const old = await FS.getAll('delivery_items',[['delivery_id','==',noteId]]);
-    batch.update(db.collection('delivery_notes').doc(noteId), { ...noteData, updated_at: now });
+    // 동시 편집 확인: 편집을 연 뒤 다른 사람이 저장했으면(rev 증가 또는 품목 구성 변경) 덮어쓸지 묻기
+    const liveRev = deliveryNotes.find(n => n.id === noteId)?.rev || 0;
+    const oldIds = old.map(i => i.id).sort();
+    const changed = liveRev !== dnOpenedRev
+      || (dnOpenedItemIds && oldIds.join() !== dnOpenedItemIds.join());
+    if (changed && !await Dialog.confirm('편집을 시작한 뒤 다른 곳에서 이 납품확인서가 수정되었습니다.\n지금 저장하면 그 변경(추가된 품목 포함)이 내 내용으로 덮어써집니다.\n\n덮어쓰려면 확인, 최신 내용을 먼저 보려면 취소 후 다시 열어 주세요.', true)) {
+      throw Object.assign(new Error('저장 취소 — 다른 곳에서 수정된 문서입니다'), { code: 'dn/conflict' });
+    }
+    rev = Math.max(liveRev, dnOpenedRev) + 1;
+    batch.update(db.collection('delivery_notes').doc(noteId), { ...noteData, rev, updated_at: now });
     old.forEach(i => batch.delete(itemsCol.doc(i.id)));
   } else {
     const ref = db.collection('delivery_notes').doc();
     noteId = ref.id;
-    batch.set(ref, { ...noteData, created_at: now, updated_at: now });
+    batch.set(ref, { ...noteData, rev, created_at: now, updated_at: now });
   }
-  items.forEach(item => batch.set(itemsCol.doc(), { ...item, delivery_id: noteId, created_at: now, updated_at: now }));
+  const newItemIds = [];
+  items.forEach(item => { const r = itemsCol.doc(); newItemIds.push(r.id); batch.set(r, { ...item, delivery_id: noteId, created_at: now, updated_at: now }); });
   await batch.commit();
+  dnOpenedRev = rev; dnOpenedItemIds = newItemIds.sort();   // 이어서 다시 저장해도 충돌로 보지 않도록
 
   if (editingNoteId) {
     const idx = deliveryNotes.findIndex(n=>n.id===editingNoteId);
-    if (idx>=0) deliveryNotes[idx]={...deliveryNotes[idx],...noteData};
+    if (idx>=0) deliveryNotes[idx]={...deliveryNotes[idx],...noteData,rev};
   } else {
     editingNoteId = noteId;
-    deliveryNotes.unshift({id:noteId,...noteData});
+    // 스냅샷이 먼저 넣었을 수 있으므로 중복 없이 넣기
+    const i = deliveryNotes.findIndex(n => n.id === noteId);
+    if (i >= 0) deliveryNotes[i] = { ...deliveryNotes[i], ...noteData, rev };
+    else deliveryNotes.unshift({id:noteId,...noteData,rev});
     document.getElementById('edit-title').textContent = '납품확인서 수정';
   }
   editingStatus = status;

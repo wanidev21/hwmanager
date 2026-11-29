@@ -78,7 +78,10 @@
 
   /* 폰 전용: 내 작업 (현장 가기 전 확인 — 장비 접속 정보·다음 준비 항목까지) */
   .ov-mine { display:none; margin-bottom:16px; }
-  .ov-net { font-family:var(--font-mono); font-size:12px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ov-net { display:flex; flex-wrap:wrap; gap:2px 14px; font-family:var(--font-mono); font-size:12px; color:var(--text); }
+  .ov-net > span { display:inline-flex; align-items:center; min-width:0; max-width:100%; }
+  .ov-addr { min-width:0; overflow-wrap:anywhere; }   /* 긴 주소(IPv6 등)는 줄바꿈 — 복사 버튼은 밖에 두어 항상 보이게 */
+  .ov-net .copy-btn { margin-top:0; margin-bottom:0; }   /* 두 줄로 나뉘어도 위아래 버튼의 누르는 영역이 겹치지 않도록 */
   .ov-net b { font-family:var(--font-body); font-size:11px; font-weight:600; color:var(--text-sub); margin-right:3px; }
   .ov-next { font-size:12px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
@@ -376,7 +379,8 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     const items = Object.values(j.items || {}).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
     const next = items.find(it => !it.done);
     const notIn = j.ticket_id ? parts.filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '요청').length : 0;
-    const net = [a.ip_address && `<b>IP</b>${FS.esc(a.ip_address)}`, a.bmc_ip && `<b>BMC</b>${FS.esc(a.bmc_ip)}`].filter(Boolean).join('  ');
+    const net = [a.ip_address && `<span><b>IP</b><span class="ov-addr">${FS.esc(a.ip_address)}</span>${FS.copyBtn(a.ip_address, 'IP')}</span>`,
+                 a.bmc_ip && `<span><b>BMC</b><span class="ov-addr">${FS.esc(a.bmc_ip)}</span>${FS.copyBtn(a.bmc_ip, 'BMC IP')}</span>`].filter(Boolean).join('');
     return `<div class="ov-job" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
       <div class="ov-job-when">
         ${tag}

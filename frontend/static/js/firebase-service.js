@@ -60,7 +60,24 @@ const _auth = firebase.auth();
 const _db   = firebase.firestore();
 
 // 오프라인 캐시 (탭 간 동기화). 지원하지 않는 브라우저면 무시
-_db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+let _persistenceOn = false;
+_db.enablePersistence({ synchronizeTabs: true }).then(() => { _persistenceOn = true; }).catch(() => {});
+
+// 로그아웃 때 서버에 못 올린 쓰기가 남은 계정 (이 기기 기준). 이 목록이 비어 있지 않으면 캐시를 지우지 않음
+// — 오프라인 캐시는 계정 구분 없이 통째로 지워지므로, B가 로그아웃할 때 A가 남긴 쓰기까지 사라지지 않도록
+const _PENDING_KEY = 'hw-pending-uids';
+function _pendingUids() { try { return JSON.parse(localStorage.getItem(_PENDING_KEY) || '[]'); } catch (e) { return []; } }
+function _setPendingUid(uid, on) {
+  const s = new Set(_pendingUids());
+  on ? s.add(uid) : s.delete(uid);
+  try { s.size ? localStorage.setItem(_PENDING_KEY, JSON.stringify([...s])) : localStorage.removeItem(_PENDING_KEY); } catch (e) {}
+}
+// 표시된 계정으로 다시 로그인하면 남은 쓰기가 모두 올라간 뒤 표시를 지움
+_auth.onAuthStateChanged(u => {
+  if (u && _pendingUids().includes(u.uid)) {
+    _db.waitForPendingWrites().then(() => { if (_auth.currentUser?.uid === u.uid) _setPendingUid(u.uid, false); }).catch(() => {});
+  }
+});
 
 // 로그인 허용 계정은 Firestore config/access(emails)에서 관리 — 보안 규칙이 이 목록으로 접근을 막음.
 // 앱은 그 문서를 읽어 보고(허용 계정만 읽기 가능) 허용 여부를 판단
@@ -100,14 +117,25 @@ window.FS = {
   getCurrentUser() {
     return _auth.currentUser;
   },
+  // 반환값: { keptCache: true } = 서버에 올라가지 않은 쓰기가 있어 로컬 캐시를 남김
   async logout() {
     FS._loggingOut = true;   // signOut 직후 onAuthChanged(null)이 캐시 삭제 전에 페이지를 떠나지 않도록
     FS.unwatchAll();
     try { if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {}
+    // 오프라인(전산실 등)에서 남긴 기록이 아직 서버에 없으면 캐시를 지우지 않음 — 지우면 그 기록이 사라짐.
+    // Firestore는 대기 쓰기를 계정별로 보관하므로 같은 계정으로 다시 로그인하면 이어서 올라감
+    const pending = await FS.hasPendingWrites();
+    const uid = _auth.currentUser?.uid;
+    if (uid) _setPendingUid(uid, pending);
     await _auth.signOut();
+    if (pending || _pendingUids().length) {
+      console.warn('[FS] 저장 대기 중인 쓰기가 있어 오프라인 캐시를 유지합니다');
+      return { keptCache: true };
+    }
     // 공용 기기 대비: 로그아웃 시 로컬 캐시 삭제
     try { await _db.terminate(); await _db.clearPersistence(); }
     catch (e) { console.warn('오프라인 캐시 삭제 실패 (다른 탭이 열려 있으면 실패할 수 있음)', e); }
+    return { keptCache: false };
   },
 
   // 로그인 화면으로 이동 (앱 화면 기록을 남기지 않음)
@@ -253,6 +281,8 @@ window.FS = {
   // pendingCount: 이 화면에서 FS 함수로 보낸 쓰기 중 미확인 건수
   // hasPendingWrites(): 페이지 코드가 직접 쓴 것·이전 실행에서 남은 것까지 포함해 대기 중인지 (300ms 안에 확인 안 되면 true)
   get pendingCount() { return _pendingWrites; },
+  // 오프라인 캐시(IndexedDB)가 켜져 있는지 — 꺼져 있으면 대기 쓰기는 메모리에만 있어 로그아웃·종료 시 사라짐
+  get persistenceOn() { return _persistenceOn; },
   hasPendingWrites() {
     return new Promise(resolve => {
       const t = setTimeout(() => resolve(true), 300);
@@ -311,6 +341,29 @@ window.FS = {
   },
   unwatchAll() {
     [..._watchers].forEach(stop => stop());
+  },
+
+  // 클립보드 복사 (현장에서 IP·시리얼을 터미널 앱으로 옮길 때 등). 권한이 없으면 선택 영역 복사로 대체. 성공 여부 반환
+  async copyText(text, okMsg = '복사했습니다') {
+    text = String(text ?? '');
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.readOnly = true; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);   // iOS
+      try { ok = document.execCommand('copy'); } catch (e2) {}
+      ta.remove();
+    }
+    if (window.Toast) ok ? Toast.success(okMsg) : Toast.error('복사하지 못했습니다. 브라우저 권한을 확인하세요');
+    return ok;
+  },
+  // 값 옆에 붙이는 복사 버튼 HTML (부모 카드의 클릭으로 번지지 않음). 값은 data-v에 이스케이프해 넣음
+  copyBtn(value, label) {
+    if (!value) return '';
+    return `<button type="button" class="copy-btn" data-v="${FS.esc(value)}" aria-label="${FS.esc(label)} 복사" title="${FS.esc(label)} 복사"`
+      + ` onclick="event.stopPropagation();FS.copyText(this.dataset.v, this.getAttribute('aria-label').replace(/ 복사$/, '') + ' 복사됨')">${FS.icon('copy', 14)}</button>`;
   },
 
   // innerHTML 템플릿에 사용자 입력값을 넣을 때 사용 (<bond0> 같은 표기가 태그로 해석되지 않도록)

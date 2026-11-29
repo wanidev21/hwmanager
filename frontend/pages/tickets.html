@@ -158,6 +158,7 @@
   .td-form label > span { display:block; font-size:12px; font-weight:600; color:var(--text-sub); margin-bottom:4px; }
   .td-form-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:8px; }
   .td-form-foot { display:flex; justify-content:flex-end; gap:6px; }
+  .td-draft { width:100%; text-align:left; background:var(--surface-2); border:1px dashed var(--ink); padding:10px; margin-top:8px; color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
   .td-related-head { background:var(--surface-2) !important; color:var(--text) !important; border-bottom:1px solid var(--border); }
 
   /* ── 등록 창: 장비 검색 ── */
@@ -687,12 +688,12 @@ function tdRenderFlow(t, steps) {
 
   const head = (no, title, key, btn = '') => `<div class="td-sec-head"><span class="td-no">${no}</span><h4>${title}</h4>${btn}</div>`;
   const editBtn = key => tdEditing === key ? '' : `<button class="btn btn-ghost btn-sm" onclick="tdEdit('${key}')">${FS.icon('edit', 14)} 수정</button>`;
-  const formFoot = key => `<div class="td-form-foot"><button class="btn btn-sm" onclick="tdEditing=null;tdCompleteAfter=null;tlRenderInfo()">취소</button><button class="btn btn-primary btn-sm" onclick="tdSave('${key}')">${key === 'result' && tdCompleteAfter === t.id ? '저장하고 완료' : '저장'}</button></div>`;
+  const formFoot = key => `<div class="td-form-foot"><button class="btn btn-sm" onclick="tdCancel('${key}')">취소</button><button class="btn btn-primary btn-sm" onclick="tdSave('${key}')">${key === 'result' && tdCompleteAfter === t.id ? '저장하고 완료' : '저장'}</button></div>`;
   const textSec = (no, key, title, placeholder, empty, extra = '') => {
     const v = t[TD_FIELD[key]] || '';
     const body = tdEditing === key
-      ? `<div class="td-form"><textarea class="form-textarea" id="td-e-${key}" rows="4" placeholder="${placeholder}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')tdSave('${key}')">${FS.esc(v)}</textarea>${formFoot(key)}</div>`
-      : v ? `<div class="td-text">${FS.esc(v)}</div>` : `${extra}<button class="td-empty" onclick="tdEdit('${key}')">+ ${empty}</button>`;
+      ? `<div class="td-form"><textarea class="form-textarea" id="td-e-${key}" rows="4" placeholder="${placeholder}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')tdSave('${key}')" oninput="tdDraftSave('${key}')">${FS.esc(v)}</textarea>${formFoot(key)}</div>`
+      : (v ? `<div class="td-text">${FS.esc(v)}</div>` : `${extra}<button class="td-empty" onclick="tdEdit('${key}')">+ ${empty}</button>`) + tdDraftHint(t.id, key);
     return `<section class="td-sec${key === 'plan' ? cls('analysis') : key === 'analysis' ? cls('analysis') : ''}" id="td-sec-${key}">${head(no, title, key, v ? editBtn(key) : '')}<div class="td-sec-body">${body}</div></section>`;
   };
 
@@ -706,10 +707,10 @@ function tdRenderFlow(t, steps) {
   const caseBody = tdEditing === 'case'
     ? `<div class="td-form">
         <div class="td-form-row">
-          <label><span>케이스·SR 번호</span><input type="text" class="form-input pt-mono" id="td-e-case_no" value="${FS.esc(t.case_no || '')}" placeholder="예: Dell SR 123456789" autocomplete="off" spellcheck="false"></label>
-          <label><span>오픈일</span><input type="date" class="form-input" id="td-e-case_opened" value="${FS.esc(t.case_opened || FS.localDate())}"></label>
+          <label><span>케이스·SR 번호</span><input type="text" class="form-input pt-mono" oninput="tdDraftSave('case')" id="td-e-case_no" value="${FS.esc(t.case_no || '')}" placeholder="예: Dell SR 123456789" autocomplete="off" spellcheck="false"></label>
+          <label><span>오픈일</span><input type="date" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_opened" value="${FS.esc(t.case_opened || FS.localDate())}"></label>
         </div>
-        <label><span>벤더 · 담당 엔지니어</span><input type="text" class="form-input" id="td-e-case_vendor" value="${FS.esc(t.case_vendor || '')}" placeholder="예: Dell TSR 김OO / 로그: TSR 수집 완료"></label>
+        <label><span>벤더 · 담당 엔지니어</span><input type="text" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_vendor" value="${FS.esc(t.case_vendor || '')}" placeholder="예: Dell TSR 김OO / 로그: TSR 수집 완료"></label>
         ${formFoot('case')}
       </div>`
     : hasCase ? `<dl class="td-kv">
@@ -717,11 +718,12 @@ function tdRenderFlow(t, steps) {
         <dt>오픈일</dt><dd>${FS.formatDate(t.case_opened) || '-'}</dd>
         ${t.case_vendor ? `<dt>벤더·담당</dt><dd>${FS.esc(t.case_vendor)}</dd>` : ''}
       </dl>` : `<button class="td-empty" onclick="tdEdit('case')">+ 로그를 받아 케이스를 열었으면 케이스 번호 입력</button>`;
+  const caseHint = tdEditing === 'case' ? '' : tdDraftHint(t.id, 'case');
 
   const { parts, jobs } = tdLinked(t);
   box.innerHTML =
     textSec(1, 'symptom', '증상', '대략적인 증상 (예: 부팅 중 PSOD, iDRAC에 DIMM A3 경고)', '증상 정리', symHint) +
-    `<section class="td-sec${cls('case')}" id="td-sec-case">${head(2, '로그 수집 · 케이스 오픈', 'case', hasCase ? editBtn('case') : '')}<div class="td-sec-body">${caseBody}</div></section>` +
+    `<section class="td-sec${cls('case')}" id="td-sec-case">${head(2, '로그 수집 · 케이스 오픈', 'case', hasCase ? editBtn('case') : '')}<div class="td-sec-body">${caseBody}${caseHint}</div></section>` +
     textSec(3, 'analysis', '분석 결과', '로그 분석 결과·원인 (예: DIMM A3 UCE — 메모리 불량)', '분석 결과 입력') +
     textSec(4, 'plan', '조치 계획 (Action plan)', '예: DIMM A3 교체 → 메모리 테스트 → 서비스 투입', '조치 계획 입력') +
     `<section class="td-sec${cls('hw')}" id="td-sec-parts">${head(5, `부품 (RMA)${parts.length ? ' ' + parts.length + '건' : ''}`, 'parts',
@@ -737,8 +739,74 @@ function tdRenderFlow(t, steps) {
 function tdEdit(key) {
   tdEditing = key;
   tlRenderInfo();
+  tdDraftRestore(key);
   const el = document.querySelector(`#td-sec-${key} textarea, #td-sec-${key} input`);
   if (el) { FS.scrollToEl(el.closest('.td-sec'), 'nearest'); el.focus(); }
+}
+// ── 정리 칸 임시 저장 (이 기기 localStorage, 계정·티켓·칸별, 7일) ──
+// 화면을 옮기거나 앱이 종료·자동 로그아웃돼도 쓰던 분석·조치 내용이 남도록. 저장·취소하면 지움
+const TD_DRAFT_TTL = 7 * 86400000;
+function tdDraftKey(id, key) { return `hw-draft:${FS.getCurrentUser()?.uid || ''}:${id}:${key}`; }
+// 반환: { at, v: 입력값, base: 쓰기 시작할 때 저장돼 있던 값 } | null
+function tdDraftGet(id, key) {
+  if (!id) return null;
+  try {
+    const d = JSON.parse(localStorage.getItem(tdDraftKey(id, key)) || 'null');
+    if (!d) return null;
+    if (Date.now() - d.at > TD_DRAFT_TTL) { localStorage.removeItem(tdDraftKey(id, key)); return null; }
+    return d;
+  } catch (e) { return null; }
+}
+function tdDraftClear(id, key) { try { localStorage.removeItem(tdDraftKey(id, key)); } catch (e) {} }
+function tdFormValues(key) {
+  const o = {};
+  document.querySelectorAll(`#td-sec-${key} [id^="td-e-"]`).forEach(el => { o[el.id] = el.value; });
+  return o;
+}
+// 티켓에 지금 저장돼 있는 값 (편집 칸 id → 값)
+function tdSavedValues(key) {
+  const t = allTickets.find(x => x.id === tlTicketId) || {};
+  return key === 'case'
+    ? { 'td-e-case_no': t.case_no || '', 'td-e-case_opened': t.case_opened || FS.localDate(), 'td-e-case_vendor': t.case_vendor || '' }
+    : { ['td-e-' + key]: t[TD_FIELD[key]] || '' };
+}
+const tdSameValues = (a, b) => Object.keys({ ...a, ...b }).every(i => (a[i] || '').trim() === (b[i] || '').trim());
+// 저장된 값과 다른지 (임시 저장할 가치가 있는지)
+function tdFormChanged(key) { return !tdSameValues(tdFormValues(key), tdSavedValues(key)); }
+function tdDraftSave(key) {
+  if (!tlTicketId) return;
+  try {
+    if (!tdFormChanged(key)) { tdDraftClear(tlTicketId, key); return; }
+    const prev = tdDraftGet(tlTicketId, key);
+    const base = prev ? prev.base : tdSavedValues(key);   // 처음 쓰기 시작할 때의 저장값 (다른 기기 저장 감지용)
+    localStorage.setItem(tdDraftKey(tlTicketId, key), JSON.stringify({ at: Date.now(), v: tdFormValues(key), base }));
+  } catch (e) {}
+}
+function tdDraftHint(id, key) {
+  return tdDraftGet(id, key) ? `<button class="td-draft" onclick="tdEdit('${key}')">${FS.icon('edit', 14)} 작성 중이던 내용 있음 — 이어서 쓰기</button>` : '';
+}
+async function tdCancel(key) {
+  if (tdFormChanged(key) && !await Dialog.confirm('작성한 내용을 저장하지 않고 버릴까요?', true)) return;
+  tdDraftClear(tlTicketId, key);
+  tdEditing = null; tdCompleteAfter = null;
+  tlRenderInfo();
+}
+// 이 기기에 임시 저장된 내용이 있으면 이어서 쓰기. 그사이 다른 곳에서 이 칸을 저장했으면 어느 쪽을 쓸지 확인
+async function tdDraftRestore(key) {
+  const id = tlTicketId;
+  const d = tdDraftGet(id, key);
+  if (!d || !d.v) return;
+  const saved = tdSavedValues(key);
+  if (tdSameValues(d.v, saved)) { tdDraftClear(id, key); return; }   // 이미 같은 내용이 저장됨
+  if (d.base && !tdSameValues(d.base, saved)
+      && !await Dialog.confirm('임시 저장한 뒤에 다른 곳에서 이 칸이 먼저 저장되었습니다.\n\n확인: 내 임시 저장 내용으로 바꿔서 이어 쓰기\n취소: 지금 저장된 내용을 유지하고 임시 저장 삭제')) {
+    tdDraftClear(id, key);
+    tlRenderInfo();
+    return;
+  }
+  if (tlTicketId !== id || tdEditing !== key) return;   // 확인 창 사이에 다른 티켓·칸으로 이동
+  Object.entries(d.v).forEach(([i, v]) => { const el = document.getElementById(i); if (el) el.value = v; });
+  Toast.info('작성 중이던 내용을 불러왔습니다');
 }
 function tdScroll(key) {
   const el = document.getElementById('td-sec-' + key);
@@ -759,6 +827,7 @@ function tdSave(key) {
   // 케이스 번호·벤더 없이 오픈일(기본값 오늘)만 있으면 케이스를 연 것으로 보지 않음
   if (key === 'case' && !data.case_no && !data.case_vendor) data.case_opened = '';
   FS.updateNow('tickets', id, data);   // 오프라인이어도 바로 반영
+  tdDraftClear(id, key);
   Object.assign(t, data);
   FS.audit('수정', '티켓', id, t.title, TD_LABEL[key]);
   const LOG_TYPE = { symptom: '증상', case: '벤더', analysis: '분석', plan: '계획', result: '조치' };

@@ -581,11 +581,23 @@
         : FS.persistenceOn
           ? '아직 서버에 올라가지 않은 기록이 있습니다.\n로그아웃해도 이 기기에 남아 있다가, 같은 계정으로 다시 로그인하면 이어서 저장됩니다.\n지금 로그아웃하시겠습니까?'
           : '아직 서버에 올라가지 않은 기록이 있습니다.\n이 브라우저는 오프라인 저장을 쓸 수 없어 지금 로그아웃하면 그 기록이 사라집니다.\n연결된 곳에서 저장 대기 표시가 사라진 뒤 로그아웃하는 것을 권장합니다.\n그래도 로그아웃하시겠습니까?';
-      if (!await Dialog.confirm(msg)) return;
+      // 티켓 정리 칸 임시 저장(hw-draft:*)은 수동 로그아웃 때 지움 — 공용 기기에 고객 장애 내용이 남지 않도록
+      // (자동 로그아웃 때는 남김: 현장에서 폰을 내려놓았다가 다시 이어 쓰는 경우)
+      const drafts = Object.keys(localStorage).filter(k => k.startsWith('hw-draft:'));
+      if (!await Dialog.confirm(drafts.length ? msg + '\n\n(이 기기에 임시 저장된 티켓 작성 내용 ' + drafts.length + '건도 지워집니다)' : msg)) return;
+      drafts.forEach(k => localStorage.removeItem(k));
       localStorage.removeItem('hw-last-active');
       await FS.logout();
       FS.toLogin();
     });
+
+    // 기한(7일)이 지난 티켓 임시 저장 정리 (다시 열지 않은 것도 남지 않도록)
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('hw-draft:')).forEach(k => {
+        const d = JSON.parse(localStorage.getItem(k) || 'null');
+        if (!d || Date.now() - (d.at || 0) > 7 * 86400000) localStorage.removeItem(k);
+      });
+    } catch (e) {}
 
     // ── 자동 로그아웃 (30분 비활성) ──
     const IDLE_MS   = 30 * 60 * 1000;

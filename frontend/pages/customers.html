@@ -98,6 +98,18 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   .av-bom-qty { font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .av-bom-qty small { display:block; font-size:11px; color:var(--text-hint); }
   @media (max-width:768px) { .av-tl { padding:11px 0; } .av-tl-kind span { display:none; } }
+/* CSV 가져오기 미리보기 */
+.csv-guide { font-size:12px; color:var(--text-sub); margin:0 0 10px; }
+.csv-table-wrap { max-height:55vh; overflow:auto; border:1px solid var(--border); }
+.csv-table { margin:0; }
+.csv-table td { font-size:12px; vertical-align:middle; }
+.csv-table td.mono { font-family:var(--font-mono); white-space:nowrap; }
+.csv-table select { height:32px; font:inherit; font-size:12px; border:1px solid var(--border); background:var(--surface); }
+.csv-st { font-size:12px; color:var(--text-sub); }
+.csv-st b { font-weight:600; color:var(--text); }
+.csv-st.warn b { color:var(--primary-text); }
+.csv-summary { margin-right:auto; font-size:12px; color:var(--text-sub); }
+.csv-err { font-size:12px; color:var(--danger); margin-bottom:8px; }
 </style>
 
 <div class="flex-between mb-3">
@@ -205,6 +217,25 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   </div>
 </div>
 <input type="file" id="csv-import-input" accept=".csv" style="display:none;" onchange="importAssetCsv(this)">
+<!-- CSV 가져오기 미리보기: 기존 장비와 비교해 행마다 등록·갱신·건너뛰기 선택 -->
+<div class="modal-overlay" id="csv-modal" style="display:none;" onclick="if(event.target===this)closeCsvModal()">
+  <div class="modal" style="max-width:920px;">
+    <div class="modal-header">
+      <h3>CSV 가져오기 확인</h3>
+      <button class="modal-close" onclick="closeCsvModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="csv-guide">S/N이 같으면 전체 장비에서, S/N이 없으면 이 프로젝트 안에서 호스트명으로 같은 장비를 찾습니다. 갱신은 CSV에 값이 있는 칸만 바꿉니다.</p>
+      <div id="csv-errors"></div>
+      <div class="csv-table-wrap"><table class="table csv-table"><thead><tr><th>행</th><th>Hostname</th><th>S/N</th><th>IP</th><th>비교 결과</th><th>처리</th></tr></thead><tbody id="csv-rows"></tbody></table></div>
+    </div>
+    <div class="modal-footer">
+      <span id="csv-summary" class="csv-summary"></span>
+      <button class="btn" onclick="closeCsvModal()">취소</button>
+      <button class="btn btn-primary" id="csv-apply-btn" onclick="applyCsvImport()">적용</button>
+    </div>
+  </div>
+</div>
 
 <!-- 고객사 모달 -->
 <div class="modal-overlay" id="cust-modal" style="display:none;" onclick="if(event.target===this)closeCustModal()">
@@ -1226,6 +1257,9 @@ async function importAssetCsv(input) {
   const file = input.files[0];
   input.value = '';
   if (!file) return;
+  // 가져올 위치는 파일을 고른 시점의 고객사·프로젝트로 고정 (미리보기 중 선택·실시간 변경과 무관하게)
+  const target = { customerId: selectedCustomerId, projectId: selectedProjectId };
+  if (!target.customerId || !target.projectId) { Toast.error('고객사와 프로젝트를 먼저 선택하세요'); return; }
 
   // Map header row to field names (supports Korean labels or English field names)
   const headerLookup = {};
@@ -1249,28 +1283,143 @@ async function importAssetCsv(input) {
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     if (row.every(c => !c.trim())) continue;
-    const obj = { customer_id: selectedCustomerId, project_id: selectedProjectId };
+    const obj = { _line: i + 1 };
     colMap.forEach((field, ci) => { if (field) obj[field] = (row[ci] || '').trim(); });
     if (!obj.hostname) { errors.push(`행 ${i + 1}: hostname 없음`); continue; }
     validRows.push(obj);
   }
+  if (!validRows.length) { Toast.error(errors[0] || '추가할 장비가 없습니다'); return; }
+  csvTarget = target;
+  csvPlan = csvBuildPlan(validRows, target.projectId);
+  csvRenderPlan(errors);
+}
 
-  if (errors.length && !validRows.length) {
-    Toast.error(errors[0]);
+// ── CSV 미리보기 ──
+// 각 행: { d: CSV 값, match: 기존 장비|null, kind: 'new'|'same'|'other'|'dup', changes: [필드], action: 'add'|'update'|'skip' }
+let csvPlan = [], csvTarget = null, csvApplying = false;
+const csvKey = v => String(v || '').trim().toLowerCase();
+function csvBuildPlan(rowsIn, projectId) {
+  // 키별 후보 목록 (같은 S/N·같은 호스트명 장비가 여러 대면 어느 것인지 모호 → 건너뛰기 기본)
+  const bySerial = new Map(), byHostInProj = new Map();
+  const push = (m, k, a) => { if (!m.has(k)) m.set(k, []); m.get(k).push(a); };
+  allAssets.forEach(a => {
+    if (csvKey(a.serial)) push(bySerial, csvKey(a.serial), a);
+    if (a.project_id === projectId && csvKey(a.hostname)) push(byHostInProj, csvKey(a.hostname), a);
+  });
+  const seen = new Set(), claimed = new Set();
+  const plannedHosts = new Map();   // 이 파일에서 새로 등록할 행의 호스트명 → S/N (파일 안 중복 판정)
+  // 호스트명·S/N은 대소문자만 다르면 같은 값으로 봄 (일치 판정과 같은 기준)
+  const same = (f, a, b) => ['hostname', 'serial'].includes(f) ? csvKey(a) === csvKey(b) : a === String(b ?? '').trim();
+  return rowsIn.map(d => {
+    const sn = csvKey(d.serial), host = csvKey(d.hostname);
+    const dup = { d, match: null, kind: 'dup', changes: [], action: 'skip' };
+    const fileKey = sn ? 's:' + sn : 'h:' + host;
+    if (seen.has(fileKey)) return dup;
+    seen.add(fileKey);
+    const snHits = sn ? (bySerial.get(sn) || []) : [];
+    // S/N 일치 우선. 없으면 이 프로젝트에서 호스트명이 같고, 기존 장비 S/N이 비었거나 CSV에 S/N이 없을 때
+    // (기존 장비 S/N이 다르면 호스트명만 재사용한 다른 장비로 보고 새로 등록)
+    const hostHits = (byHostInProj.get(host) || []).filter(a => !sn || !csvKey(a.serial));
+    const cands = snHits.length ? snHits : hostHits;
+    if (cands.length > 1) return { d, match: null, kind: 'ambig', count: cands.length, changes: [], action: 'skip' };
+    const match = cands[0] || null;
+    if (!match) {
+      // 파일 안: 같은 호스트명을 새로 등록하는 앞 행이 있고 둘 중 하나라도 S/N이 없으면 같은 장비로 봄
+      if (plannedHosts.has(host) && (!sn || !plannedHosts.get(host))) return dup;
+      plannedHosts.set(host, sn);
+      const hostTaken = (byHostInProj.get(host) || [])[0] || null;
+      return { d, match: null, kind: 'new', changes: [], action: 'add', hostTaken };
+    }
+    if (claimed.has(match.id)) return dup;   // 앞 행이 이미 이 장비를 맡음
+    claimed.add(match.id);
+    const changes = CSV_FIELDS.filter(f => d[f] && !same(f, d[f], match[f]));
+    const other = match.project_id !== projectId;
+    return { d, match, kind: other ? 'other' : 'same', changes, action: !other && changes.length ? 'update' : 'skip' };
+  });
+}
+function csvStatusHtml(r) {
+  const label = f => CSV_LABELS[CSV_FIELDS.indexOf(f)].replace(/\(.*\)/, '');
+  if (r.kind === 'new') return r.hostTaken
+    ? `<span class="csv-st warn"><b>새 장비</b> · 이 프로젝트에 같은 호스트명(S/N ${FS.esc(r.hostTaken.serial || '-')})이 있음</span>`
+    : '<span class="csv-st"><b>새 장비</b></span>';
+  if (r.kind === 'ambig') return `<span class="csv-st warn"><b>일치 장비 ${r.count}대</b> · 같은 S/N·호스트명 장비가 여러 대라 자동 선택 안 함 — 직접 확인</span>`;
+  if (r.kind === 'dup') return '<span class="csv-st warn"><b>파일 안 중복</b> · 앞 행과 같은 장비를 가리킴</span>';
+  const where = r.kind === 'other'
+    ? ` · 다른 위치: ${FS.esc(allCustomers.find(c => c.id === r.match.customer_id)?.name || '-')} › ${FS.esc(allProjects.find(p => p.id === r.match.project_id)?.name || '-')}` : '';
+  const what = r.changes.length ? `바뀌는 칸 ${r.changes.length}개 (${FS.esc(r.changes.slice(0, 4).map(label).join(', '))}${r.changes.length > 4 ? ' 등' : ''})` : '바뀌는 내용 없음';
+  return `<span class="csv-st${r.kind === 'other' ? ' warn' : ''}"><b>기존 장비 ${FS.esc(r.match.hostname || '')}</b>${where} · ${what}</span>`;
+}
+function csvRenderPlan(errors = []) {
+  document.getElementById('csv-errors').innerHTML = errors.length
+    ? `<div class="csv-err">건너뛴 행 ${errors.length}개: ${FS.esc(errors.slice(0, 5).join(' / '))}${errors.length > 5 ? ' …' : ''}</div>` : '';
+  document.getElementById('csv-rows').innerHTML = csvPlan.map((r, i) => {
+    const opts = [['add', '새로 등록'], ...(r.match ? [['update', '갱신']] : []), ['skip', '건너뛰기']]
+      .map(([v, l]) => `<option value="${v}"${r.action === v ? ' selected' : ''}>${l}</option>`).join('');
+    return `<tr><td>${r.d._line}</td><td class="mono">${FS.esc(r.d.hostname)}</td><td class="mono">${FS.esc(r.d.serial || '-')}</td>
+      <td class="mono">${FS.esc(r.d.ip_address || '-')}</td><td>${csvStatusHtml(r)}</td>
+      <td><select aria-label="행 ${r.d._line} 처리" onchange="csvPlan[${i}].action=this.value;csvSummary()">${opts}</select></td></tr>`;
+  }).join('');
+  csvSummary();
+  document.getElementById('csv-modal').style.display = 'flex';
+}
+function csvSummary() {
+  const n = k => csvPlan.filter(r => r.action === k).length;
+  const add = n('add'), upd = n('update'), skip = n('skip');
+  document.getElementById('csv-summary').textContent = `등록 ${add} · 갱신 ${upd} · 건너뛰기 ${skip}`;
+  const btn = document.getElementById('csv-apply-btn');
+  btn.disabled = csvApplying || (!add && !upd);
+  btn.textContent = add || upd ? `${[add && `${add}대 등록`, upd && `${upd}대 갱신`].filter(Boolean).join(' · ')}` : '적용할 행 없음';
+}
+function closeCsvModal() {
+  if (csvApplying) return;   // 적용 중에는 닫지 않음
+  document.getElementById('csv-modal').style.display = 'none';
+  csvPlan = []; csvTarget = null;
+}
+async function applyCsvImport() {
+  if (csvApplying || !csvTarget) return;
+  const { customerId, projectId } = csvTarget;
+  // 미리보기를 연 뒤 다른 곳에서 고객사·프로젝트가 지워졌으면 적용하지 않음
+  if (!allCustomers.some(c => c.id === customerId) || !allProjects.some(p => p.id === projectId && p.customer_id === customerId)) {
+    Toast.error('가져올 고객사·프로젝트를 찾을 수 없습니다 (다른 곳에서 삭제·이동됨). 다시 선택해 주세요');
+    closeCsvModal();
     return;
   }
-  if (!validRows.length) { Toast.error('추가할 장비가 없습니다'); return; }
-
+  csvApplying = true;
+  const lock = on => document.querySelectorAll('#csv-modal select, #csv-modal button').forEach(el => { el.disabled = on; });
+  lock(true);
+  document.getElementById('csv-apply-btn').textContent = '적용 중...';
+  const clean = d => { const o = {}; CSV_FIELDS.forEach(f => { if (d[f] !== undefined) o[f] = d[f]; }); return o; };
+  const adds = csvPlan.filter(r => r.action === 'add');
+  const upds = csvPlan.filter(r => r.action === 'update');
+  let relinkFail = 0;
   try {
-    const ids = await Promise.all(validRows.map(d => FS.add('assets', { ...d, ...FS.creator() })));
-    FS.audit('등록', '장비', '', `CSV 일괄 ${ids.length}대`, validRows.map(d => d.hostname).join(', '));
-    ids.forEach((id, i) => allAssets.push({ id, ...validRows[i] }));
+    const ids = await Promise.all(adds.map(r => FS.add('assets', {
+      ...clean(r.d), customer_id: customerId, project_id: projectId, ...FS.creator() })));
+    await Promise.all(upds.map(async r => {
+      const patch = {};
+      CSV_FIELDS.forEach(f => { if (r.d[f]) patch[f] = r.d[f]; });   // 빈 칸으로 기존 값을 지우지 않음
+      await FS.update('assets', r.match.id, patch);
+      if (patch.hostname && patch.hostname !== r.match.hostname) {
+        // 연결 티켓·작업·부품의 장비 이름도 갱신. 실패는 끝에 따로 알림 (장비 저장은 이미 됨)
+        await FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', r.match.id, { asset_host: patch.hostname })
+          .catch(e => { relinkFail++; console.warn('장비 이름 갱신 실패', e); });
+      }
+    }));
+    if (adds.length) FS.audit('등록', '장비', '', `CSV 일괄 ${adds.length}대`, adds.map(r => r.d.hostname).join(', '));
+    if (upds.length) FS.audit('수정', '장비', '', `CSV 일괄 갱신 ${upds.length}대`, upds.map(r => r.match.hostname).join(', '));
+    ids.forEach((id, i) => allAssets.push({ id, ...clean(adds[i].d), customer_id: customerId, project_id: projectId }));
+    csvApplying = false;
+    closeCsvModal();
     renderAssets();
     renderCustomers();
     renderProjects();
-    Toast.success(`${validRows.length}대 추가되었습니다`);
+    Toast.success([adds.length && `${adds.length}대 추가`, upds.length && `${upds.length}대 갱신`].filter(Boolean).join(' · ') + '되었습니다');
+    if (relinkFail) Toast.error(`장비 ${relinkFail}대는 연결된 티켓·작업·부품의 이름을 바꾸지 못했습니다. 장비 수정에서 다시 저장해 주세요`);
   } catch (e) {
-    Toast.error('추가 중 오류: ' + e.message);
+    // 일부만 들어갔을 수 있으므로 같은 계획으로 다시 적용하지 않음 (중복 등록 방지) → 다시 가져오면 들어간 장비는 '기존 장비'로 보임
+    csvApplying = false;
+    closeCsvModal();
+    Toast.error('적용 중 오류: ' + (e.code || e.message) + ' — 일부만 반영됐을 수 있습니다. CSV를 다시 가져와 확인해 주세요');
   }
 }
 

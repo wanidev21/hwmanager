@@ -17,6 +17,7 @@
   .detail-section h4 { font-family:var(--font-heading); font-size:12px; font-weight:700; text-transform:uppercase; color:var(--text-hint); letter-spacing:0.05em; margin-bottom:8px; }
   .detail-section p { font-size:13px; line-height:1.7; white-space:pre-wrap; }
   .keyword-tags { display:flex; flex-wrap:wrap; gap:4px; }
+  .kb-draft-note { font-size:12px; line-height:1.6; color:var(--text); background:var(--warning-soft); border:1px solid var(--border); padding:8px 10px; margin-bottom:12px; }
   .keyword-tag { padding:2px 8px; background:var(--primary-light); color:var(--primary-text); border-radius:0; font-size:11px; font-weight:600; }
 </style>
 
@@ -66,6 +67,7 @@
     </div>
     <div class="modal-body">
       <input type="hidden" id="edit-id">
+      <div id="kb-draft-note" class="kb-draft-note" style="display:none;">장애 티켓에서 가져온 초안입니다. 고객사명·호스트명·S/N·IP·케이스 번호는 [고객사]·[호스트] 같은 표시로 바꿔 두었습니다. 남은 고객 정보가 없는지 확인한 뒤 저장하세요.</div>
       <div class="form-group">
         <label class="form-label">제목 *</label>
         <input type="text" class="form-input" id="f-title" placeholder="문제 제목">
@@ -119,6 +121,11 @@ function esc(s) {
 function init() {
   activeFilters.clear();
   kbSelectedId = null;
+  // 티켓 '지식베이스로 정리'에서 온 경우: 내용을 채운 등록 창 (저장은 확인 후)
+  const d0 = window.hwPageFilter && window.hwPageFilter.page === 'kb' && window.hwPageFilter.kbDraft;
+  const fromTicket = d0 && Date.now() - (d0.at || 0) < 60000 ? d0 : null;   // 1분 넘은 초안은 버려진 것으로 봄
+  if (window.hwPageFilter && window.hwPageFilter.page === 'kb') window.hwPageFilter = null;
+  if (fromTicket) setTimeout(() => kbOpenDraft(fromTicket), 0);
   document.querySelectorAll('.quick-filter').forEach(el => el.classList.remove('active'));
   const uid = FS.getCurrentUser().uid;
   FS.watch([['kb_articles', [['user_id', '==', uid]]]], ([articles]) => {
@@ -196,6 +203,7 @@ function showDetail(id, fromTap) {
 
 function openModal(id) {
   const modal = document.getElementById('kb-modal');
+  document.getElementById('kb-draft-note').style.display = 'none';   // 티켓 초안 안내는 kbOpenDraft에서만
   modal.style.display = 'flex';
   if (id) {
     const a = allArticles.find(x=>x.id===id);
@@ -214,7 +222,20 @@ function openModal(id) {
   }
 }
 
-function closeModal() { document.getElementById('kb-modal').style.display='none'; }
+function closeModal() {
+  document.getElementById('kb-modal').style.display='none';
+  const n = document.getElementById('kb-draft-note'); if (n) n.style.display = 'none';
+}
+function kbOpenDraft(d) {
+  openModal();
+  document.getElementById('f-title').value = d.title || '';
+  document.getElementById('f-symptom').value = d.symptom || '';
+  document.getElementById('f-cause').value = d.cause || '';
+  document.getElementById('f-solution').value = d.solution || '';
+  document.getElementById('f-vendors').value = (d.vendors || []).join(', ');
+  document.getElementById('f-keywords').value = (d.keywords || []).join(', ');
+  document.getElementById('kb-draft-note').style.display = '';
+}
 
 async function saveKB() {
   const btn = document.getElementById('kb-save-btn');

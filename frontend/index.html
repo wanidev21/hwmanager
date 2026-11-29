@@ -248,6 +248,8 @@
     async function loadPage(page, opts = {}) {
       if (PC_ONLY_PAGES.includes(page) && matchMedia('(max-width:768px)').matches) page = 'overview';
       if (currentPage === page && !opts.force) return;
+      // 다른 화면으로 가는데 남아 있는 지식베이스 초안은 버림 (KB를 열다 말고 이동한 경우)
+      if (window.hwPageFilter && window.hwPageFilter.kbDraft && window.hwPageFilter.page !== page) window.hwPageFilter = null;
 
       // 페이지가 이탈 확인을 요청한 경우 (예: 납품확인서 작성 중 저장 안 한 내용)
       if (typeof window.beforePageLeave === 'function') {
@@ -264,7 +266,7 @@
         const v = _viewState();
         if (currentPage) _replaceState({ ...(history.state || {}), view: v });
         const f = window.hwPageFilter && window.hwPageFilter.page === page ? { ...window.hwPageFilter } : null;
-        if (f) delete f.newFor;   // 등록 창 미리 채우기는 한 번만 (앞으로 가기·새로고침 때 다시 열리지 않도록)
+        if (f) { delete f.newFor; delete f.kbDraft; }   // 등록 창 미리 채우기는 한 번만 (앞으로 가기·새로고침 때 다시 열리지 않도록)
         const arrivalKey = !f ? '' : f.ticketId ? 'ticket:' + f.ticketId : f.jobId ? 'job:' + f.jobId : f.assetId ? 'asset:' + f.assetId : '';
         _pushHistory(page, (opts.nav || !currentPage) ? {} : {
           link: true, filter: f, arrivalKey,

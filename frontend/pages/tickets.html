@@ -158,6 +158,7 @@
   .td-form label > span { display:block; font-size:12px; font-weight:600; color:var(--text-sub); margin-bottom:4px; }
   .td-form-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:8px; }
   .td-form-foot { display:flex; justify-content:flex-end; gap:6px; }
+  .td-kb { margin-top:8px; display:flex; justify-content:flex-end; }
   .td-draft { width:100%; text-align:left; background:var(--surface-2); border:1px dashed var(--ink); padding:10px; margin-top:8px; color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
   .td-related-head { background:var(--surface-2) !important; color:var(--text) !important; border-bottom:1px solid var(--border); }
 
@@ -689,11 +690,11 @@ function tdRenderFlow(t, steps) {
   const head = (no, title, key, btn = '') => `<div class="td-sec-head"><span class="td-no">${no}</span><h4>${title}</h4>${btn}</div>`;
   const editBtn = key => tdEditing === key ? '' : `<button class="btn btn-ghost btn-sm" onclick="tdEdit('${key}')">${FS.icon('edit', 14)} 수정</button>`;
   const formFoot = key => `<div class="td-form-foot"><button class="btn btn-sm" onclick="tdCancel('${key}')">취소</button><button class="btn btn-primary btn-sm" onclick="tdSave('${key}')">${key === 'result' && tdCompleteAfter === t.id ? '저장하고 완료' : '저장'}</button></div>`;
-  const textSec = (no, key, title, placeholder, empty, extra = '') => {
+  const textSec = (no, key, title, placeholder, empty, extra = '', after = '') => {
     const v = t[TD_FIELD[key]] || '';
     const body = tdEditing === key
       ? `<div class="td-form"><textarea class="form-textarea" id="td-e-${key}" rows="4" placeholder="${placeholder}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')tdSave('${key}')" oninput="tdDraftSave('${key}')">${FS.esc(v)}</textarea>${formFoot(key)}</div>`
-      : (v ? `<div class="td-text">${FS.esc(v)}</div>` : `${extra}<button class="td-empty" onclick="tdEdit('${key}')">+ ${empty}</button>`) + tdDraftHint(t.id, key);
+      : (v ? `<div class="td-text">${FS.esc(v)}</div>${after}` : `${extra}<button class="td-empty" onclick="tdEdit('${key}')">+ ${empty}</button>`) + tdDraftHint(t.id, key);
     return `<section class="td-sec${key === 'plan' ? cls('analysis') : key === 'analysis' ? cls('analysis') : ''}" id="td-sec-${key}">${head(no, title, key, v ? editBtn(key) : '')}<div class="td-sec-body">${body}</div></section>`;
   };
 
@@ -730,7 +731,8 @@ function tdRenderFlow(t, steps) {
         `<button class="btn btn-sm" onclick="tkAddPart('${t.id}')">${FS.icon('plus', 14)} 부품</button>`)}<div class="td-sec-body">${tkPartsBody(parts)}</div></section>` +
     `<section class="td-sec${cls('hw')}" id="td-sec-job">${head(6, `작업 일정${jobs.length ? ' ' + jobs.length + '건' : ''}`, 'job',
         `<button class="btn btn-sm" onclick="tkPlanJob('${t.id}')">${FS.icon('plus', 14)} 작업 일정</button>`)}<div class="td-sec-body">${tkJobsBody(t)}</div></section>` +
-    textSec(7, 'result', '조치 결과', '최종 조치 내용 (예: DIMM A3 교체 후 72시간 이상 없음)', '조치 결과 정리 (완료 보고용)') +
+    textSec(7, 'result', '조치 결과', '최종 조치 내용 (예: DIMM A3 교체 후 72시간 이상 없음)', '조치 결과 정리 (완료 보고용)', '',
+      `<div class="td-kb"><button class="btn btn-sm" onclick="tkToKb('${t.id}')" title="증상·분석·조치를 채운 지식베이스 등록 창 열기 (고객 정보는 가려 둠)">${FS.icon('book', 14)} 지식베이스로 정리</button></div>`) +
     tkRelatedHtml(t);
 
   keep.forEach(([i, v]) => { const el = document.getElementById(i); if (el) el.value = v; });
@@ -808,6 +810,80 @@ async function tdDraftRestore(key) {
   Object.entries(d.v).forEach(([i, v]) => { const el = document.getElementById(i); if (el) el.value = v; });
   Toast.info('작성 중이던 내용을 불러왔습니다');
 }
+// ── 해결한 티켓 → 지식베이스 초안 (개인 KB) ──
+// 증상·분석·조치 계획·조치 결과를 채운 등록 창을 KB 화면에서 엶. 저장은 사용자가 확인 후.
+// 다른 현장에서도 다시 볼 문서이므로 고객사명·호스트명·S/N·IP·케이스 번호는 표시로 바꿔 둠
+function tkKbMask(text, t, a) {
+  let s = String(text || '');
+  const reEsc = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 영문·숫자 식별자(호스트명·S/N·케이스 번호)는 앞뒤가 영문·숫자·-·_가 아닐 때만, 대소문자 무시
+  // (호스트명 'db'가 'standby' 가운데를 바꾸지 않도록)
+  const ident = (v, tag) => {
+    v = String(v || '').trim();
+    if (v.length < 2) return;
+    s = s.replace(new RegExp(`(^|[^0-9A-Za-z_-])${reEsc(v)}(?![0-9A-Za-z_-])`, 'gi'), `$1${tag}`);
+  };
+  // 고객사명은 뒤에 조사가 붙으므로(…부는) 경계 없이, 대소문자 무시
+  const name = (v, tag) => {
+    v = String(v || '').trim();
+    if (v.length < 2) return;
+    s = s.replace(new RegExp(reEsc(v), 'gi'), tag);
+  };
+  name(ticketCusts[t.customer_id], '[고객사]');
+  // 장비가 목록에 없을 때도 티켓에 남은 이름·S/N으로 가림
+  [a?.hostname, t.asset_host].forEach(v => ident(v, '[호스트]'));
+  [a?.serial, t.asset_serial].forEach(v => ident(v, '[S/N]'));
+  ident(t.case_no, '[케이스]');
+  // IPv6: 콜론이 들어간 토큰을 하나씩 검사 — 시각(12:30:45)·MAC(aa:bb:cc:dd:ee:ff)은 제외
+  s = s.replace(/[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*/g, tok => tkIsIPv6(tok) ? '[IP]' : tok);
+  s = s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]');   // IPv4 (IPv6 다음에 — ::ffff:1.2.3.4가 두 번 바뀌지 않도록)
+  return s;
+}
+function tkIsIPv6(tok) {
+  const v = tok.replace(/^[.]+|[.]+$/g, '');
+  if (!v.includes(':')) return false;
+  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(v)) return false;                      // 시각
+  if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(v)) return false;                // MAC
+  if ((v.match(/::/g) || []).length > 1) return false;
+  let groups = v.split(':');
+  let need = 8;
+  const last = groups[groups.length - 1];
+  if (last.includes('.')) {                                                      // IPv4 포함형 (::ffff:1.2.3.4)
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(last)) return false;
+    groups = groups.slice(0, -1); need = 6;
+  }
+  if (v.includes('::')) {
+    const filled = groups.filter(g => g !== '');
+    return filled.length < need && filled.every(g => /^[0-9a-f]{1,4}$/i.test(g)) && (filled.length > 0 || v === '::' || last.includes('.') || v.length > 2);
+  }
+  return groups.length === need && groups.every(g => /^[0-9a-f]{1,4}$/i.test(g));
+}
+function tkToKb(id) {
+  const t = allTickets.find(x => x.id === id);
+  if (!t) return;
+  const a = ticketAssets.find(x => x.id === t.asset_id);
+  const m = v => tkKbMask(v, t, a);
+  const symLogs = (tlTicketId === id ? tlLogs : []).filter(l => l.type === '증상' && l.text).map(l => l.text);
+  const solution = [
+    t.action_plan && '[조치 계획]\n' + t.action_plan,
+    t.action && '[조치 결과]\n' + t.action,
+  ].filter(Boolean).join('\n\n');
+  const vendor = String(t.case_vendor || '').trim().split(/[\s·/,]+/)[0] || '';
+  window.hwPageFilter = {
+    page: 'kb',
+    kbDraft: {
+      at: Date.now(),   // 오래된(버려진) 초안은 KB 화면이 무시
+      title: m(t.title),
+      symptom: m(t.symptom || symLogs.join('\n')),
+      cause: m(t.analysis),
+      solution: m(solution),
+      vendors: vendor && !/^\d/.test(vendor) ? [vendor] : [],
+      keywords: [a?.model, a?.device_type].map(v => String(v || '').trim()).filter(Boolean),
+    },
+  };
+  loadPage('kb', { force: true });
+}
+
 function tdScroll(key) {
   const el = document.getElementById('td-sec-' + key);
   if (el) FS.scrollToEl(el, 'nearest');

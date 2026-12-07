@@ -228,6 +228,8 @@
     let currentPage = null;
     const _injectedPages = new Set();
     const _pageGlobals = {};
+    const _pageScripts = new Map();   // 화면별 외부 스크립트 src → 불러오기 Promise (_loadPageScript)
+    let _navSeq = 0;                   // loadPage 요청 번호 (가장 최근 요청만 화면을 그림)
 
     // 스크립트 코드에서 top-level function 이름 추출
     function _extractFuncNames(code) {
@@ -307,11 +309,12 @@
         <div class="skeleton sk-table"></div>
       </div>`;
 
+      const nav = ++_navSeq;   // 이 이동 요청 번호 — 기다리는 사이 다른 이동(같은 화면을 다시 누른 경우 포함)이 오면 이 요청은 멈춤
       try {
         const res = await fetch('/pages/' + page + '.html', { cache: 'no-store' });
         if (!res.ok) throw new Error('Not found');
         const html = await res.text();
-        if (currentPage !== page) return;   // 로딩 중 다른 메뉴로 이동함 (늦게 온 응답이 화면을 덮지 않도록)
+        if (nav !== _navSeq) return;   // 로딩 중 다른 이동이 있었음 (늦게 온 응답이 화면을 덮지 않도록)
 
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
@@ -321,6 +324,15 @@
         scripts.forEach(s => s.remove());
         const styles = [...doc.querySelectorAll('style')];
         styles.forEach(s => s.remove());
+
+        // 화면별 외부 스크립트(static/js/pages/*.js — 큰 조각을 기능별로 나눈 것)를 먼저 불러옴.
+        // 그동안 스켈레톤을 유지 → 화면 버튼이 이 화면 함수가 준비되기 전에 눌려 직전 화면 함수가 불리지 않도록.
+        // 못 불러오면 화면 오류 (같은 메뉴를 다시 누르면 실패한 파일부터 재시도)
+        for (const s of scripts) {
+          const src = s.getAttribute('src');
+          if (src) await _loadPageScript(src);
+        }
+        if (nav !== _navSeq) return;
 
         // HTML 삽입
         content.innerHTML = doc.body ? doc.body.innerHTML : html;
@@ -333,28 +345,19 @@
           content.insertBefore(el, content.firstChild);
         });
 
+        // 여기부터는 기다림 없이 한 번에 (인라인 주입·함수 저장·등록이 중간에 끊기지 않도록)
         if (!_injectedPages.has(page)) {
-          // 최초 로드: 이 페이지가 선언하는 함수명을 미리 추출
+          // 최초 로드: 이 페이지가 선언하는 함수명을 미리 추출 (외부 파일 함수는 대상 아님 — 이름이 겹치지 않게 접두어)
+          const inline = scripts.filter(s => !s.hasAttribute('src'));
           const funcNames = [];
-          scripts.forEach(s => {
-            if (!s.src) funcNames.push(..._extractFuncNames(s.textContent));
-          });
+          inline.forEach(s => funcNames.push(..._extractFuncNames(s.textContent)));
 
           // script element로 전역 주입 (window 스코프에 함수 등록)
-          for (const s of scripts) {
-            await new Promise(resolve => {
-              const el = document.createElement('script');
-              if (s.src) {
-                el.src = s.src;
-                el.onload = resolve;
-                el.onerror = resolve;
-              } else {
-                el.textContent = s.textContent;
-              }
-              document.head.appendChild(el);
-              if (!s.src) resolve();
-            });
-          }
+          inline.forEach(s => {
+            const el = document.createElement('script');
+            el.textContent = s.textContent;
+            document.head.appendChild(el);
+          });
 
           // 이 페이지가 정의한 함수만 정확히 저장 (이름이 겹쳐도 현재 시점의 참조를 저장)
           _pageGlobals[page] = {};
@@ -374,10 +377,25 @@
         _updateBack();
       } catch (e) {
         console.error('Page load error:', page, e);
-        if (currentPage !== page) return;
+        if (nav !== _navSeq) return;   // 이미 다른 이동이 진행 중 — 그 화면을 오류로 덮지 않음
         currentPage = null;   // 같은 메뉴를 다시 눌러 재시도할 수 있도록
         content.innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div>페이지를 불러올 수 없습니다</div></div>';
       }
+    }
+
+    // 화면별 외부 스크립트는 한 번만 불러옴 (진행 중인 요청도 같이 기다림 — 두 번 넣으면 let/const 중복 선언 오류).
+    // 실패하면 기록을 지워 다음에 다시 시도
+    function _loadPageScript(src) {
+      if (!_pageScripts.has(src)) {
+        _pageScripts.set(src, new Promise((resolve, reject) => {
+          const el = document.createElement('script');
+          el.src = src;
+          el.onload = resolve;
+          el.onerror = () => { el.remove(); _pageScripts.delete(src); reject(new Error('script load failed: ' + src)); };
+          document.head.appendChild(el);
+        }));
+      }
+      return _pageScripts.get(src);
     }
 
     // ── 모바일 사이드바 ──

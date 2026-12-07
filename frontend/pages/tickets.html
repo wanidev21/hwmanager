@@ -291,6 +291,9 @@
   </div>
 </div>
 
+<script src="/static/js/pages/tickets-draft.js"></script>
+<script src="/static/js/pages/tickets-kb.js"></script>
+<script src="/static/js/pages/tickets-export.js"></script>
 <script>
 FS.requireAuth();
 
@@ -771,145 +774,6 @@ function tdEdit(key) {
   const el = document.querySelector(`#td-sec-${key} textarea, #td-sec-${key} input`);
   if (el) { FS.scrollToEl(el.closest('.td-sec'), 'nearest'); el.focus(); }
 }
-// ── 정리 칸 임시 저장 (이 기기 localStorage, 계정·티켓·칸별, 7일) ──
-// 화면을 옮기거나 앱이 종료·자동 로그아웃돼도 쓰던 분석·조치 내용이 남도록. 저장·취소하면 지움
-const TD_DRAFT_TTL = 7 * 86400000;
-function tdDraftKey(id, key) { return `hw-draft:${FS.getCurrentUser()?.uid || ''}:${id}:${key}`; }
-// 반환: { at, v: 입력값, base: 쓰기 시작할 때 저장돼 있던 값 } | null
-function tdDraftGet(id, key) {
-  if (!id) return null;
-  try {
-    const d = JSON.parse(localStorage.getItem(tdDraftKey(id, key)) || 'null');
-    if (!d) return null;
-    if (Date.now() - d.at > TD_DRAFT_TTL) { localStorage.removeItem(tdDraftKey(id, key)); return null; }
-    return d;
-  } catch (e) { return null; }
-}
-function tdDraftClear(id, key) { try { localStorage.removeItem(tdDraftKey(id, key)); } catch (e) {} }
-function tdFormValues(key) {
-  const o = {};
-  document.querySelectorAll(`#td-sec-${key} [id^="td-e-"]`).forEach(el => { o[el.id] = el.value; });
-  return o;
-}
-// 티켓에 지금 저장돼 있는 값 (편집 칸 id → 값)
-function tdSavedValues(key) {
-  const t = allTickets.find(x => x.id === tlTicketId) || {};
-  return key === 'case'
-    ? { 'td-e-case_no': t.case_no || '', 'td-e-case_opened': t.case_opened || FS.localDate(), 'td-e-case_vendor': t.case_vendor || '' }
-    : { ['td-e-' + key]: t[TD_FIELD[key]] || '' };
-}
-const tdSameValues = (a, b) => Object.keys({ ...a, ...b }).every(i => (a[i] || '').trim() === (b[i] || '').trim());
-// 저장된 값과 다른지 (임시 저장할 가치가 있는지)
-function tdFormChanged(key) { return !tdSameValues(tdFormValues(key), tdSavedValues(key)); }
-function tdDraftSave(key) {
-  if (!tlTicketId) return;
-  try {
-    if (!tdFormChanged(key)) { tdDraftClear(tlTicketId, key); return; }
-    const prev = tdDraftGet(tlTicketId, key);
-    const base = prev ? prev.base : tdSavedValues(key);   // 처음 쓰기 시작할 때의 저장값 (다른 기기 저장 감지용)
-    localStorage.setItem(tdDraftKey(tlTicketId, key), JSON.stringify({ at: Date.now(), v: tdFormValues(key), base }));
-  } catch (e) {}
-}
-function tdDraftHint(id, key) {
-  return tdDraftGet(id, key) ? `<button class="td-draft" onclick="tdEdit('${key}')">${FS.icon('edit', 14)} 작성 중이던 내용 있음 — 이어서 쓰기</button>` : '';
-}
-async function tdCancel(key) {
-  if (tdFormChanged(key) && !await Dialog.confirm('작성한 내용을 저장하지 않고 버릴까요?', true)) return;
-  tdDraftClear(tlTicketId, key);
-  tdEditing = null; tdCompleteAfter = null;
-  tlRenderInfo();
-}
-// 이 기기에 임시 저장된 내용이 있으면 이어서 쓰기. 그사이 다른 곳에서 이 칸을 저장했으면 어느 쪽을 쓸지 확인
-async function tdDraftRestore(key) {
-  const id = tlTicketId;
-  const d = tdDraftGet(id, key);
-  if (!d || !d.v) return;
-  const saved = tdSavedValues(key);
-  if (tdSameValues(d.v, saved)) { tdDraftClear(id, key); return; }   // 이미 같은 내용이 저장됨
-  if (d.base && !tdSameValues(d.base, saved)
-      && !await Dialog.confirm('임시 저장한 뒤에 다른 곳에서 이 칸이 먼저 저장되었습니다.\n\n확인: 내 임시 저장 내용으로 바꿔서 이어 쓰기\n취소: 지금 저장된 내용을 유지하고 임시 저장 삭제')) {
-    tdDraftClear(id, key);
-    tlRenderInfo();
-    return;
-  }
-  if (tlTicketId !== id || tdEditing !== key) return;   // 확인 창 사이에 다른 티켓·칸으로 이동
-  Object.entries(d.v).forEach(([i, v]) => { const el = document.getElementById(i); if (el) el.value = v; });
-  Toast.info('작성 중이던 내용을 불러왔습니다');
-}
-// ── 해결한 티켓 → 지식베이스 초안 (개인 KB) ──
-// 증상·분석·조치 계획·조치 결과를 채운 등록 창을 KB 화면에서 엶. 저장은 사용자가 확인 후.
-// 다른 현장에서도 다시 볼 문서이므로 고객사명·호스트명·S/N·IP·케이스 번호는 표시로 바꿔 둠
-function tkKbMask(text, t, a) {
-  let s = String(text || '');
-  const reEsc = v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // 영문·숫자 식별자(호스트명·S/N·케이스 번호)는 앞뒤가 영문·숫자·-·_가 아닐 때만, 대소문자 무시
-  // (호스트명 'db'가 'standby' 가운데를 바꾸지 않도록)
-  const ident = (v, tag) => {
-    v = String(v || '').trim();
-    if (v.length < 2) return;
-    s = s.replace(new RegExp(`(^|[^0-9A-Za-z_-])${reEsc(v)}(?![0-9A-Za-z_-])`, 'gi'), `$1${tag}`);
-  };
-  // 고객사명은 뒤에 조사가 붙으므로(…부는) 경계 없이, 대소문자 무시
-  const name = (v, tag) => {
-    v = String(v || '').trim();
-    if (v.length < 2) return;
-    s = s.replace(new RegExp(reEsc(v), 'gi'), tag);
-  };
-  name(ticketCusts[t.customer_id], '[고객사]');
-  // 장비가 목록에 없을 때도 티켓에 남은 이름·S/N으로 가림
-  [a?.hostname, t.asset_host].forEach(v => ident(v, '[호스트]'));
-  [a?.serial, t.asset_serial].forEach(v => ident(v, '[S/N]'));
-  ident(t.case_no, '[케이스]');
-  // IPv6: 콜론이 들어간 토큰을 하나씩 검사 — 시각(12:30:45)·MAC(aa:bb:cc:dd:ee:ff)은 제외
-  s = s.replace(/[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*/g, tok => tkIsIPv6(tok) ? '[IP]' : tok);
-  s = s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP]');   // IPv4 (IPv6 다음에 — ::ffff:1.2.3.4가 두 번 바뀌지 않도록)
-  return s;
-}
-function tkIsIPv6(tok) {
-  const v = tok.replace(/^[.]+|[.]+$/g, '');
-  if (!v.includes(':')) return false;
-  if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(v)) return false;                      // 시각
-  if (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(v)) return false;                // MAC
-  if ((v.match(/::/g) || []).length > 1) return false;
-  let groups = v.split(':');
-  let need = 8;
-  const last = groups[groups.length - 1];
-  if (last.includes('.')) {                                                      // IPv4 포함형 (::ffff:1.2.3.4)
-    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(last)) return false;
-    groups = groups.slice(0, -1); need = 6;
-  }
-  if (v.includes('::')) {
-    const filled = groups.filter(g => g !== '');
-    return filled.length < need && filled.every(g => /^[0-9a-f]{1,4}$/i.test(g)) && (filled.length > 0 || v === '::' || last.includes('.') || v.length > 2);
-  }
-  return groups.length === need && groups.every(g => /^[0-9a-f]{1,4}$/i.test(g));
-}
-function tkToKb(id) {
-  const t = allTickets.find(x => x.id === id);
-  if (!t) return;
-  const a = ticketAssets.find(x => x.id === t.asset_id);
-  const m = v => tkKbMask(v, t, a);
-  const symLogs = (tlTicketId === id ? tlLogs : []).filter(l => l.type === '증상' && l.text).map(l => l.text);
-  const solution = [
-    t.action_plan && '[조치 계획]\n' + t.action_plan,
-    t.action && '[조치 결과]\n' + t.action,
-  ].filter(Boolean).join('\n\n');
-  const vendor = String(t.case_vendor || '').trim().split(/[\s·/,]+/)[0] || '';
-  window.hwPageFilter = {
-    page: 'kb',
-    kbDraft: {
-      at: Date.now(),   // 오래된(버려진) 초안은 KB 화면이 무시
-      title: m(t.title),
-      symptom: m(t.symptom || symLogs.join('\n')),
-      cause: m(t.analysis),
-      solution: m(solution),
-      vendors: vendor && !/^\d/.test(vendor) ? [vendor] : [],
-      keywords: [a?.model, a?.device_type].map(v => String(v || '').trim()).filter(Boolean),
-    },
-  };
-  loadPage('kb', { force: true });
-}
-
 function tdScroll(key) {
   const el = document.getElementById('td-sec-' + key);
   if (el) FS.scrollToEl(el, 'nearest');
@@ -1486,77 +1350,6 @@ async function deleteTicket(id) {
   renderStats();
   renderTickets();
   Toast.success('티켓이 삭제되었습니다');
-}
-
-// ── 엑셀 내보내기 (PC): 지금 보이는 목록 → 장애 목록 · 진행 기록 · 요약 시트 ──
-// 고객사가 연말에 '올해 장애 이력'을 요청할 때: 고객사·기간 필터를 고르고 내보내기
-async function exportTicketsXlsx(btn) {
-  const list = tkFiltered().sort((a, b) => (tlDate(a.created_at) || 0) - (tlDate(b.created_at) || 0));   // 오래된 것 먼저
-  if (!list.length) { Toast.error('내보낼 티켓이 없습니다'); return; }
-  btn.disabled = true;
-  try {
-    // 진행 기록은 화면에 구독해 두지 않으므로 내보낼 때 한 번 읽기
-    const logsBy = {};
-    await Promise.all(list.map(async t => {
-      const snap = await tlLogsRef(t.id).get();
-      logsBy[t.id] = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (tlDate(a.at) || 0) - (tlDate(b.at) || 0));
-    }));
-    const p = n => String(n).padStart(2, '0');
-    const dt = d => d ? `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` : '';
-    const day0 = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-    const doneDate = t => { const v = toDateInputVal(t.completed_at); return v ? new Date(v + 'T00:00:00') : null; };
-    const days = t => {
-      const s = tlDate(t.created_at), e = t.status === '완료' ? doneDate(t) : null;
-      return s && e ? Math.max(0, Math.round((e - day0(s)) / 86400000)) : '';
-    };
-    const texts = (t, type, legacy) => [legacy, ...logsBy[t.id].filter(l => l.type === type).map(l => l.text)]
-      .map(v => String(v || '').trim()).filter(Boolean).join(' / ');
-    const partsOf = t => ticketParts.filter(x => x.ticket_id === t.id)
-      .map(x => `${x.name || ''}${x.qty > 1 ? ' ×' + x.qty : ''}${x.pn ? ' (P/N ' + x.pn + ')' : ''} [${x.status || '요청'}]`).join(' / ');
-
-    const listRows = [['No', '등록일', '완료일', '처리일수', '고객사', '장비', 'S/N', '모델', '제목', '우선순위', '상태', '담당자', '증상', '케이스 번호', '분석 결과', '조치 계획', '조치 내용', '교체 부품']];
-    const logRows = [['No', '제목', '장비', '일시', '종류', '내용', 'P/N', 'FRU', '작성자']];
-    list.forEach((t, i) => {
-      const a = ticketAssets.find(x => x.id === t.asset_id);
-      const host = tkHost(t.asset_id, t);
-      listRows.push([i + 1, FS.formatDate(t.created_at), t.completed_at ? FS.formatDate(t.completed_at) : '', days(t),
-        ticketCusts[t.customer_id] || '', host, a?.serial || t.asset_serial || '', a?.model || t.asset_model || '',
-        t.title || '', t.priority || '', t.status || '접수', t.assignee || '',
-        texts(t, '증상', t.symptom), t.case_no || '', t.analysis || '', t.action_plan || '', texts(t, '조치', t.action), partsOf(t)]);
-      logRows.push([i + 1, t.title || '', host, dt(tlDate(t.created_at)), '등록', '티켓 등록', '', '', t.created_by_name || '']);
-      logsBy[t.id].forEach(l => logRows.push([i + 1, t.title || '', host, dt(tlDate(l.at)), l.type || '', l.text || '', l.pn || '', l.fru || '', l.by_name || '']));
-    });
-
-    // 요약: 건수 · 월별 · 우선순위별 · 장비별
-    const cf = document.getElementById('filter-customer').value;
-    const yf = document.getElementById('filter-year').value;
-    const count = keyFn => list.reduce((m, t) => { const k = keyFn(t); m[k] = (m[k] || 0) + 1; return m; }, {});
-    const done = list.filter(t => t.status === '완료');
-    const doneDays = done.map(days).filter(v => v !== '');
-    const byMonth = count(t => { const d = tlDate(t.created_at); return d ? `${d.getFullYear()}-${p(d.getMonth()+1)}` : '-'; });
-    const months = yf ? Array.from({ length: 12 }, (_, m) => `${yf}-${p(m + 1)}`) : Object.keys(byMonth).sort();
-    const byPri = count(t => t.priority || '보통');
-    const byAsset = Object.entries(count(t => tkHost(t.asset_id, t) || '(장비 미지정)')).sort((a, b) => b[1] - a[1]);
-    const sumRows = [
-      ['장애 이력 요약'], [],
-      ['고객사', cf ? (ticketCusts[cf] || '') : '전체'],
-      ['기간', yf ? `${yf}년 (등록일 기준)` : `${FS.formatDate(list[0].created_at)} ~ ${FS.formatDate(list[list.length - 1].created_at)}`],
-      ['총 장애', list.length], ['완료', done.length], ['처리중', list.length - done.length],
-      ['평균 처리일 (완료 건)', doneDays.length ? Math.round(doneDays.reduce((s, v) => s + v, 0) / doneDays.length * 10) / 10 : ''],
-      [], ['월별 발생', '건수'], ...months.map(m => [m.replace('-', '.'), byMonth[m] || 0]),
-      [], ['우선순위', '건수'], ...['긴급', '높음', '보통', '낮음'].filter(k => byPri[k]).map(k => [k, byPri[k]]),
-      [], ['장비', '건수'], ...byAsset,
-      [], ['내보낸 날짜', FS.formatDate(FS.localDate())],
-    ];
-
-    const name = [ '장애이력', cf && ticketCusts[cf], yf && yf + '년', FS.localDate() ].filter(Boolean).join('_').replace(/[\\/:*?"<>|]/g, '');
-    await FS.exportXlsx(name, [{ name: '장애 목록', rows: listRows }, { name: '진행 기록', rows: logRows }, { name: '요약', rows: sumRows, filter: false }]);
-  } catch (e) {
-    Toast.error('내보내기 실패: ' + (e.code || e.message));
-  } finally {
-    btn.disabled = false;
-  }
 }
 
 init();

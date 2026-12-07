@@ -328,6 +328,7 @@ hwmanager/
     ├── firebase-config.js · manifest.json · sw.js
     ├── static/css/app.css
     ├── static/js/firebase-service.js · parts.js
+    ├── static/js/pages/         # 큰 화면의 기능별 스크립트 (붙여넣기·인쇄·엑셀 등)
     ├── static/icons/
     └── pages/                   # 메뉴별 화면 조각
         overview · tickets · jobs · parts · customers · warranty

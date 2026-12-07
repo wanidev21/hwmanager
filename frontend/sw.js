@@ -1,4 +1,4 @@
-const CACHE = 'hwm-v10';
+const CACHE = 'hwm-v11';
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
@@ -8,6 +8,9 @@ const SDK = [
 // (새 화면을 만들면 여기에도 추가. 없는 파일이 있으면 설치가 실패하므로 실제 파일만)
 const PAGES = ['overview', 'tickets', 'jobs', 'parts', 'customers', 'warranty', 'delivery', 'calendar',
   'kb', 'tech', 'users', 'audit'].map(p => `/pages/${p}.html`);
+// 화면 조각에서 기능별로 나눈 스크립트 (static/js/pages/ — 파일을 추가·삭제하면 여기도)
+const PAGE_JS = ['delivery-paste', 'delivery-print', 'delivery-bulk', 'tickets-draft', 'tickets-kb', 'tickets-export',
+  'customers-io', 'jobs-templates'].map(f => `/static/js/pages/${f}.js`);
 const SHELL = [
   '/',
   '/login',
@@ -18,6 +21,7 @@ const SHELL = [
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
   ...PAGES,
+  ...PAGE_JS,
   ...SDK,
 ];
 // 신호가 약한 곳(전산실 등)에서 네트워크 실패를 오래 기다리지 않도록, 캐시가 있으면 이 시간 후 캐시로 응답

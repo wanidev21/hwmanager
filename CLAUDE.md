@@ -123,6 +123,7 @@ hwmanager/
     ├── static/css/app.css            # 디자인 토큰(:root)과 공통 스타일
     ├── static/js/firebase-service.js # window.FS — 모든 Firestore 접근의 공통 헬퍼
     ├── static/js/parts.js            # window.Parts — 부품 등록·단계 진행·반납 기한 (티켓 상세와 공용)
+    ├── static/js/pages/              # 큰 화면 조각을 기능별로 나눈 스크립트 (§7.1) — <화면>-<기능>.js
     ├── static/icons/                 # PWA 아이콘, install-qr.svg
     └── pages/*.html                  # 화면 조각 (§10)
 ```
@@ -166,7 +167,7 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 - [ ] 목록은 `FS.watch`로 구독한다 (`getAll` 목록 로딩 금지)
 - [ ] 새 쓰기 헬퍼는 `_track()`으로 감쌌다 (저장 대기 배지)
 - [ ] 기능 변경 → `scripts/smoke_test.py` 통과 / `firestore.rules` 변경 → `tests/rules` 통과
-- [ ] 새 컬렉션 → `firestore.rules`·규칙 테스트·이 문서 §9에 추가 / 새 화면 → 스모크 `PAGES`·`sw.js` `PAGES`·§10에 추가
+- [ ] 새 컬렉션 → `firestore.rules`·규칙 테스트·이 문서 §9에 추가 / 새 화면 → 스모크 `PAGES`·`sw.js` `PAGES`·§10에 추가 / `static/js/pages/` 파일 추가·삭제 → `sw.js` `PAGE_JS`
 - [ ] 캐시할 정적 파일이 바뀌었거나 추가되었으면 `sw.js`의 `CACHE` 버전을 올렸다
 - [ ] Codex 두 번째 검토를 거쳤다 (§1.3)
 - [ ] 이 문서의 설명이 바뀐 동작과 맞다
@@ -178,6 +179,11 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 ### 7.1 SPA 페이지 조각
 - `index.html`이 셸이다. 메뉴를 누르면 `loadPage(page)`가 `/pages/{page}.html`을 fetch해 `<style>`·`<script>`를 꺼내 `#page-content`에 주입한다. 기본 페이지는 `overview`
 - `pages/*.html`은 **완전한 HTML 문서가 아닌 조각**이다. `<head>`나 Firebase SDK 스크립트를 넣지 않는다
+- **화면 스크립트 나누기** (2026-12-07~): 큰 조각의 독립된 기능(붙여넣기·인쇄·일괄 등록·임시 저장·KB 초안·엑셀/CSV·템플릿)은 `static/js/pages/<화면>-<기능>.js`로 두고, 조각에서 인라인 `<script>`보다 **앞에** `<script src>`로 부른다. `loadPage`가 조각 HTML을 넣기 전에(스켈레톤 유지) 한 번만 불러오며(진행 중인 요청은 공유, `_loadPageScript`), 못 불러오면 화면 오류(다시 누르면 재시도). 기다리는 사이 다른 이동이 오면 그 요청은 멈춘다(`_navSeq`). 규칙:
+  - 파일은 **선언만** 한다(함수·상수·상태 변수, 이벤트 등록 정도). 조각 쪽 변수는 함수 안에서만 쓴다(불러오는 순간엔 아직 없음)
+  - 함수 이름은 다른 화면과 겹치지 않게 페이지 접두어를 붙인다. 외부 파일 함수는 화면 재방문 때 복원하는 `_pageGlobals` 대상이 아니라서, 겹치면 다른 화면 함수로 바뀐 채 남는다
+  - 파일을 추가·삭제하면 `sw.js` `PAGE_JS`도 고친다(오프라인 미리 저장)
+  - 현재: delivery(paste·print·bulk), tickets(draft·kb·export), customers(io), jobs(templates)
 - 페이지 스크립트는 **전역(window) 스코프**에서 실행된다. 함수·변수 이름에 페이지 접두어(예: `td`, `au`)를 붙여 충돌을 피한다
 - PC 전용 화면은 `index.html`의 `PC_ONLY_PAGES`(현재 `delivery`, `calendar`)에 등록한다. 폰(768px 이하)에서 열면 홈으로 보낸다. 메뉴·버튼에는 `.pc-only` 클래스를 붙인다
 - 다른 화면으로 특정 항목을 열 때: `hwPageFilter` 설정 후 `loadPage(page, { force: true })` (같은 화면이어도 다시 연다)
@@ -369,3 +375,4 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 | 2026-11-29 | 모든 작업을 Codex와 함께 진행 · CLAUDE.md·README 재작성 · 오프라인 쓰기 보존(로그아웃), 납품확인서 동시 편집 확인(rev), 화면 조각 미리 저장, IP·S/N 복사 버튼, 티켓 정리 칸 임시 저장, CSV 가져오기 미리보기, 납품 품목 표 붙여넣기, 티켓 → KB 초안(고객 정보 가림) |
 | 2026-12-07 | Claude·Codex 전체 점검 후 수정: 확인 창 Enter, watch 오류 시 멈춤, 장비·고객사 저장 오프라인 대응(addNow), 부품 결과·펌웨어·부품 수정의 덮어쓰기 방지, 신규 DOA 재요청, 납품 저장 중 문서 전환·장비만 연결된 행·삭제 장비 이름·삭제 원자성, 티켓 장비 해제·삭제 실패 처리·완료일, X-Frame-Options |
 | 2026-12-07 | 번잡한 부분 정리(Claude·Codex 검토): 폰 장애 등록 진입점 '+ 장애'로 일원화, 폰 상단 ≡ 숨김(더보기와 중복), 폰 장애 목록 필터 접기('필터' 버튼), 폰 장비 목록 줄 버튼·중복 뒤로·CSV 버튼 숨김, 홈 '지난 작업' 표시와 이슈 내역, 작업 완료 시 부품 결과·펌웨어 한 창으로. Docker 파일·`infra.html`·개발 초기 스크립트(reset·seed·migrate·test_*) 삭제(git 이력에 있음) |
+| 2026-12-07 | 큰 화면 파일 분리: delivery·tickets·customers·jobs의 독립 기능 8개를 `static/js/pages/`로 (코드 변경 없이 이동, 약 1,100줄). `loadPage`는 외부 스크립트를 한 번만·실패 시 화면 오류로 |

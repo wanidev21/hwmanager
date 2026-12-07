@@ -167,7 +167,7 @@
       </div>
       <div class="qi-bar">
         <i data-icon="search" data-size="20"></i>
-        <input type="search" id="qi-q" placeholder="호스트명 · S/N · IP · BMC IP" aria-label="장비 검색" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input type="search" id="qi-q" placeholder="호스트명 · S/N · IP · 고객사" aria-label="장비 검색" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
       <div class="qi-results" id="qi-results"></div>
       <div class="qi-foot"><button class="btn" id="qi-noasset" style="width:100%;">장비 없이 등록</button></div>
@@ -257,6 +257,8 @@
       if (typeof window.beforePageLeave === 'function') {
         if (!(await window.beforePageLeave())) {
           if (opts.fromHistory && opts.leaving) _pushState(opts.leaving);   // 뒤로가기로 빠진 기록 복구
+          // 이동을 취소했으니 그 이동에 딸린 요청(등록 창 열기 등)도 버림 — 나중에 엉뚱하게 열리지 않도록
+          if (window.hwPageFilter && window.hwPageFilter.page === page) window.hwPageFilter = null;
           return;
         }
         window.beforePageLeave = null;
@@ -436,8 +438,16 @@
       const dlgCancel = document.getElementById('_dlg-cancel');
       if (dlgCancel) { dlgCancel.click(); return true; }
       // 2) 모달(입력 폼·미리보기·QR 등) → 가장 위의 것 닫기
-      const modals = [...document.querySelectorAll('.modal-overlay')].filter(_visible);
-      if (modals.length) { modals[modals.length - 1].style.display = 'none'; return true; }
+      // 화면에서 맨 위에 보이는 것부터 (z-index가 높은 것, 같으면 문서에서 나중 것 — 예: 등록 창 위의 전체 검색)
+      const _z = el => parseInt(getComputedStyle(el).zIndex, 10) || 0;
+      const modals = [...document.querySelectorAll('.modal-overlay')].filter(_visible)
+        .map((el, i) => ({ el, i, z: _z(el) })).sort((a, b) => a.z - b.z || a.i - b.i).map(x => x.el);
+      // 쓰던 내용 확인이 필요한 창은 data-close에 적은 그 화면의 닫기 함수로 (취소하면 창 유지)
+      if (modals.length) {
+        const top = modals[modals.length - 1], fn = top.dataset.close;
+        if (fn && typeof window[fn] === 'function') window[fn](); else top.style.display = 'none';
+        return true;
+      }
       // 3) 모바일 사이드 메뉴
       if (sidebar.classList.contains('open')) { closeSidebar(); return true; }
       // 4) 화면별 한 단계 뒤로
@@ -718,13 +728,16 @@
     const gsResults = document.getElementById('gs-results');
     const gsData = { assets: [], customers: [], projects: [], tickets: [], jobs: [], parts: [] };
     let gsStarted = false, gsHits = [], gsSel = 0;
+    const gsLoaded = new Set();   // 첫 데이터가 도착한 컬렉션 (빠른 등록에서 '불러오는 중'과 '결과 없음' 구분)
 
     function _gsStart() {
       if (gsStarted || !FS.getCurrentUser()) return;
       gsStarted = true;
       Object.keys(gsData).forEach(col => FS.listen(col, docs => {
         gsData[col] = docs;
+        gsLoaded.add(col);
         if (_visible(searchModal)) _gsRender();
+        if ((col === 'assets' || col === 'customers') && _visible(qiModal)) _qiRender();   // 늦게 온 장비 목록으로 다시 검색
         _scheduleBadges();
       }));
     }
@@ -744,11 +757,12 @@
     function _qiRender() {
       const q = qiInput.value.trim().toLowerCase();
       const box = document.getElementById('qi-results');
-      if (!q) { box.innerHTML = '<div class="gs-hint">장비 이름이나 S/N 일부를 입력하세요</div>'; return; }
+      if (!q) { box.innerHTML = '<div class="gs-hint">장비 이름·S/N·IP 또는 고객사 이름 일부를 입력하세요</div>'; return; }
+      if (!gsLoaded.has('assets')) { box.innerHTML = '<div class="gs-hint">장비 목록을 불러오는 중… (장비 없이 등록도 가능)</div>'; return; }
       const cust = id => (gsData.customers.find(c => c.id === id) || {}).name || '';
       const has = v => String(v ?? '').toLowerCase().includes(q);
       const hits = gsData.assets
-        .filter(a => has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model))
+        .filter(a => has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(cust(a.customer_id)))
         .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }))
         .slice(0, 30);
       box.innerHTML = hits.length ? hits.map(a => `
@@ -773,7 +787,10 @@
     document.getElementById('qi-results').addEventListener('click', e => {
       const hit = e.target.closest('[data-asset]');
       const a = hit && gsData.assets.find(x => x.id === hit.dataset.asset);
-      if (a) _qiOpen({ customer_id: a.customer_id || '', asset_id: a.id });
+      // 이름도 함께 넘겨, 장애 화면이 데이터를 기다리지 않고 등록 창을 바로 채워 열도록
+      if (a) _qiOpen({ customer_id: a.customer_id || '', asset_id: a.id,
+        customer_name: (gsData.customers.find(c => c.id === a.customer_id) || {}).name || '',
+        asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' });
     });
     document.getElementById('qi-noasset').addEventListener('click', () => _qiOpen({}));
     document.getElementById('qi-close').addEventListener('click', () => qiModal.style.display = 'none');

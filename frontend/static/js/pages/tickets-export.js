@@ -30,7 +30,7 @@ async function exportTicketsXlsx(btn) {
     const partsOf = t => ticketParts.filter(x => x.ticket_id === t.id)
       .map(x => `${x.name || ''}${x.qty > 1 ? ' ×' + x.qty : ''}${x.pn ? ' (P/N ' + x.pn + ')' : ''} [${x.status || '요청'}]`).join(' / ');
 
-    const listRows = [['No', '등록일', '완료일', '처리일수', '고객사', '장비', 'S/N', '모델', '제목', '우선순위', '상태', '담당자', '증상', '케이스 번호', '분석 결과', '조치 계획', '조치 내용', '교체 부품']];
+    const listRows = [['No', '등록일', '완료일', '처리일수', '고객사', '장비', 'S/N', '모델', '제목', '우선순위', '상태', '담당자', '증상', '로그 수집', '케이스 번호', '분석 결과', '조치 계획', '조치 내용', '교체 부품']];
     const logRows = [['No', '제목', '장비', '일시', '종류', '내용', 'P/N', 'FRU', '작성자']];
     list.forEach((t, i) => {
       const a = ticketAssets.find(x => x.id === t.asset_id);
@@ -38,8 +38,8 @@ async function exportTicketsXlsx(btn) {
       listRows.push([i + 1, FS.formatDate(t.created_at), t.completed_at ? FS.formatDate(t.completed_at) : '', days(t),
         ticketCusts[t.customer_id] || '', host, a?.serial || t.asset_serial || '', a?.model || t.asset_model || '',
         t.title || '', t.priority || '', t.status || '접수', t.assignee || '',
-        texts(t, '증상', t.symptom), t.case_no || '', t.analysis || '', t.action_plan || '', texts(t, '조치', t.action), partsOf(t)]);
-      logRows.push([i + 1, t.title || '', host, dt(tlDate(t.created_at)), '등록', '티켓 등록', '', '', t.created_by_name || '']);
+        texts(t, '증상', t.symptom), t.log_note || '', t.case_no || '', t.analysis || '', t.action_plan || '', texts(t, '조치', t.action), partsOf(t)]);
+      logRows.push([i + 1, t.title || '', host, dt(tlDate(t.created_at)), '등록', '장애 등록', '', '', t.created_by_name || '']);
       logsBy[t.id].forEach(l => logRows.push([i + 1, t.title || '', host, dt(tlDate(l.at)), l.type || '', l.text || '', l.pn || '', l.fru || '', l.by_name || '']));
     });
 
@@ -57,7 +57,7 @@ async function exportTicketsXlsx(btn) {
       ['장애 이력 요약'], [],
       ['고객사', cf ? (ticketCusts[cf] || '') : '전체'],
       ['기간', yf ? `${yf}년 (등록일 기준)` : `${FS.formatDate(list[0].created_at)} ~ ${FS.formatDate(list[list.length - 1].created_at)}`],
-      ['총 장애', list.length], ['완료', done.length], ['처리중', list.length - done.length],
+      ['총 장애', list.length], ['완료', done.length], ['미완료', list.length - done.length],
       ['평균 처리일 (완료 건)', doneDays.length ? Math.round(doneDays.reduce((s, v) => s + v, 0) / doneDays.length * 10) / 10 : ''],
       [], ['월별 발생', '건수'], ...months.map(m => [m.replace('-', '.'), byMonth[m] || 0]),
       [], ['우선순위', '건수'], ...['긴급', '높음', '보통', '낮음'].filter(k => byPri[k]).map(k => [k, byPri[k]]),

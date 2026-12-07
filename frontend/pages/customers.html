@@ -694,7 +694,9 @@ function viewAsset(id) {
   document.getElementById('av-body').innerHTML = `<div id="av-info" style="display:contents;">${avInfoHtml(a)}</div>`;
   document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
   document.getElementById('av-ticket').onclick = () => {
-    window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id } };
+    window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id,   // 이름도 넘겨 등록 창을 바로 채움
+      customer_name: (allCustomers.find(c => c.id === a.customer_id) || {}).name || '',
+      asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' } };
     loadPage('tickets');
   };
   document.getElementById('asset-view-modal').style.display = 'flex';

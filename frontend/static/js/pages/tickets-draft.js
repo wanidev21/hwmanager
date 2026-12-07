@@ -27,7 +27,7 @@ function tdFormValues(key) {
 function tdSavedValues(key) {
   const t = allTickets.find(x => x.id === tlTicketId) || {};
   return key === 'case'
-    ? { 'td-e-case_no': t.case_no || '', 'td-e-case_opened': t.case_opened || FS.localDate(), 'td-e-case_vendor': t.case_vendor || '' }
+    ? { 'td-e-case_no': t.case_no || '', 'td-e-case_opened': t.case_opened || FS.localDate(), 'td-e-case_vendor': t.case_vendor || '', 'td-e-log_note': t.log_note || '' }
     : { ['td-e-' + key]: t[TD_FIELD[key]] || '' };
 }
 const tdSameValues = (a, b) => Object.keys({ ...a, ...b }).every(i => (a[i] || '').trim() === (b[i] || '').trim());

@@ -127,6 +127,7 @@
   .td-next-btns { display:flex; gap:6px; flex-wrap:wrap; }
   .td-status { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:var(--text-sub); }
   .td-status > span { margin-right:4px; }
+  .td-quick { margin-top:8px; }
 
   /* ── 상세 본문: 왼쪽 정리 칸(번호 순) / 오른쪽 진행 기록 (넓은 화면). 폰은 진행 기록이 먼저 ── */
   .td-grid { display:flex; flex-direction:column; gap:18px; margin-top:16px; }
@@ -138,7 +139,6 @@
     .td-steps { grid-template-columns:repeat(3, minmax(0,1fr)); }
     .td-step:nth-child(4) { border-left:none; }
     .td-step:nth-child(n+4) { border-top:1px solid var(--border); }
-    .td-form-row { grid-template-columns:minmax(0,1fr); }
   }
   .td-log .tl-head { margin-top:0; }
   .td-log .tl-compose { margin-top:0; margin-bottom:12px; }
@@ -160,12 +160,14 @@
   .td-empty { width:100%; text-align:left; background:none; border:1px dashed var(--border); padding:10px; color:var(--text-sub); font:inherit; font-size:13px; cursor:pointer; }
   .td-empty:hover { border-color:var(--ink); color:var(--text); }
   .td-hint { font-size:12px; color:var(--text-hint); line-height:1.5; }
-  .td-kv { display:grid; grid-template-columns:90px 1fr; gap:6px 10px; font-size:13px; margin:0; }
+  .td-kv { display:grid; grid-template-columns:90px minmax(0,1fr); gap:6px 10px; font-size:13px; margin:0; }
   .td-kv dt { font-size:12px; color:var(--text-sub); }
-  .td-kv dd { margin:0; }
+  .td-kv dd { margin:0; overflow-wrap:anywhere; }
   .td-form { display:flex; flex-direction:column; gap:8px; }
   .td-form label > span { display:block; font-size:12px; font-weight:600; color:var(--text-sub); margin-bottom:4px; }
   .td-form-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:8px; }
+  @media (max-width:768px) { .td-form-row { grid-template-columns:minmax(0,1fr); } }   /* 기본 규칙 뒤에 둬야 적용됨 */
+  @media (max-width:768px) { .td-quick .btn { min-height:44px; } }
   .td-form-foot { display:flex; justify-content:flex-end; gap:6px; }
   .td-kb { margin-top:8px; display:flex; justify-content:flex-end; }
   .td-draft { width:100%; text-align:left; background:var(--surface-2); border:1px dashed var(--ink); padding:10px; margin-top:8px; color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
@@ -194,7 +196,7 @@
     <button type="button" class="btn tk-filter-btn" id="tk-filter-btn" aria-expanded="false" onclick="tkToggleFilters()">필터</button>
     <select class="form-select" id="filter-status" style="width:140px;" onchange="renderStats();renderTickets()">
       <option value="">전체 상태</option>
-      <option value="처리중">처리중 (완료 제외)</option>
+      <option value="처리중">미완료 (완료 제외)</option>
       <option>접수</option><option>진행중</option><option>보류</option><option>완료</option>
     </select>
     <select class="form-select" id="filter-priority" style="width:130px;" onchange="renderTickets()">
@@ -210,7 +212,7 @@
   </div>
   <div class="flex gap-2 pc-only">   <!-- 폰은 '+ 장애' 버튼으로 등록 -->
     <button class="btn" onclick="exportTicketsXlsx(this)" title="지금 보이는 목록(고객사·기간 필터 적용)을 진행 기록·부품까지 엑셀로 저장">엑셀 내보내기</button>
-    <button class="btn btn-primary" onclick="openModal()">+ 티켓 등록</button>
+    <button class="btn btn-primary" onclick="openModal()">+ 장애 등록</button>
   </div>
 </div>
 
@@ -237,19 +239,20 @@
 </div>
 
 <!-- 모달 -->
-<div class="modal-overlay" id="ticket-modal" style="display:none;" onclick="if(event.target===this)closeModal()">
+<!-- 등록·수정 창. 현장 접수 순서: 제목 → 증상 → 장비(고객사 자동) → 담당자·우선순위. 상태는 수정할 때만 -->
+<div class="modal-overlay" id="ticket-modal" data-close="closeModal" style="display:none;" onclick="if(event.target===this)closeModal()">
   <div class="modal" style="max-width:600px;">
     <div class="modal-header">
-      <h3 id="modal-title">티켓 등록</h3>
+      <h3 id="modal-title">장애 등록</h3>
       <button class="modal-close" onclick="closeModal()">×</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="edit-id">
-      <div class="form-group"><label class="form-label">제목 *</label><input type="text" class="form-input" id="f-title" placeholder="장애 내용 요약"></div>
+      <div class="form-group"><label class="form-label">제목 *</label><input type="text" class="form-input" id="f-title" placeholder="장애 내용 요약 (예: CPU Degraded)"></div>
+      <div class="form-group"><label class="form-label">증상</label>
+        <textarea class="form-textarea" id="f-symptom" rows="3" placeholder="대략적인 증상 (예: 부팅 중 PSOD, iDRAC에 DIMM A3 경고) — 자세한 경과는 진행 기록에"></textarea>
+      </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">고객사</label>
-          <select class="form-select" id="f-customer" onchange="tkCustomerChanged()"><option value="">선택 안 함</option></select>
-        </div>
         <div class="form-group tk-combo"><label class="form-label" for="f-asset-q">장비</label>
           <input type="hidden" id="f-asset">
           <div class="tk-combo-box">
@@ -259,6 +262,9 @@
           </div>
           <div class="tk-combo-list" id="f-asset-list" style="display:none;"></div>
         </div>
+        <div class="form-group"><label class="form-label">고객사 <span class="text-hint" style="font-weight:400;">(장비를 고르면 자동)</span></label>
+          <select class="form-select" id="f-customer" onchange="tkCustomerChanged()"><option value="">선택 안 함</option></select>
+        </div>
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">담당자</label>
@@ -266,11 +272,11 @@
         </div>
         <div class="form-group"><label class="form-label">우선순위</label>
           <select class="form-select" id="f-priority">
-            <option>보통</option><option>긴급</option><option>높음</option><option>낮음</option>
+            <option>긴급</option><option>높음</option><option selected>보통</option><option>낮음</option>
           </select>
         </div>
       </div>
-      <div class="form-group"><label class="form-label">상태</label>
+      <div class="form-group" id="status-group"><label class="form-label">상태</label>
         <select class="form-select" id="f-status" onchange="toggleCompletedAt()">
           <option>접수</option><option>진행중</option><option>보류</option><option>완료</option>
         </select>
@@ -278,9 +284,6 @@
       <div class="form-group" id="completed-at-group" style="display:none;">
         <label class="form-label">완료일</label>
         <input type="date" class="form-input" id="f-completed-at">
-      </div>
-      <div class="form-group"><label class="form-label">증상</label>
-        <textarea class="form-textarea" id="f-symptom" rows="3" placeholder="대략적인 증상 (예: 부팅 중 PSOD, iDRAC에 DIMM A3 경고) — 자세한 경과는 진행 기록에"></textarea>
       </div>
       <div id="new-hint" class="text-hint" style="font-size:12px;font-weight:600;">등록 후 상세에서 로그·케이스 오픈 → 분석·조치 계획 → 부품(RMA) → 작업 일정 순으로 진행합니다.</div>
     </div>
@@ -310,6 +313,7 @@ const PRIORITY_BADGE = { '긴급':'badge-danger','높음':'badge-warning','보�
 function init() {
   ticketSelectedId = null;
   tlStop = null; tlTicketId = null; tlLogs = [];   // 페이지 재진입 시 (구독은 loadPage가 해제)
+  ticketAssets = []; tkAssetsLoaded = false;     // 다시 열 때 예전 장비 목록이 새 등록 창에 쓰이지 않도록 (첫 데이터에서 채움)
   // 개요에서 '처리중 티켓'을 눌러 들어온 경우
   // 장비 상세에서 '장애 등록'으로 온 경우: 첫 데이터가 오면 장비가 채워진 등록 창 열기
   let pendingNew = null, pendingOpen = null, pendingCustomer = '', pendingYear = '';
@@ -327,12 +331,16 @@ function init() {
   // 기록 입력칸이나 등록 창에 쓰던 내용이 있으면 다른 화면으로 가기 전에 확인
   window.beforePageLeave = async () => {
     const typing = (document.getElementById('tl-text')?.value.trim())
-      || (document.getElementById('ticket-modal')?.style.display === 'flex' && document.getElementById('f-title').value.trim());
+      || tkFormDirty();
     return !typing || await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
   };
+  // '+ 장애'·장비 상세의 '장애 등록': 데이터를 기다리지 않고 등록 창부터 (약한 신호에서도 바로 입력 시작)
+  if (pendingNew) { const p = pendingNew; pendingNew = null; openModal(null, p); }
   FS.watch([['tickets'], ['customers'], ['assets'], ['jobs'], ['parts']], ([tickets, custList, assets, jobs, parts]) => {
     allTickets = tickets;
     ticketAssets = assets;
+    tkAssetsLoaded = true;
+    if (document.activeElement && document.activeElement.id === 'f-asset-q') tkComboInput();   // 불러오는 중에 열어 둔 장비 검색 다시
     ticketJobs = jobs;
     ticketParts = parts;
     allTickets.sort((a,b)=>(b.created_at?.seconds||0)-(a.created_at?.seconds||0));
@@ -342,7 +350,17 @@ function init() {
     custList.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
     const opts = custList.map(c=>({ value:c.id, label:c.name||c.id }));
     FS.setOptions(document.getElementById('filter-customer'), opts);
-    FS.setOptions(document.getElementById('f-customer'), opts);
+    const fc = document.getElementById('f-customer');
+    const fcClean = !tkFormDirty();
+    FS.setOptions(fc, opts);
+    // 빠른 등록으로 넘겨받은 고객사가 아직(또는 캐시상) 목록에 없으면 임시 항목을 다시 넣어 연결이 빠지지 않게
+    if (tkNewPrefill?.customer_id && !document.getElementById('edit-id').value
+        && document.getElementById('f-asset').value === tkNewPrefill.asset_id && !fc.value
+        && ![...fc.options].some(o => o.value === tkNewPrefill.customer_id)) {
+      const o = new Option(tkNewPrefill.customer_name || '고객사', tkNewPrefill.customer_id);
+      o.dataset.dyn = '1'; fc.add(o); fc.value = tkNewPrefill.customer_id;
+    }
+    if (fcClean && document.getElementById('ticket-modal')?.style.display === 'flex') tkFormBase = tkFormSnap();
     if (pendingCustomer) { document.getElementById('filter-customer').value = pendingCustomer; pendingCustomer = ''; }
     // 기간: 티켓이 있는 연도 (최신 연도 먼저)
     const years = [...new Set(allTickets.map(tkYear).filter(Boolean))].sort((a, b) => b - a);
@@ -351,7 +369,6 @@ function init() {
 
     renderStats();
     renderTickets();
-    if (pendingNew) { const p = pendingNew; pendingNew = null; openModal(null, p); }
     if (pendingOpen) { const tid = pendingOpen; pendingOpen = null; if (allTickets.some(x => x.id === tid)) showDetail(tid, true); }
 
     // 열려 있는 상세 패널 갱신 (다른 기기에서 삭제되면 닫기)
@@ -420,7 +437,7 @@ function tkFiltered() {
   const cf = document.getElementById('filter-customer').value;
   const yf = document.getElementById('filter-year').value;
   return allTickets.filter(t =>
-    (!q || [t.title, ticketCusts[t.customer_id], t.assignee, t.symptom, t.action, t.case_no, t.analysis, t.action_plan, tkHost(t.asset_id, t), (t.log_keys || []).join(' ')]
+    (!q || [t.title, ticketCusts[t.customer_id], t.assignee, t.symptom, t.action, t.case_no, t.log_note, t.analysis, t.action_plan, tkHost(t.asset_id, t), (t.log_keys || []).join(' ')]
       .some(v => String(v ?? '').toLowerCase().includes(q))) &&
     (!sf || (sf === '처리중' ? t.status !== '완료' : t.status===sf)) &&
     (!pf || t.priority===pf) &&
@@ -505,7 +522,7 @@ function tlDur(ms) {
 function tlAllLogs(t) {
   const created = tlDate(t.created_at);
   const list = [...tlLogs];
-  if (created) list.push({ id: '_created', type: '등록', text: t.symptom ? `티켓 등록\n증상: ${t.symptom}` : '티켓 등록', at: created, auto: true, by_name: t.created_by_name || '' });
+  if (created) list.push({ id: '_created', type: '등록', text: t.symptom ? `장애 등록\n증상: ${t.symptom}` : '장애 등록', at: created, auto: true, by_name: t.created_by_name || '' });
   return list.sort((a, b) => (tlDate(a.at) || 0) - (tlDate(b.at) || 0));
 }
 
@@ -528,6 +545,7 @@ function tlElapsed(t) {
 }
 
 function showDetail(id, scroll) {
+  if (tdCompleteAfter && tdCompleteAfter !== id) { tdCompleteAfter = null; tdCompleteDate = null; }   // 다른 티켓으로 가면 완료 예약 취소
   ticketSelectedId = id;
   const t = allTickets.find(x=>x.id===id);
   if (!t) return;
@@ -591,6 +609,7 @@ function closeTicketDetail() {
   document.querySelector('.ticket-layout')?.classList.remove('detail-open');
   if (tlStop) tlStop();
   tlStop = null; tlTicketId = null; ticketSelectedId = null;
+  tdCompleteAfter = null; tdCompleteDate = null;   // 상세를 닫으면 완료 예약 취소 (다시 열어 저장해도 확인 없이 완료되지 않도록)
 }
 
 // ── 처리 흐름: 접수 → 로그·케이스 오픈 → 분석·조치 계획 → 부품(RMA) → 작업 일정 → 완료 ──
@@ -617,7 +636,7 @@ function tdSteps(t) {
     { k: 'symptom', label: '접수', done: true, sub: FS.formatDate(t.created_at) },
     // 벤더 케이스가 필요 없는 장애(재장착 등)도 있으므로, 케이스 없이 분석을 정리했으면 건너뛴 것으로
     { k: 'case', label: '로그 수집·케이스', done: tdCaseOpen(t),
-      skip: !tdCaseOpen(t) && !!(t.analysis || t.action_plan), sub: t.case_no || (t.analysis || t.action_plan ? '벤더 케이스 없음' : '') },
+      skip: !tdCaseOpen(t) && !!(t.analysis || t.action_plan), sub: t.case_no || [t.log_note && '로그 수집됨', (t.analysis || t.action_plan) && !tdCaseOpen(t) && '벤더 케이스 없음'].filter(Boolean).join(' · ') },
     { k: 'analysis', label: '분석·조치 계획', done: !!(t.analysis && t.action_plan), sub: t.action_plan ? '계획 있음' : t.analysis ? '분석만' : '' },
     // 부품(RMA)과 작업 일정은 함께 진행 (배송 중 고객과 일정 조율) → 한 단계. 둘 다 끝나야 완료
     // 부품은 교체(또는 Unused·DOA 판정)까지 되면 끝 — 불량 반납은 티켓 완료 뒤에도 부품·RMA 화면에서 추적
@@ -638,8 +657,11 @@ function tdNextHtml(t, steps) {
   const id = t.id;
   const { parts, jobs } = tdLinked(t);
   const NEXT = {
-    case: ['로그를 받아 벤더 케이스를 열고 케이스 번호를 기록하세요 (벤더 케이스가 필요 없으면 바로 분석 결과로)',
-           `<button class="btn btn-primary btn-sm" onclick="tdEdit('case')">케이스 입력</button><button class="btn btn-sm" onclick="tdEdit('analysis')">분석 결과 입력</button>`],
+    case: t.log_note
+      ? ['로그를 수집했습니다 — 벤더 케이스를 열었으면 번호를, 필요 없으면 분석 결과를 정리하세요',
+         `<button class="btn btn-primary btn-sm" onclick="tdEdit('analysis')">분석 결과 입력</button><button class="btn btn-sm" onclick="tdEdit('case')">케이스 번호 입력</button>`]
+      : ['로그를 수집하고, 벤더 케이스를 열었으면 번호를 기록하세요 (벤더 케이스가 필요 없으면 바로 분석 결과로)',
+         `<button class="btn btn-primary btn-sm" onclick="tdEdit('case')">로그·케이스 입력</button><button class="btn btn-sm" onclick="tdEdit('analysis')">분석 결과 입력</button>`],
     analysis: [t.analysis ? '분석 결과에 따른 조치 계획(Action plan)을 정리하세요' : '분석 결과와 조치 계획(Action plan)을 정리하세요',
                `<button class="btn btn-primary btn-sm" onclick="tdEdit('${t.analysis ? 'plan' : 'analysis'}')">${t.analysis ? '조치 계획 입력' : '분석 결과 입력'}</button>`],
     hw: (() => {
@@ -703,6 +725,11 @@ function tlRenderInfo() {
     <div class="td-status">
       <span>상태</span>
       ${['접수','진행중','보류','완료'].map(s => `<button class="btn btn-sm ${t.status===s?'btn-primary':''}" onclick="changeStatus('${id}','${s}')">${s}</button>`).join('')}
+    </div>
+    <div class="td-status td-quick">
+      <span>기록</span>
+      <button class="btn btn-sm" onclick="tdQuickLog('고객연락')">${FS.icon('plus', 14)} 고객 연락</button>
+      <button class="btn btn-sm" onclick="tdQuickLog('메모')">${FS.icon('plus', 14)} 메모</button>
     </div>`;
   tdRenderFlow(t, steps);
 }
@@ -733,21 +760,23 @@ function tdRenderFlow(t, steps) {
     ? `<div class="td-text td-from-log">${symLogs.slice(0, 3).map(l => FS.esc(l.text)).join('\n')}<span>진행 기록의 증상</span></div>` : '';
 
   // ② 로그·케이스 오픈
-  const hasCase = !!(t.case_no || t.case_opened || t.case_vendor);
+  const hasCase = !!(t.case_no || t.case_opened || t.case_vendor || t.log_note);
   const caseBody = tdEditing === 'case'
     ? `<div class="td-form">
         <div class="td-form-row">
           <label><span>케이스·SR 번호</span><input type="text" class="form-input pt-mono" oninput="tdDraftSave('case')" id="td-e-case_no" value="${FS.esc(t.case_no || '')}" placeholder="예: Dell SR 123456789" autocomplete="off" spellcheck="false"></label>
-          <label><span>오픈일</span><input type="date" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_opened" value="${FS.esc(t.case_opened || FS.localDate())}"></label>
+          <label><span>오픈일 (번호가 있을 때만 저장)</span><input type="date" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_opened" value="${FS.esc(t.case_opened || FS.localDate())}"></label>
         </div>
-        <label><span>벤더 · 담당 엔지니어</span><input type="text" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_vendor" value="${FS.esc(t.case_vendor || '')}" placeholder="예: Dell TSR 김OO / 로그: TSR 수집 완료"></label>
+        <label><span>벤더 · 담당 엔지니어</span><input type="text" class="form-input" oninput="tdDraftSave('case')" id="td-e-case_vendor" value="${FS.esc(t.case_vendor || '')}" placeholder="예: Dell TSR 김OO"></label>
+        <label><span>로그 수집 (케이스를 열기 전에도 기록)</span><input type="text" class="form-input" oninput="tdDraftSave('case')" id="td-e-log_note" value="${FS.esc(t.log_note || '')}" placeholder="예: TSR·SEL 수집 완료, 벤더에 전달 대기"></label>
         ${formFoot('case')}
       </div>`
     : hasCase ? `<dl class="td-kv">
         <dt>케이스 번호</dt><dd class="pt-mono" style="user-select:all;">${FS.esc(t.case_no || '-')}</dd>
         <dt>오픈일</dt><dd>${FS.formatDate(t.case_opened) || '-'}</dd>
         ${t.case_vendor ? `<dt>벤더·담당</dt><dd>${FS.esc(t.case_vendor)}</dd>` : ''}
-      </dl>` : `<button class="td-empty" onclick="tdEdit('case')">+ 로그를 받아 케이스를 열었으면 케이스 번호 입력</button>`;
+        ${t.log_note ? `<dt>로그 수집</dt><dd>${FS.esc(t.log_note)}</dd>` : ''}
+      </dl>` : `<button class="td-empty" onclick="tdEdit('case')">+ 로그 수집·케이스 번호 입력</button>`;
   const caseHint = tdEditing === 'case' ? '' : tdDraftHint(t.id, 'case');
 
   const { parts, jobs } = tdLinked(t);
@@ -768,6 +797,7 @@ function tdRenderFlow(t, steps) {
 }
 
 function tdEdit(key) {
+  if (key !== 'result') { tdCompleteAfter = null; tdCompleteDate = null; }   // 다른 칸을 열면 완료 예약 취소
   tdEditing = key;
   tlRenderInfo();
   tdDraftRestore(key);
@@ -787,11 +817,15 @@ function tdSave(key) {
   const val = i => (document.getElementById(i)?.value || '').trim();
   const before = { ...t };
   const data = key === 'case'
-    ? { case_no: val('td-e-case_no'), case_opened: val('td-e-case_opened'), case_vendor: val('td-e-case_vendor') }
+    ? { case_no: val('td-e-case_no'), case_opened: val('td-e-case_opened'), case_vendor: val('td-e-case_vendor'), log_note: val('td-e-log_note') }
     : { [TD_FIELD[key]]: val('td-e-' + key) };
   if (key === 'result' && !data.action && t.status === '완료') { Toast.error('완료된 티켓은 조치 결과를 비울 수 없습니다'); return; }
-  // 케이스 번호·벤더 없이 오픈일(기본값 오늘)만 있으면 케이스를 연 것으로 보지 않음
-  if (key === 'case' && !data.case_no && !data.case_vendor) data.case_opened = '';
+  // '저장하고 완료'인데 비어 있으면 빈 값을 저장하지 않고 입력을 요청 (완료 조건: 조치 결과)
+  if (key === 'result' && !data.action && tdCompleteAfter === id) { Toast.error('완료하려면 조치 결과를 입력하세요'); document.getElementById('td-e-result')?.focus(); return; }
+  // 케이스 오픈 = 케이스·SR 번호가 있을 때. 번호 없이 벤더·로그 메모만 적으면 오픈일(기본값 오늘)은 저장하지 않음
+  // (예전에는 벤더 칸만 채워도 열린 것으로 봐서 로그 메모가 '케이스 오픈'으로 기록됐음)
+  // 단, 예전 규칙으로 번호 없이 열린 티켓(벤더만 + 오픈일)의 오픈일은 그대로 둠
+  if (key === 'case' && !data.case_no && !(before.case_opened && !before.case_no)) data.case_opened = '';
   FS.updateNow('tickets', id, data);   // 오프라인이어도 바로 반영
   tdDraftClear(id, key);
   Object.assign(t, data);
@@ -802,7 +836,8 @@ function tdSave(key) {
     const info = [data.case_vendor, data.case_no].filter(Boolean).join(' · ');
     const changed = ['case_no', 'case_opened', 'case_vendor'].some(f => (before[f] || '') !== data[f]);
     if (tdCaseOpen(data) && !tdCaseOpen(before)) tdAutoLog(id, '벤더', `케이스 오픈 — ${info}`);
-    else if (changed && info) tdAutoLog(id, '벤더', `케이스 정보 수정 — ${info}`);
+    else if (changed && info && tdCaseOpen(data)) tdAutoLog(id, '벤더', `케이스 정보 수정 — ${info}`);   // 케이스를 열기 전 벤더 메모는 기록하지 않음
+    if (data.log_note !== (before.log_note || '')) tdAutoLog(id, '점검', data.log_note ? `로그 수집 — ${data.log_note}` : '로그 수집 메모 삭제');
   } else {
     const f = TD_FIELD[key];
     if (data[f] && data[f] !== (before[f] || '')) tdAutoLog(id, LOG_TYPE[key], `${TD_LABEL[key]}${before[f] ? ' (수정)' : ''}\n${data[f]}`);
@@ -812,7 +847,7 @@ function tdSave(key) {
   if (key === 'case' && tdCaseOpen(data) && !tdCaseOpen(before) && (t.status || '접수') === '접수') { changeStatus(id, '진행중'); return; }
   if (key === 'result' && tdCompleteAfter === id && data.action) {
     const d = tdCompleteDate; tdCompleteAfter = null; tdCompleteDate = null;
-    changeStatus(id, '완료', d); return;
+    changeStatus(id, '완료', d); return;   // 완료를 누를 때 확인한 목록과 같으면 다시 묻지 않음 (그사이 늘었으면 다시 확인)
   }
   tlRenderInfo();
   Toast.success(`${TD_LABEL[key]} 저장`);
@@ -897,10 +932,13 @@ function tkAssetInfo(assetId) {
 // 장비 선택: 장비가 수백 대여도 고르기 쉽도록 드롭다운 대신 검색 (Hostname·S/N·IP·BMC IP·모델 일부)
 let tkComboList = [], tkComboSel = 0;
 function tkAssetLabel(a) { return a ? `${a.hostname || '-'}${a.serial ? ' · ' + a.serial : ''}` : ''; }
-function tkSetAsset(id, fallbackLabel) {
+let tkSelLabel = '', tkSelCust = '';   // 고른 장비의 표시값·고객사 (목록이 오기 전에도 '글자를 고쳤는지'·'다른 고객사인지' 판단)
+function tkSetAsset(id, fallbackLabel, custId) {
   const a = ticketAssets.find(x => x.id === id);
   document.getElementById('f-asset').value = id || '';
-  document.getElementById('f-asset-q').value = a ? tkAssetLabel(a) : (id ? fallbackLabel || '' : '');
+  tkSelLabel = a ? tkAssetLabel(a) : (id ? fallbackLabel || '' : '');
+  tkSelCust = a ? (a.customer_id || '') : (id ? custId || '' : '');
+  document.getElementById('f-asset-q').value = tkSelLabel;
   document.getElementById('f-asset-clear').style.display = id ? '' : 'none';
 }
 function tkPickAsset(id) {
@@ -913,13 +951,11 @@ function tkPickAsset(id) {
 }
 function tkCustomerChanged() {
   const cid = document.getElementById('f-customer').value;
-  const a = ticketAssets.find(x => x.id === document.getElementById('f-asset').value);
-  if (a && cid && a.customer_id !== cid) tkSetAsset('');   // 다른 고객사 장비는 해제
+  if (document.getElementById('f-asset').value && cid && tkSelCust && tkSelCust !== cid) tkSetAsset('');   // 다른 고객사 장비는 해제
 }
 function tkComboInput() {
   const inp = document.getElementById('f-asset-q');
-  const cur = ticketAssets.find(x => x.id === document.getElementById('f-asset').value);
-  if (cur && inp.value !== tkAssetLabel(cur)) tkSetAsset('');   // 고른 뒤 글자를 고치면 다시 검색
+  if (document.getElementById('f-asset').value && inp.value !== tkSelLabel) tkSetAsset('');   // 고른 뒤 글자를 고치면 다시 검색
   const q = (document.getElementById('f-asset').value ? '' : inp.value).trim().toLowerCase();
   const cid = document.getElementById('f-customer').value;
   const has = v => String(v ?? '').toLowerCase().includes(q);
@@ -939,7 +975,7 @@ function tkComboRender(total) {
       <span class="tk-combo-host">${FS.esc(a.hostname || '-')}</span>
       <span class="tk-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip, cid ? '' : ticketCusts[a.customer_id]].filter(Boolean).join(' · '))}</span>
     </div>`).join('') + (total > tkComboList.length ? `<div class="tk-combo-more">외 ${total - tkComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
-    : '<div class="tk-combo-more">일치하는 장비가 없습니다</div>';
+    : `<div class="tk-combo-more">${tkAssetsLoaded ? '일치하는 장비가 없습니다' : '장비 목록을 불러오는 중…'}</div>`;
   FS.scrollWithin(box, box.querySelector('.sel'));
 }
 function tkComboKey(e) {
@@ -986,7 +1022,7 @@ function tkNewForSameAsset(ticketId) {
 
 function tlRenderTypes() {
   document.getElementById('tl-types').innerHTML = TL_TYPES.map(ty =>
-    `<button class="tl-chip${ty === tlType ? ' on' : ''}" onclick="tlPickType('${ty}')">${ty}</button>`).join('');
+    `<button class="tl-chip${ty === tlType ? ' on' : ''}" onclick="tlPickType('${ty}')">${ty === '고객연락' ? '고객 연락' : ty}</button>`).join('');
   document.getElementById('tl-parts').style.display = tlType === '부품' ? '' : 'none';
   document.getElementById('tl-text').placeholder = TL_HINTS[tlType] || '';
 }
@@ -1087,6 +1123,15 @@ async function tlAdd() {
   if (!navigator.onLine) Toast.info('오프라인 — 연결되면 자동으로 저장됩니다');
 }
 
+// 상세 위쪽 '고객 연락·메모': 종류를 골라 진행 기록 입력칸을 열고 그 자리로 (폰에서는 진행 기록이 정리 칸들 아래에 있음)
+function tdQuickLog(type) {
+  tlType = type;
+  tlRenderTypes();
+  tlToggleCompose(true);
+  const box = document.getElementById('tl-compose');
+  if (box) FS.scrollToEl(box);
+}
+
 function tlToggleCompose(open) {
   const box = document.getElementById('tl-compose');
   if (!box) return;
@@ -1170,11 +1215,38 @@ async function tlCopyReport() {
 }
 
 // completedDate: 완료일을 직접 고른 경우 (등록·수정 창에서 '완료' + 완료일 → 조치 결과 입력 후 이어서 완료)
+// 완료 전 확인: 끝나지 않은 부품·작업이 있으면 무엇이 남았는지 보여 주고 확인 (단계 표시 '부품·작업 일정'과 같은 기준)
+const tkCloseAck = {};   // 티켓별로 확인한 남은 항목 목록 (그사이 바뀌면 다시 확인)
+async function tkConfirmClose(t) {
+  if (!t) return true;
+  const { parts, jobs } = tdLinked(t);
+  const PART_DONE = ['교체', '반납', '종결'];
+  const openJobs = jobs.filter(j => (j.status || '예정') === '예정');
+  const openParts = parts.filter(p => !(PART_DONE.includes(p.status) || (Parts.kindOf(p) !== 'used' && (p.status || '요청') !== '요청')));
+  if (!openJobs.length && !openParts.length) return true;
+  const sig = [...openJobs.map(j => 'j' + j.id), ...openParts.map(p => 'p' + p.id + (p.status || ''))].sort().join(',');
+  if (tkCloseAck[t.id] === sig) return true;   // 같은 목록을 이미 확인함 (조치 결과 정리 후 이어서 완료)
+  const lines = [
+    ...openJobs.map(j => `· 작업 예정: ${j.title || ''} (${j.date || '날짜 미정'})`),
+    ...openParts.map(p => `· 부품 ${p.status || '요청'}: ${p.name || ''}`),
+  ];
+  const ok = await Dialog.confirm(`아직 끝나지 않은 항목이 있습니다.\n${lines.join('\n')}\n\n그래도 장애를 완료하시겠습니까? (예정 작업·부품은 그대로 남습니다)`);
+  if (ok) tkCloseAck[t.id] = sig;
+  return ok;
+}
+
 async function changeStatus(id, status, completedDate) {
-  const cur = allTickets.find(x=>x.id===id);
+  let cur = allTickets.find(x=>x.id===id);
   if (cur && cur.status === status) return;   // 같은 상태 재선택 시 완료일 덮어쓰기 방지
+  if (status === '완료') {
+    if (!await tkConfirmClose(cur)) return;
+    // 확인하는 사이 실시간 갱신으로 바뀌었을 수 있으므로 최신 티켓으로 다시 판단
+    cur = allTickets.find(x => x.id === id);
+    if (!cur) { Toast.error('이미 삭제된 티켓입니다'); return; }
+    if (cur.status === status) return;
+  }
   // 완료는 고객 보고 시점 — 조치 결과가 비어 있으면 먼저 정리하고, 저장하면 이어서 완료 (tdSave)
-  if (status === '완료' && cur && !cur.action && tlTicketId === id) {
+  if (status === '완료' && cur && !(cur.action || '').trim() && tlTicketId === id) {
     tdCompleteAfter = id;
     tdCompleteDate = null;
     Toast.info('조치 결과를 정리하면 완료 처리됩니다');
@@ -1218,37 +1290,67 @@ function openModal(id, prefill) {
   document.getElementById('ticket-modal').style.display='flex';
   if (id) {
     const t = allTickets.find(x=>x.id===id);
-    document.getElementById('modal-title').textContent='티켓 수정';
+    document.getElementById('modal-title').textContent='장애 수정';
     document.getElementById('edit-id').value=id;
     document.getElementById('f-title').value=t.title||'';
     document.getElementById('f-customer').value=t.customer_id||'';
-    tkSetAsset(t.asset_id || '', t.asset_host);
+    tkSetAsset(t.asset_id || '', t.asset_host, t.customer_id);
     document.getElementById('f-assignee').value=t.assignee||'';
     document.getElementById('f-priority').value=t.priority||'보통';
     document.getElementById('f-status').value=t.status||'접수';
     document.getElementById('f-completed-at').value=toDateInputVal(t.completed_at);
     document.getElementById('f-symptom').value=t.symptom||'';
     document.getElementById('new-hint').style.display = 'none';
+    document.getElementById('status-group').style.display = '';
+    tkNewPrefill = null;
   } else {
-    document.getElementById('modal-title').textContent='티켓 등록';
+    document.getElementById('modal-title').textContent='장애 등록';
     document.getElementById('edit-id').value='';
     ['f-title','f-assignee','f-symptom','f-completed-at'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('new-hint').style.display = '';
+    document.getElementById('status-group').style.display = 'none';   // 새 접수는 항상 '접수' (진행·완료는 상세에서)
     setTimeout(() => document.getElementById('f-title').focus(), 50);
     document.getElementById('f-priority').value='보통';
     document.getElementById('f-status').value='접수';
-    document.getElementById('f-customer').value=prefill?.customer_id||'';
-    tkSetAsset(prefill?.asset_id || '');
+    // 담당자 기본값 = 나 (홈 '내 작업'과 같은 기준: 로그인 이름). 다른 사람이면 고쳐 쓰면 됨
+    document.getElementById('f-assignee').value = FS.getCurrentUser()?.displayName || '';
+    // 미리 채우기는 데이터가 오기 전에도 보이도록 넘겨받은 이름을 씀 (창을 바로 열기 위해 구독을 기다리지 않음)
+    tkNewPrefill = prefill || null;
+    const cs = document.getElementById('f-customer');
+    if (prefill?.customer_id && ![...cs.options].some(o => o.value === prefill.customer_id)) {
+      const o = new Option(prefill.customer_name || '고객사', prefill.customer_id);
+      o.dataset.dyn = '1';   // 고객사 목록이 오면 FS.setOptions가 실제 항목으로 바꿈 (선택은 유지)
+      cs.add(o);
+    }
+    cs.value = prefill?.customer_id || '';
+    tkSetAsset(prefill?.asset_id || '', prefill?.asset_host ? tkAssetLabel({ hostname: prefill.asset_host, serial: prefill.asset_serial }) : '', prefill?.customer_id);
     if (prefill?.assignee) document.getElementById('f-assignee').value = prefill.assignee;
     if (prefill?.asset_id) {
-      const host = tkHost(prefill.asset_id);
-      document.getElementById('modal-title').textContent = host ? `티켓 등록 — ${host}` : '티켓 등록';
+      const host = tkHost(prefill.asset_id) || prefill.asset_host || '';
+      document.getElementById('modal-title').textContent = host ? `장애 등록 — ${host}` : '장애 등록';
       setTimeout(() => document.getElementById('f-title').focus(), 50);
     }
   }
   toggleCompletedAt();
+  tkFormBase = tkFormSnap();
 }
-function closeModal() { document.getElementById('ticket-modal').style.display='none'; }
+let tkNewPrefill = null;   // 새 등록 창을 열 때 넘겨받은 미리 채우기 (장비·고객사 이름 포함). 새 등록에서만, 닫으면 지움
+let tkAssetsLoaded = false;   // 이번 방문에서 장비 목록 첫 데이터가 왔는지
+// 등록·수정 창의 입력값 (열 때 저장해 두고 닫을 때 비교 → 쓰던 내용을 실수로 버리지 않도록)
+const TK_FORM_IDS = ['f-title', 'f-symptom', 'f-asset', 'f-customer', 'f-assignee', 'f-priority', 'f-status', 'f-completed-at'];
+let tkFormBase = '';
+// 완료일은 상태가 '완료'일 때만 저장되므로 비교도 그때만 (완료 → 접수로 되돌린 경우 변경으로 보지 않도록)
+const tkFormSnap = () => JSON.stringify(TK_FORM_IDS.map(i =>
+  i === 'f-completed-at' && document.getElementById('f-status').value !== '완료' ? '' : document.getElementById(i).value));
+function tkFormDirty() {
+  return document.getElementById('ticket-modal')?.style.display === 'flex' && tkFormSnap() !== tkFormBase;
+}
+// 취소·×·바깥 터치·폰 뒤로가기(data-close) 모두 여기로. force = 저장 후 닫기
+async function closeModal(force) {
+  if (!force && tkFormDirty() && !await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
+  document.getElementById('ticket-modal').style.display = 'none';
+  tkNewPrefill = null;
+}
 
 async function saveTicket() {
   if (window._tkSaving) return;   // 두 번 탭해 중복 등록 방지
@@ -1257,6 +1359,8 @@ async function saveTicket() {
   let status = document.getElementById('f-status').value;
   const editId = document.getElementById('edit-id').value;
   const prev = editId ? allTickets.find(x => x.id === editId) : null;
+  // 수정 창에서 '완료'로 바꾼 경우도 남은 부품·작업 확인 (취소하면 창 유지)
+  if (status === '완료' && prev && prev.status !== '완료' && !await tkConfirmClose(prev)) return;
   // 완료는 조치 결과가 있어야 — 비어 있으면 완료 전 상태로 저장하고 상세에서 조치 결과부터 (저장하면 이어서 완료)
   const needAction = status === '완료' && prev?.status !== '완료' && !(prev?.action || '').trim();
   if (needAction) status = prev ? (prev.status || '접수') : '진행중';
@@ -1266,8 +1370,11 @@ async function saveTicket() {
     customer_id: document.getElementById('f-customer').value,
     asset_id: document.getElementById('f-asset').value,
     // 장비가 삭제돼도 남도록 이름·S/N 보관. 장비 연결을 지웠으면 예전 장비 이름도 지움
+    // (목록이 오기 전에 저장하면 미리 채울 때 넘겨받은 이름으로)
     ...(document.getElementById('f-asset').value
-      ? tkAssetInfo(document.getElementById('f-asset').value)
+      ? { ...(!editId && tkNewPrefill?.asset_id === document.getElementById('f-asset').value
+            ? { asset_host: tkNewPrefill.asset_host || '', asset_serial: tkNewPrefill.asset_serial || '', asset_model: tkNewPrefill.asset_model || '' } : {}),
+          ...tkAssetInfo(document.getElementById('f-asset').value) }
       : { asset_host: '', asset_serial: '', asset_model: '' }),
     assignee: document.getElementById('f-assignee').value.trim(),
     priority: document.getElementById('f-priority').value,
@@ -1290,7 +1397,7 @@ async function saveTicket() {
     if (before && (before.status || '접수') !== status) tlAutoStatus(id, before.status, status);
     const idx = allTickets.findIndex(x=>x.id===id);
     if (idx >= 0) allTickets[idx] = {...allTickets[idx], ...data};
-    Toast.success('티켓이 수정되었습니다');
+    Toast.success('장애가 수정되었습니다');
   } else {
     window._tkSaving = true;
     setTimeout(() => { window._tkSaving = false; }, 800);
@@ -1299,8 +1406,8 @@ async function saveTicket() {
     if (!allTickets.some(x => x.id === newId))
       allTickets.unshift({id:newId, ...data, created_at: { toDate: () => new Date(), seconds: Date.now() / 1000 }});
     if (status !== '접수') tlAutoStatus(newId, '접수', status);   // 바로 진행중·완료로 등록한 경우도 기록
-    Toast.success('티켓이 등록되었습니다 — 로그를 받아 케이스를 여는 것부터 진행하세요');
-    closeModal();
+    Toast.success('장애가 등록되었습니다 — 로그 수집·케이스부터 진행하세요');
+    closeModal(true);
     renderStats();
     renderTickets();
     // 등록 직후: 상세를 열어 처리 단계부터 (메모가 필요하면 '+ 메모')
@@ -1309,7 +1416,7 @@ async function saveTicket() {
     if (needAction) tkAskAction(newId, pickedDone);
     return;
   }
-  closeModal();
+  closeModal(true);
   renderStats();
   renderTickets();
   if (ticketSelectedId===id || needAction) showDetail(id);
@@ -1349,7 +1456,7 @@ async function deleteTicket(id) {
   closeTicketDetail();
   renderStats();
   renderTickets();
-  Toast.success('티켓이 삭제되었습니다');
+  Toast.success('장애가 삭제되었습니다');
 }
 
 init();

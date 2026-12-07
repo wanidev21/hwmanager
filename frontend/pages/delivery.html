@@ -752,6 +752,10 @@ function addItemRow(item) {
     <td><button type="button" class="dn-link-btn" onclick="dnOpenAssetPicker(this.closest('tr'))"></button></td>
     <td><button class="btn btn-ghost btn-sm" onclick="removeRow(this)" style="color:var(--danger);">×</button></td>`;
   tr.dataset.assets = JSON.stringify(Array.isArray(item?.asset_ids) ? item.asset_ids : []);
+  // 저장돼 있던 장비 이름 (장비가 삭제된 뒤 다시 저장해도 이름이 빈칸이 되지 않도록)
+  const hosts = {};
+  (Array.isArray(item?.asset_ids) ? item.asset_ids : []).forEach((id, i) => { if (item.asset_hosts?.[i]) hosts[id] = item.asset_hosts[i]; });
+  tr.dataset.hosts = JSON.stringify(hosts);
   tbody.appendChild(tr);
   dnRenderLinkBtn(tr);
 }
@@ -875,10 +879,9 @@ function dnPasteRender() {
 function dnApplyPaste() {
   const items = dnPasteItems();
   if (!items.length) return;
-  // 아무것도 안 쓴 기본 빈 행은 지우고 붙여 넣은 행을 뒤에 추가
+  // 아무것도 안 쓴 기본 빈 행은 지우고 붙여 넣은 행을 뒤에 추가 (장비를 연결한 행은 글자가 없어도 남김)
   document.querySelectorAll('#item-tbody tr').forEach(tr => {
-    const v = c => tr.querySelector(c)?.value.trim();
-    if (!v('.it-desc') && !v('.it-pn') && !v('.it-note')) tr.remove();
+    if (dnRowBlank(tr)) tr.remove();
   });
   items.forEach(addItemRow);
   document.querySelectorAll('#item-tbody tr').forEach((tr, i) => { tr.cells[0].textContent = i + 1; });
@@ -898,6 +901,12 @@ window._dnPasteHandler = e => {
   dnOpenPaste(text);
 };
 document.addEventListener('paste', window._dnPasteHandler);
+
+// 품목명·P/N·비고가 비고 장비도 연결하지 않은 행 (새 문서의 기본 빈 행 등)
+function dnRowBlank(tr) {
+  const v = c => tr.querySelector(c)?.value.trim();
+  return !v('.it-desc') && !v('.it-pn') && !v('.it-note') && !dnRowAssets(tr).length;
+}
 
 function removeRow(btn) {
   dnDirty = true;
@@ -925,8 +934,9 @@ function getItemRows() {
     const v = c => tr.querySelector('.' + c)?.value.trim() || '';
     const sels = tr.querySelectorAll('select');
     const asset_ids = dnRowAssets(tr);
+    const saved = dnRowHosts(tr);
     return { description:v('it-desc'), pn:v('it-pn'), model:sels[0]?.value||'', qty:parseInt(v('it-qty'))||1, unit:sels[1]?.value||'EA', note:v('it-note'),
-             asset_ids, asset_hosts: asset_ids.map(id => dnAssetName(id)) };   // 장비가 삭제돼도 이름은 남도록
+             asset_ids, asset_hosts: asset_ids.map(id => dnAssetName(id) || saved[id] || '') };   // 장비가 삭제돼도 이름은 남도록 (저장돼 있던 이름 사용)
   })
     // 품목명·P/N·비고가 모두 빈 행은 저장하지 않음 (새 문서의 기본 빈 행 등)
     .filter(r => r.description || r.pn || r.note)
@@ -941,12 +951,13 @@ async function saveDraft(status) {
   const btns = [...document.querySelectorAll('#view-edit .dn-save-btn')];
   btns.forEach(b => { b.disabled = true; });
   const wasDirty = dnDirty;
+  const tok = dnEditorToken;
   dnDirty = false;   // 저장 중에 입력한 내용은 다시 변경으로 잡히도록 먼저 초기화
   try {
     await dnSaveNote(status);
   } catch (e) {
-    dnDirty = dnDirty || wasDirty;
-    if (e.code === 'dn/conflict' || e.code === 'dn/loading') { Toast.info(e.message); return; }
+    if (tok === dnEditorToken) dnDirty = dnDirty || wasDirty;   // 그사이 다른 문서를 열었으면 그 문서를 '변경 있음'으로 만들지 않음
+    if (e.code === 'dn/conflict' || e.code === 'dn/loading' || e.code === 'dn/invalid') { Toast.info(e.message); return; }
     console.error('[delivery] save', e);
     Toast.error('저장 실패: ' + (e.code && !e.code.startsWith('dn/') ? e.code : e.message));
   } finally {
@@ -962,6 +973,15 @@ async function dnSaveNote(status) {
   if (editingNoteId && !dnItemsReady) {
     throw Object.assign(new Error('품목을 불러오는 중입니다. 잠시 후 다시 저장해 주세요'), { code: 'dn/loading' });
   }
+  // 장비만 연결하고 품목명·P/N·비고가 빈 행은 저장 때 빠져 장비 연결이 사라지므로 먼저 알림
+  const orphan = [...document.querySelectorAll('#item-tbody tr')].findIndex(tr => {
+    const v = c => tr.querySelector(c)?.value.trim();
+    return !v('.it-desc') && !v('.it-pn') && !v('.it-note') && dnRowAssets(tr).length;
+  });
+  if (orphan >= 0) {
+    throw Object.assign(new Error(`${orphan + 1}번 품목에 장비는 연결됐지만 품목명이 비어 있습니다. 품목명을 입력하거나 행을 지워 주세요`), { code: 'dn/invalid' });
+  }
+  const myToken = dnEditorToken;   // 저장 중 다른 문서를 열거나 목록으로 나가면 편집 화면 상태는 건드리지 않기 위해
   const customerId = useCustomerText ? '' : document.getElementById('h-customer').value;
   const customerName = useCustomerText
     ? document.getElementById('h-customer-text').value.trim()
@@ -997,16 +1017,21 @@ async function dnSaveNote(status) {
   let noteId = editingNoteId;
   let rev = 1;
   if (noteId) {
+    // 비교 기준은 저장을 시작한 시점 값으로 고정 (품목 조회를 기다리는 사이 다른 문서를 열어도 섞이지 않도록)
+    const openedRev = dnOpenedRev, openedItemIds = dnOpenedItemIds;
+    const left = () => myToken !== dnEditorToken || !document.querySelector('#view-edit.active');
     const old = await FS.getAll('delivery_items',[['delivery_id','==',noteId]]);
+    if (left()) throw Object.assign(new Error('저장 취소 — 저장 중 다른 문서를 열었거나 화면을 떠났습니다'), { code: 'dn/conflict' });
     // 동시 편집 확인: 편집을 연 뒤 다른 사람이 저장했으면(rev 증가 또는 품목 구성 변경) 덮어쓸지 묻기
     const liveRev = deliveryNotes.find(n => n.id === noteId)?.rev || 0;
     const oldIds = old.map(i => i.id).sort();
-    const changed = liveRev !== dnOpenedRev
-      || (dnOpenedItemIds && oldIds.join() !== dnOpenedItemIds.join());
+    const changed = liveRev !== openedRev
+      || (openedItemIds && oldIds.join() !== openedItemIds.join());
     if (changed && !await Dialog.confirm('편집을 시작한 뒤 다른 곳에서 이 납품확인서가 수정되었습니다.\n지금 저장하면 그 변경(추가된 품목 포함)이 내 내용으로 덮어써집니다.\n\n덮어쓰려면 확인, 최신 내용을 먼저 보려면 취소 후 다시 열어 주세요.', true)) {
       throw Object.assign(new Error('저장 취소 — 다른 곳에서 수정된 문서입니다'), { code: 'dn/conflict' });
     }
-    rev = Math.max(liveRev, dnOpenedRev) + 1;
+    if (left()) throw Object.assign(new Error('저장 취소 — 저장 중 다른 문서를 열었거나 화면을 떠났습니다'), { code: 'dn/conflict' });
+    rev = Math.max(liveRev, openedRev) + 1;
     batch.update(db.collection('delivery_notes').doc(noteId), { ...noteData, rev, updated_at: now });
     old.forEach(i => batch.delete(itemsCol.doc(i.id)));
   } else {
@@ -1017,17 +1042,19 @@ async function dnSaveNote(status) {
   const newItemIds = [];
   items.forEach(item => { const r = itemsCol.doc(); newItemIds.push(r.id); batch.set(r, { ...item, delivery_id: noteId, created_at: now, updated_at: now }); });
   await batch.commit();
-  dnOpenedRev = rev; dnOpenedItemIds = newItemIds.sort();   // 이어서 다시 저장해도 충돌로 보지 않도록
 
-  if (editingNoteId) {
-    const idx = deliveryNotes.findIndex(n=>n.id===editingNoteId);
-    if (idx>=0) deliveryNotes[idx]={...deliveryNotes[idx],...noteData,rev};
-  } else {
+  // 목록 데이터는 저장한 문서(noteId) 기준으로 갱신 — 스냅샷이 먼저 넣었을 수 있으므로 중복 없이
+  const i = deliveryNotes.findIndex(n => n.id === noteId);
+  if (i >= 0) deliveryNotes[i] = { ...deliveryNotes[i], ...noteData, rev };
+  else deliveryNotes.unshift({id:noteId,...noteData,rev});
+  if (myToken !== dnEditorToken || !document.querySelector('#view-edit.active')) {   // 저장을 기다리는 사이 다른 문서를 열었거나 목록·다른 화면으로 나감
+    Toast.success('저장되었습니다');
+    if (document.getElementById('view-edit')) renderList();
+    return;
+  }
+  dnOpenedRev = rev; dnOpenedItemIds = newItemIds.sort();   // 이어서 다시 저장해도 충돌로 보지 않도록
+  if (!editingNoteId) {
     editingNoteId = noteId;
-    // 스냅샷이 먼저 넣었을 수 있으므로 중복 없이 넣기
-    const i = deliveryNotes.findIndex(n => n.id === noteId);
-    if (i >= 0) deliveryNotes[i] = { ...deliveryNotes[i], ...noteData, rev };
-    else deliveryNotes.unshift({id:noteId,...noteData,rev});
     document.getElementById('edit-title').textContent = '납품확인서 수정';
   }
   editingStatus = status;
@@ -1039,9 +1066,21 @@ async function dnSaveNote(status) {
 
 async function deleteNote(id) {
   if (!await Dialog.confirm('이 납품확인서를 삭제하시겠습니까?', true)) return;
-  const items = await FS.getAll('delivery_items',[['delivery_id','==',id]]);
-  await Promise.all(items.map(i=>FS.remove('delivery_items',i.id)));
-  await FS.remove('delivery_notes', id);
+  // 문서와 품목을 batch 하나로 삭제 (일부만 지워지고 실패하는 일이 없도록)
+  try {
+    const items = await FS.getAll('delivery_items',[['delivery_id','==',id]]);
+    const db = firebase.firestore();
+    for (let i = 0; i < items.length; i += 450) {   // batch 한도 500 — 마지막 batch에 문서 삭제를 함께
+      const batch = db.batch();
+      items.slice(i, i + 450).forEach(it => batch.delete(db.collection('delivery_items').doc(it.id)));
+      if (i + 450 >= items.length) batch.delete(db.collection('delivery_notes').doc(id));
+      await batch.commit();
+    }
+    if (!items.length) await FS.remove('delivery_notes', id);
+  } catch (e) {
+    Toast.error('삭제 실패: ' + (e.code || e.message));
+    return;
+  }
   deliveryNotes = deliveryNotes.filter(n=>n.id!==id);
   renderList();
   Toast.success('삭제되었습니다');
@@ -1198,12 +1237,15 @@ function dnAssetName(id) {
   return a ? (a.hostname || a.serial || '(이름 없음)') : '';
 }
 function dnRowAssets(tr) { try { return JSON.parse(tr.dataset.assets || '[]'); } catch { return []; } }
+function dnRowHosts(tr) { try { return JSON.parse(tr.dataset.hosts || '{}'); } catch { return {}; } }
 function dnRenderLinkBtn(tr) {
   const btn = tr.querySelector('.dn-link-btn');
   const ids = dnRowAssets(tr);
+  const saved = dnRowHosts(tr);
+  const name = id => dnAssetName(id) || saved[id] || '';
   btn.classList.toggle('on', ids.length > 0);
-  btn.textContent = !ids.length ? '+ 장비' : ids.length === 1 ? (dnAssetName(ids[0]) || '1대') : `${ids.length}대`;
-  btn.title = ids.map(dnAssetName).filter(Boolean).join(', ') || '이 품목이 들어간 장비 연결';
+  btn.textContent = !ids.length ? '+ 장비' : ids.length === 1 ? (name(ids[0]) || '1대') : `${ids.length}대`;
+  btn.title = ids.map(name).filter(Boolean).join(', ') || '이 품목이 들어간 장비 연결';
 }
 // 문서 단위 색인: asset_ids(장비 이력에서 array-contains 조회) + asset_items(장비별 품목 이름)
 function dnAssetIndex(items) {

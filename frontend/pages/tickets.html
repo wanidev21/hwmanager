@@ -920,11 +920,15 @@ function tdSave(key) {
   tdEditing = null;
   // 케이스를 열면 '접수' → '진행중'. 완료 대기 중이던 조치 결과를 저장하면 이어서 완료
   if (key === 'case' && tdCaseOpen(data) && !tdCaseOpen(before) && (t.status || '접수') === '접수') { changeStatus(id, '진행중'); return; }
-  if (key === 'result' && tdCompleteAfter === id && data.action) { tdCompleteAfter = null; changeStatus(id, '완료'); return; }
+  if (key === 'result' && tdCompleteAfter === id && data.action) {
+    const d = tdCompleteDate; tdCompleteAfter = null; tdCompleteDate = null;
+    changeStatus(id, '완료', d); return;
+  }
   tlRenderInfo();
   Toast.success(`${TD_LABEL[key]} 저장`);
 }
 let tdCompleteAfter = null;   // 조치 결과를 정리하면 완료 처리할 티켓
+let tdCompleteDate = null;    // 그때 쓸 완료일 (창에서 직접 고른 경우만, 없으면 오늘)
 function tdAutoLog(ticketId, type, text) {
   tlLogsRef(ticketId).add({
     type, text, at: firebase.firestore.Timestamp.now(),
@@ -1046,7 +1050,7 @@ function tkComboRender(total) {
       <span class="tk-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip, cid ? '' : ticketCusts[a.customer_id]].filter(Boolean).join(' · '))}</span>
     </div>`).join('') + (total > tkComboList.length ? `<div class="tk-combo-more">외 ${total - tkComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
     : '<div class="tk-combo-more">일치하는 장비가 없습니다</div>';
-  box.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  FS.scrollWithin(box, box.querySelector('.sel'));
 }
 function tkComboKey(e) {
   const box = document.getElementById('f-asset-list');
@@ -1275,17 +1279,19 @@ async function tlCopyReport() {
   await FS.copyText(text, '진행 경과를 복사했습니다');
 }
 
-async function changeStatus(id, status) {
+// completedDate: 완료일을 직접 고른 경우 (등록·수정 창에서 '완료' + 완료일 → 조치 결과 입력 후 이어서 완료)
+async function changeStatus(id, status, completedDate) {
   const cur = allTickets.find(x=>x.id===id);
   if (cur && cur.status === status) return;   // 같은 상태 재선택 시 완료일 덮어쓰기 방지
   // 완료는 고객 보고 시점 — 조치 결과가 비어 있으면 먼저 정리하고, 저장하면 이어서 완료 (tdSave)
   if (status === '완료' && cur && !cur.action && tlTicketId === id) {
     tdCompleteAfter = id;
+    tdCompleteDate = null;
     Toast.info('조치 결과를 정리하면 완료 처리됩니다');
     tdEdit('result');
     return;
   }
-  const today = FS.localDate();
+  const today = completedDate || FS.localDate();
   const updateData = {
     status,
     completed_at: status === '완료' ? today : null,
@@ -1364,11 +1370,15 @@ async function saveTicket() {
   // 완료는 조치 결과가 있어야 — 비어 있으면 완료 전 상태로 저장하고 상세에서 조치 결과부터 (저장하면 이어서 완료)
   const needAction = status === '완료' && prev?.status !== '완료' && !(prev?.action || '').trim();
   if (needAction) status = prev ? (prev.status || '접수') : '진행중';
+  const pickedDone = needAction ? document.getElementById('f-completed-at').value : '';   // 이어서 완료할 때 쓸 완료일
   const data = {
     title,
     customer_id: document.getElementById('f-customer').value,
     asset_id: document.getElementById('f-asset').value,
-    ...tkAssetInfo(document.getElementById('f-asset').value),   // 장비가 삭제돼도 남도록 이름·S/N 보관
+    // 장비가 삭제돼도 남도록 이름·S/N 보관. 장비 연결을 지웠으면 예전 장비 이름도 지움
+    ...(document.getElementById('f-asset').value
+      ? tkAssetInfo(document.getElementById('f-asset').value)
+      : { asset_host: '', asset_serial: '', asset_model: '' }),
     assignee: document.getElementById('f-assignee').value.trim(),
     priority: document.getElementById('f-priority').value,
     status,
@@ -1406,17 +1416,18 @@ async function saveTicket() {
     // 등록 직후: 상세를 열어 처리 단계부터 (메모가 필요하면 '+ 메모')
     tlType = '점검';
     showDetail(newId, true);
-    if (needAction) tkAskAction(newId);
+    if (needAction) tkAskAction(newId, pickedDone);
     return;
   }
   closeModal();
   renderStats();
   renderTickets();
   if (ticketSelectedId===id || needAction) showDetail(id);
-  if (needAction) tkAskAction(id);
+  if (needAction) tkAskAction(id, pickedDone);
 }
-function tkAskAction(id) {
+function tkAskAction(id, completedDate) {
   tdCompleteAfter = id;
+  tdCompleteDate = completedDate || null;
   Toast.info('조치 결과를 정리하면 완료 처리됩니다');
   tdEdit('result');
 }
@@ -1430,11 +1441,15 @@ async function deleteTicket(id) {
     ? `\n연결된 ${[linkParts.length && `부품 ${linkParts.length}건`, linkJobs.length && `작업 ${linkJobs.length}건`].filter(Boolean).join('·')}은 남고 티켓 연결만 해제됩니다.` : '';
   if (!await Dialog.confirm(`'${t?.title || ''}' 티켓을 삭제하시겠습니까?\n진행 기록도 함께 삭제됩니다.${linkNote}`, true)) return;
   try {
-    linkParts.forEach(p => FS.updateNow('parts', p.id, { ticket_id: '' }));
-    linkJobs.forEach(j => FS.updateNow('jobs', j.id, { ticket_id: '' }));
     const logs = await tlLogsRef(id).get();
-    await Promise.allSettled(logs.docs.map(d => d.ref.delete()));
+    const res = await Promise.allSettled(logs.docs.map(d => d.ref.delete()));
+    const failed = res.filter(r => r.status === 'rejected').length;
+    // 진행 기록을 다 지우지 못했으면 티켓은 남김 (티켓만 지워지면 남은 기록은 화면에서 볼 수도 지울 수도 없음)
+    if (failed) throw new Error(`진행 기록 ${failed}건을 지우지 못해 티켓은 남겨 두었습니다. 다시 시도하세요`);
     await FS.remove('tickets', id);
+    // 티켓이 지워진 뒤 연결 해제 — 확인 창이 떠 있는 사이 새로 연결된 것까지 최신 목록으로
+    ticketParts.filter(p => p.ticket_id === id).forEach(p => FS.updateNow('parts', p.id, { ticket_id: '' }));
+    ticketJobs.filter(j => j.ticket_id === id).forEach(j => FS.updateNow('jobs', j.id, { ticket_id: '' }));
     FS.audit('삭제', '티켓', id, t?.title, [t?.status, tkHost(t?.asset_id, t), `기록 ${logs.size}건`].filter(Boolean).join(' · '));
   } catch (e) {
     Toast.error('삭제 실패: ' + (e.code || e.message));

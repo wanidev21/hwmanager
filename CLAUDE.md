@@ -200,7 +200,8 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 - **동적 `<select>`**: `FS.setOptions()` (중복 방지·선택값 유지)
 - **저장 대기 배지**: FS 쓰기 함수는 `_track()`으로 미확인 건수를 센다. `FS.hasPendingWrites()`는 페이지가 직접 쓴 것까지 확인한다. 새 쓰기 헬퍼는 `_track()`으로 감싼다
 - **날짜**: 'YYYY-MM-DD' 문자열은 `FS.localDate()`로 만든다 (`toISOString()`은 UTC라 오전 9시 전 하루 밀림)
-- **스크롤**: `scrollIntoView` 대신 `FS.scrollToEl()` (모바일에서 상위 요소가 밀려 화면이 잘림)
+- **스크롤**: `scrollIntoView` 대신 `FS.scrollToEl()` (모바일에서 상위 요소가 밀려 화면이 잘림). 자동완성·검색 결과 같은 목록 상자 안에서는 `FS.scrollWithin(box, el)`
+- **watch 오류**: 첫 데이터가 오기 전에 한 컬렉션이 오류(권한 거부 등)면 그 컬렉션을 빈 목록으로 보고 화면을 그린다(오류 토스트 표시, 로딩 상태로 멈추지 않도록). 첫 데이터 이후 오류면 마지막 값이 남는다. 따라서 화면 목록이 비어 있다고 하위 문서가 없다고 판단하지 말 것 — 연쇄 삭제는 직접 조회로 확인(`customers.html` `csLinked`)
 - **아이콘**: 이모지 대신 `FS.icon(name)` / 정적 HTML은 `<i data-icon="name">`
 
 ### 7.3 셸(index.html) 공통 기능
@@ -210,7 +211,7 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 - **모바일 설치 안내**: PC 사이드바 '모바일 설치' → `static/icons/install-qr.svg`(배포 주소 QR, segno로 생성 — 주소가 바뀌면 재생성). 폰·설치된 앱에서는 숨김
 
 ### 7.4 PWA · 오프라인
-- `manifest.json` + `sw.js` (현재 캐시 이름 `hwm-v7`)
+- `manifest.json` + `sw.js` (현재 캐시 이름 `hwm-v8`)
 - `sw.js`: 설치 때 셸과 화면 조각(`PAGES` — `pages/*.html`, infra 제외)을 미리 저장해 업데이트 직후 오프라인에서도 모든 화면이 열린다. Firebase SDK는 캐시 우선, 같은 출처 파일은 **네트워크 우선**(배포 즉시 반영), 응답이 4초 넘게 없으면 캐시로 응답. `/__/`(Hosting 예약 경로)는 우회
 - Firestore 오프라인 캐시(`enablePersistence`, 탭 간 동기화) 사용. `FS.persistenceOn`으로 켜졌는지 확인
 - **로그아웃과 대기 쓰기** (2026-11-29): `FS.logout()`은 보통 캐시를 지우지만, 서버에 못 올린 쓰기가 있으면 캐시를 남긴다. 그 계정 uid를 `localStorage` `hw-pending-uids`에 표시하고, 표시가 하나라도 있으면 다른 계정이 로그아웃해도 지우지 않는다(캐시는 계정 구분 없이 통째로 지워지므로). 표시된 계정으로 다시 로그인해 쓰기가 다 올라가면 표시를 지운다. Firestore는 대기 쓰기를 uid별 큐로 보관해 같은 계정이 다시 로그인하면 이어서 보낸다
@@ -367,4 +368,5 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 | 2026-10-28 | 작업 원칙(검토 → Step → 검수) · PC와 폰의 역할 분리 |
 | 2026-11-04 | 운영 DB에 실제 고객 데이터 입력 시작 |
 | 2026-11-19 | 납품확인서·캘린더를 PC 전용으로 |
+| 2026-12-07 | Claude·Codex 전체 점검 후 수정: 확인 창 Enter, watch 오류 시 멈춤, 장비·고객사 저장 오프라인 대응(addNow), 부품 결과·펌웨어·부품 수정의 덮어쓰기 방지, 신규 DOA 재요청, 납품 저장 중 문서 전환·장비만 연결된 행·삭제 장비 이름·삭제 원자성, 티켓 장비 해제·삭제 실패 처리·완료일, X-Frame-Options |
 | 2026-11-29 | 모든 작업을 Codex와 함께 진행 · CLAUDE.md·README 재작성 · 오프라인 쓰기 보존(로그아웃), 납품확인서 동시 편집 확인(rev), 화면 조각 미리 저장, IP·S/N 복사 버튼, 티켓 정리 칸 임시 저장, CSV 가져오기 미리보기, 납품 품목 표 붙여넣기, 티켓 → KB 초안(고객 정보 가림) |

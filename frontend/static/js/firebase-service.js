@@ -310,6 +310,15 @@ window.FS = {
     const loaded  = new Array(specs.length).fill(false);
     let scheduled = false;
 
+    const emit = () => {
+      if (scheduled || loaded.includes(false)) return;
+      // 같은 틱에 여러 컬렉션이 바뀌어도 한 번만 렌더링
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        try { cb(results.slice()); } catch (e) { console.error('[FS.watch] render error', e); }
+      });
+    };
     const unsubs = specs.map(([collection, conditions = []], i) => {
       let ref = _db.collection(collection);
       for (const [field, op, value] of conditions) {
@@ -319,16 +328,12 @@ window.FS = {
         // 로컬 쓰기 직후 serverTimestamp가 null이 되지 않도록 추정값 사용
         results[i] = snap.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: 'estimate' }) }));
         loaded[i] = true;
-        if (scheduled || loaded.includes(false)) return;
-        // 같은 틱에 여러 컬렉션이 바뀌어도 한 번만 렌더링
-        scheduled = true;
-        queueMicrotask(() => {
-          scheduled = false;
-          try { cb(results.slice()); } catch (e) { console.error('[FS.watch] render error', e); }
-        });
+        emit();
       }, err => {
         console.error(`[FS.watch] ${collection}`, err);
         if (window.Toast) Toast.error('데이터 동기화 오류: ' + (err.code || err.message));
+        // 오류 난 컬렉션은 빈 목록으로 보고 나머지라도 그림 (기다리다 화면이 로딩 상태로 멈추지 않도록)
+        if (!loaded[i]) { results[i] = []; loaded[i] = true; emit(); }
       });
     });
 
@@ -479,6 +484,13 @@ window.FS = {
       delta = r.top - b.top - 8;
     }
     box.scrollTo({ top: box.scrollTop + delta, behavior: 'smooth' });
+  },
+  // 목록 상자(box) 안에서만 el이 보이도록 스크롤 (자동완성·검색 결과 키보드 이동용 — scrollIntoView 대신)
+  scrollWithin(box, el) {
+    if (!box || !el) return;
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop += r.top - b.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
   },
   requireAuth() {
     _auth.onAuthStateChanged(async user => {

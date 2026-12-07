@@ -851,7 +851,7 @@
         gsSel = (gsSel + (e.key === 'ArrowDown' ? 1 : -1) + gsHits.length) % gsHits.length;
         _gsRender();
         const el = gsResults.querySelector('.gs-hit.sel');
-        if (el) el.scrollIntoView({ block: 'nearest' });
+        FS.scrollWithin(gsResults, el);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (gsHits.length) _gsOpen(gsSel);
@@ -1029,7 +1029,8 @@
           overlay.querySelector('#_dlg-ok').onclick     = () => done(true);
           overlay.addEventListener('keydown', e => {
             if (e.key === 'Escape') done(false);
-            if (e.key === 'Enter')  done(true);
+            // Enter는 포커스된 버튼대로 ('취소'에 포커스가 있는데 확인으로 처리되지 않도록)
+            if (e.key === 'Enter')  { e.preventDefault(); done(e.target.id !== '_dlg-cancel'); }
           });
           overlay.querySelector('#_dlg-ok').focus();
         });

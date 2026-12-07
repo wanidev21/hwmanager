@@ -636,15 +636,22 @@ function jbClosePr() {
 function jbSavePr() {
   const picked = [...document.querySelectorAll('#jb-pr-list .jb-pr')].filter(b => b.dataset.v);
   if (!picked.length) { Toast.error('부품마다 결과를 고르세요 (나중에 입력하려면 "나중에 입력")'); return; }
-  let doa = 0;
+  let doa = 0, stale = 0, applied = 0;
+  const j = jbJobs.find(x => x.id === jbPrJobId);
   picked.forEach(box => {
     const p = jbParts.find(x => x.id === box.dataset.id);
-    if (!p) return;
-    const sn = Object.fromEntries([...box.querySelectorAll('input[data-f]')].filter(i => i.offsetParent).map(i => [i.dataset.f, i.value.trim()]));
+    if (!p) { stale++; return; }
+    // 창을 연 사이 다른 기기에서 반납·종결·판정했거나 티켓 연결이 바뀐 부품은 덮어쓰지 않음 (jbParts는 실시간 최신)
+    if ((p.status || '요청') !== '입고' || Parts.kindOf(p) !== 'used' || !j || p.ticket_id !== j.ticket_id) { stale++; return; }
+    // S/N은 창을 연 뒤 직접 고친 칸만 넘김 (그대로 둔 칸이 그사이 다른 기기에서 바뀐 값을 덮어쓰지 않도록)
+    const sn = Object.fromEntries([...box.querySelectorAll('input[data-f]')]
+      .filter(i => i.offsetParent && i.value.trim() !== i.defaultValue.trim()).map(i => [i.dataset.f, i.value.trim()]));
     Parts.applyResult(p, box.dataset.v, sn);
+    applied++;
     if (box.dataset.v === 'doa') doa++;
   });
-  Toast.success(doa ? `부품 결과 반영 — DOA ${doa}건은 새 부품을 다시 요청했습니다. 입고되면 작업 일정을 다시 잡으세요` : '부품 결과를 반영했습니다', doa ? 5000 : undefined);
+  if (applied) Toast.success(doa ? `부품 결과 반영 — DOA ${doa}건은 새 부품을 다시 요청했습니다. 입고되면 작업 일정을 다시 잡으세요` : '부품 결과를 반영했습니다', doa ? 5000 : undefined);
+  if (stale) Toast.warn(`부품 ${stale}건은 그사이 다른 곳에서 처리되어 반영하지 않았습니다 — 부품 화면에서 확인하세요`, 5000);
   jbClosePr();
   jbRenderDetail();
 }
@@ -722,12 +729,14 @@ function jbSetStatus(id, status) {
 // ── 작업 완료 후 펌웨어 버전 (BIOS·BMC·RAID) → 장비 정보 갱신 ──
 const JB_FW = [['bios_version', 'BIOS'], ['bmc_version', 'BMC'], ['raid_version', 'RAID']];
 let jbFwJobId = null;
+let jbFwBase = null;   // 창을 연 시점의 장비·버전 {assetId, bios_version, ...} — 직접 고친 칸만 반영하기 위한 기준
 
 function jbOpenFw(jobId) {
   const j = jbJobs.find(x => x.id === jobId);
   const a = j && jbAssets.find(x => x.id === j.asset_id);
   if (!a) return;
   jbFwJobId = jobId;
+  jbFwBase = { assetId: a.id, ...Object.fromEntries(JB_FW.map(([f]) => [f, a[f] || ''])) };
   document.getElementById('jb-fw-host').textContent = a.hostname || a.serial || '장비';
   document.getElementById('jb-fw-fields').innerHTML = JB_FW.map(([f, l]) => `
     <div class="jb-fw-row">
@@ -737,15 +746,21 @@ function jbOpenFw(jobId) {
     </div>`).join('');
   document.getElementById('jb-fw-modal').style.display = 'flex';
 }
-function jbCloseFw() { document.getElementById('jb-fw-modal').style.display = 'none'; jbFwJobId = null; }
+function jbCloseFw() { document.getElementById('jb-fw-modal').style.display = 'none'; jbFwJobId = null; jbFwBase = null; }
 
 function jbSaveFw() {
   const j = jbJobs.find(x => x.id === jbFwJobId);
-  const a = j && jbAssets.find(x => x.id === j.asset_id);
+  const base = jbFwBase;
+  const a = j && base && jbAssets.find(x => x.id === base.assetId);
   if (!a) { jbCloseFw(); return; }
-  // 빈칸은 '모름'으로 보고 기존 값을 지우지 않음
-  const changes = JB_FW.map(([f, l]) => ({ f, l, from: a[f] || '', to: document.getElementById('jb-fw-' + f).value.trim() }))
-    .filter(c => c.to && c.to !== c.from);
+  if (j.asset_id !== base.assetId) {   // 창을 연 사이 작업의 장비가 바뀜 — 엉뚱한 장비에 쓰지 않음
+    Toast.warn('그사이 작업의 장비가 바뀌어 저장하지 않았습니다. 다시 열어 주세요', 5000);
+    jbCloseFw(); return;
+  }
+  // 빈칸은 '모름'으로 보고 기존 값을 지우지 않음.
+  // 창을 연 시점 값과 비교해 직접 고친 칸만 반영 — 그사이 다른 기기가 바꾼 칸을 예전 값으로 되돌리지 않도록
+  const changes = JB_FW.map(([f, l]) => ({ f, l, from: a[f] || '', to: document.getElementById('jb-fw-' + f).value.trim(), base: base[f] }))
+    .filter(c => c.to && c.to !== c.base && c.to !== c.from);
   if (!changes.length) { jbCloseFw(); return; }
   // 같은 작업에서 다시 기록하면 기존 기록에 합침 (항목별 처음 버전은 유지, 원래대로 돌아오면 기록에서 뺌)
   const rec = (Array.isArray(j.fw_changes) ? j.fw_changes : []).map(c => ({ ...c }));

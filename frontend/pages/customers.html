@@ -842,6 +842,13 @@ async function batchDelete(refs) {
   }
 }
 
+// 함께 삭제할 하위 문서: 화면 목록(local) + 직접 조회 결과를 id로 합침
+async function csLinked(col, field, id, local) {
+  const map = new Map(local.filter(x => x[field] === id).map(x => [x.id, x]));
+  (await FS.getAll(col, [[field, '==', id]])).forEach(x => map.set(x.id, x));
+  return [...map.values()];
+}
+
 // 삭제할 고객사에 연결된 티켓 수 (티켓은 함께 삭제하지 않고 안내만)
 async function countLinkedTickets(customerId) {
   try { return (await FS.getAll('tickets', [['customer_id', '==', customerId]])).length; }
@@ -881,13 +888,14 @@ async function saveCustomer() {
     memo:    document.getElementById('f-cust-memo').value.trim(),
   };
   const id = document.getElementById('f-cust-id').value;
+  // 서버 응답을 기다리지 않음 — 오프라인(전산실)에서도 창이 닫히고, 다시 눌러 중복 등록되지 않도록
   if (id) {
-    await FS.update('customers', id, data);
+    FS.updateNow('customers', id, data);
     FS.audit('수정', '고객사', id, data.name);
     const idx = allCustomers.findIndex(x => x.id === id);
     if (idx >= 0) allCustomers[idx] = { ...allCustomers[idx], ...data };
   } else {
-    const newId = await FS.add('customers', { ...data, ...FS.creator() });
+    const newId = FS.addNow('customers', { ...data, ...FS.creator() });
     FS.audit('등록', '고객사', newId, data.name);
     if (!allCustomers.some(x => x.id === newId)) allCustomers.push({ id: newId, ...data });
     allCustomers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -908,8 +916,12 @@ async function deleteCustomer(id) {
   if (ticketCount) msg += `\n연결된 장애 티켓 ${ticketCount}건은 고객사 없이 남습니다.`;
   if (!await Dialog.confirm(msg, true)) return;
 
-  const delAssets   = allAssets.filter(a => a.customer_id === id);
-  const delProjects = allProjects.filter(p => p.customer_id === id);
+  let delAssets, delProjects;
+  try {
+    // 연결 문서는 화면 목록 + 직접 조회를 합침 (구독 오류로 화면 목록이 비어 있어도 하위 문서가 남지 않도록)
+    delAssets   = await csLinked('assets', 'customer_id', id, allAssets);
+    delProjects = await csLinked('projects', 'customer_id', id, allProjects);
+  } catch (e) { Toast.error('연결된 장비를 확인하지 못해 삭제하지 않았습니다: ' + (e.code || e.message)); return; }
   try {
     await batchDelete([
       ...delAssets.map(a => ['assets', a.id]),
@@ -1038,12 +1050,12 @@ async function saveProject() {
   data.warranty_start   = periods.find(r => r.start)?.start || '';
   const id = document.getElementById('f-proj-id').value;
   if (id) {
-    await FS.update('projects', id, data);
+    FS.updateNow('projects', id, data);
     FS.audit('수정', '프로젝트', id, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
     const idx = allProjects.findIndex(x => x.id === id);
     if (idx >= 0) allProjects[idx] = { ...allProjects[idx], ...data };
   } else {
-    const newId = await FS.add('projects', { ...data, ...FS.creator() });
+    const newId = FS.addNow('projects', { ...data, ...FS.creator() });
     FS.audit('등록', '프로젝트', newId, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
     if (!allProjects.some(x => x.id === newId)) allProjects.push({ id: newId, ...data });
   }
@@ -1060,7 +1072,9 @@ async function deleteProject(id) {
   if (assetCount) msg += `\n장비 ${assetCount}대가 함께 삭제됩니다.`;
   if (!await Dialog.confirm(msg, true)) return;
 
-  const delAssets = allAssets.filter(a => a.project_id === id);
+  let delAssets;
+  try { delAssets = await csLinked('assets', 'project_id', id, allAssets); }
+  catch (e) { Toast.error('연결된 장비를 확인하지 못해 삭제하지 않았습니다: ' + (e.code || e.message)); return; }
   try {
     await batchDelete([...delAssets.map(a => ['assets', a.id]), ['projects', id]]);
     FS.audit('삭제', '프로젝트', id, p?.name,
@@ -1145,14 +1159,14 @@ async function saveAsset() {
   const id = document.getElementById('f-asset-id').value;
   if (id) {
     const prevHost = (allAssets.find(x => x.id === id) || {}).hostname || '';
-    await FS.update('assets', id, data);
+    FS.updateNow('assets', id, data);
     FS.audit('수정', '장비', id, data.hostname, data.serial ? 'S/N ' + data.serial : '');
     if (prevHost !== hostname) FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', id, { asset_host: hostname })
       .catch(e => console.warn('장비 이름 갱신 실패', e));
     const idx = allAssets.findIndex(x => x.id === id);
     if (idx >= 0) allAssets[idx] = { ...allAssets[idx], ...data };
   } else {
-    const newId = await FS.add('assets', { ...data, ...FS.creator() });
+    const newId = FS.addNow('assets', { ...data, ...FS.creator() });
     FS.audit('등록', '장비', newId, data.hostname, data.serial ? 'S/N ' + data.serial : '');
     if (!allAssets.some(x => x.id === newId)) allAssets.push({ id: newId, ...data });
   }

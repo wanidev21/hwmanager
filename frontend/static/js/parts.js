@@ -82,7 +82,7 @@ window.Parts = (() => {
     const cur = STAGES.indexOf(st);
     return `<span class="pt-steps" aria-label="단계 ${FS.esc(st)}">${STAGES.map((s, i) => {
       const skip = (s === '반납' && p.return_required === false && kindOf(p) === 'used') || (s === '교체' && kindOf(p) !== 'used');
-      return `<span class="pt-step${i <= cur ? ' on' : ''}${i === cur ? ' cur' : ''}${skip ? ' skip' : ''}" title="${s}${p.dates?.[s] ? ' ' + p.dates[s] : ''}"></span>`;
+      return `<span class="pt-step${i <= cur ? ' on' : ''}${i === cur ? ' cur' : ''}${skip ? ' skip' : ''}" title="${s}${p.dates?.[s] ? ' ' + FS.esc(p.dates[s]) : ''}"></span>`;
     }).join('')}</span>`;
   }
 
@@ -272,11 +272,13 @@ window.Parts = (() => {
       Toast.error('Unused·DOA는 입고·반납·종결 단계에서만 고를 수 있습니다'); $('pt-status').focus(); return;
     }
     const dates = { ...(old?.dates || {}) };
-    if (!dates[status]) dates[status] = FS.localDate();   // 단계를 직접 바꾼 경우에도 날짜 남김
+    // 단계를 직접 바꾼 경우(또는 새로 등록)에만 날짜 남김 — 메모만 고쳤는데 예전 단계에 오늘 날짜가 생기지 않도록
+    if (!dates[status] && (!old || (old.status || '요청') !== status)) dates[status] = FS.localDate();
     const kind = $('pt-kind').value;
     const replaced = $('pt-replaced').value;
     if (replaced) dates['교체'] = replaced; else if (STAGES.indexOf(status) < 2) delete dates['교체'];
-    if (kind !== 'used' && !dates['판정'] && STAGES.indexOf(status) >= 1) dates['판정'] = FS.localDate();   // 반납 기한 기준
+    // 반납 기한 기준. 새로 등록하거나 구분을 바꾼 경우에만 (메모만 고쳤는데 오늘 판정일이 생기지 않도록)
+    if (kind !== 'used' && !dates['판정'] && STAGES.indexOf(status) >= 1 && (!old || kindOf(old) !== kind)) dates['판정'] = FS.localDate();
     const data = {
       name, pn: $('pt-pn').value.trim(), fru: $('pt-fru').value.trim(), case_no: $('pt-case').value.trim(),
       qty: Math.max(1, parseInt($('pt-qty').value) || 1),
@@ -287,7 +289,16 @@ window.Parts = (() => {
       status, dates, kind,
     };
     if (editId) {
-      FS.updateNow('parts', editId, data);
+      // 고친 칸만 저장 — 창을 연 사이 다른 기기가 처리한 단계·날짜를 통째로 덮어쓰지 않도록 (날짜도 단계별로)
+      const patch = {};
+      Object.keys(data).filter(k => k !== 'dates').forEach(k => {
+        if (JSON.stringify(old?.[k] ?? null) !== JSON.stringify(data[k] ?? null)) patch[k] = data[k];
+      });
+      const od = old?.dates || {};
+      new Set([...Object.keys(od), ...Object.keys(dates)]).forEach(k => {
+        if (od[k] !== dates[k]) patch['dates.' + k] = k in dates ? dates[k] : firebase.firestore.FieldValue.delete();
+      });
+      if (Object.keys(patch).length) FS.updateNow('parts', editId, patch);
       FS.audit('수정', '부품', editId, name, old?.asset_host || '');
       const changed = [(old?.status || '요청') !== status && `${old?.status || '요청'} → ${status}`,
                        kindOf(old || {}) !== kind && KINDS[kind]].filter(Boolean).join(' · ');
@@ -300,6 +311,8 @@ window.Parts = (() => {
       const id = FS.addNow('parts', { ...data, ...preset, ...FS.creator() });
       FS.audit('등록', '부품', id, name, preset.asset_host || '');
       logTicket({ ...data, ...preset }, `부품 ${status}: ${name}${data.qty > 1 ? ' ×' + data.qty : ''}${data.case_no ? ' · RMA ' + data.case_no : ''}`);
+      // 처음부터 DOA로 등록한 경우에도 같은 부품 재요청 기록 (수정에서 DOA로 바꾼 경우와 같게)
+      if (kind === 'doa') requestAgain({ ...data, ...preset, id }, dates['판정'] || FS.localDate());
     }
     modal.style.display = 'none';
     Toast.success(editId ? '저장되었습니다' : '부품을 추가했습니다');

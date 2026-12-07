@@ -493,6 +493,17 @@
       return (_pageView() || {}).key === st.arrivalKey;
     }
 
+    let _exitTimer = 0;   // 처음 기록에서 '한 번 더 누르면 종료' 대기 (2초)
+    // 종료 대기를 풀고 개요 기록을 다시 쌓음 → 다음 뒤로가기는 창 닫기·안내부터
+    function _rearmBack() {
+      clearTimeout(_exitTimer);
+      if (history.state && history.state.guard && !FS._leaving) _pushHistory('overview');
+    }
+    // 대기 중에 화면을 누르거나(창·메뉴를 열면 뒤로가기가 그것부터 닫아야 함) 앱을 다녀오면 바로 해제
+    document.addEventListener('click', () => { if (history.state && history.state.guard) _rearmBack(); }, true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && history.state && history.state.guard) _rearmBack();
+    });
     window.addEventListener('popstate', e => {
       if (FS._leaving) return;   // 로그아웃으로 기록을 되감는 중
       const state = e.state || {};
@@ -505,9 +516,13 @@
         return;
       }
       if (state.guard) {
-        // 맨 처음 기록에 도달: 개요를 보여 주고 안내만. 여기서 한 번 더 누르면 기록 밖으로 나가 앱 종료
+        // 맨 처음 기록에 도달: 개요를 보여 주고 안내만. 2초 안에 한 번 더 누르면 기록 밖으로 나가 앱 종료
         if (currentPage !== 'overview') loadPage('overview', { fromHistory: true });
-        Toast.info('한 번 더 누르면 종료됩니다', 2000);
+        Toast.info('2초 안에 한 번 더 누르면 종료됩니다', 2000);
+        // 2초 안에 다시 누르지 않으면 개요 기록을 다시 쌓음 → 다음 뒤로가기는 종료가 아니라 다시 안내부터
+        // (그사이 다른 화면으로 이동했으면 이미 기록이 쌓였으므로 그대로 둠)
+        clearTimeout(_exitTimer);
+        _exitTimer = setTimeout(_rearmBack, 2000);
         return;
       }
       closeSidebar();

@@ -81,6 +81,8 @@
   .jb-fw-row label { font-weight:700; }
   .jb-fw-row input { font-family:var(--font-mono); }
   .jb-fw-cur { grid-column:2; font-size:11px; color:var(--text-hint); font-family:var(--font-mono); }
+  .jb-pr-fw { margin-top:16px; padding-top:14px; border-top:1px solid var(--border); }
+  .jb-pr-fw-h { font-size:13px; margin-bottom:12px; }
   .jb-memo { font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border-left:3px solid var(--ink); padding:8px 10px; margin-bottom:12px; }
   .jb-check-head { display:flex; justify-content:space-between; align-items:center; margin:16px 0 6px; font-size:14px; font-weight:700; }
   .jb-items { border:1px solid var(--ink); background:var(--surface); }
@@ -206,12 +208,17 @@
 <div class="modal-overlay" id="jb-pr-modal" style="display:none;" onclick="if(event.target===this)jbClosePr()">
   <div class="modal" style="max-width:520px;">
     <div class="modal-header">
-      <h3>부품 결과</h3>
+      <h3 id="jb-pr-title">부품 결과</h3>
       <button class="modal-close" onclick="jbClosePr()">×</button>
     </div>
     <div class="modal-body">
       <div style="font-size:13px;margin-bottom:12px;line-height:1.5;">이번 작업에서 부품을 어떻게 처리했나요? 고른 것만 반영됩니다. <b>DOA</b>를 고르면 같은 부품을 다시 요청합니다.</div>
       <div id="jb-pr-list"></div>
+      <!-- 작업 완료 때는 펌웨어 버전도 같은 창에서 (창이 연달아 뜨지 않도록) -->
+      <div class="jb-pr-fw" id="jb-pr-fw" style="display:none;">
+        <div class="jb-pr-fw-h"><b>펌웨어 버전</b> · <b class="mono" id="jb-pr-fw-host"></b> — 작업 후 바뀌었으면 고쳐 주세요</div>
+        <div id="jb-pr-fw-fields"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="jbClosePr()">나중에 입력</button>
@@ -595,13 +602,23 @@ function jbPartsHtml(j, st) {
   </div>`;
 }
 
-// 작업 완료 → 부품 결과 → (장비 연결 시) 펌웨어 버전 확인
+// 작업 완료 → 부품 결과 + (장비 연결 시) 펌웨어 버전을 한 창에서
 let jbPrJobId = null;
+let jbPrFwBase = null;   // 같은 창의 펌웨어 칸 기준값 (jbFwBase와 같은 형태). null이면 펌웨어 칸 없음
 function jbOpenPr(jobId) {
   const j = jbJobs.find(x => x.id === jobId);
   const list = j ? jbPendingParts(j) : [];
   if (!list.length) return false;
   jbPrJobId = jobId;
+  // 펌웨어를 아직 기록하지 않은 완료 작업이면 같은 창에 펌웨어 칸도 표시
+  const a = (j.status || '예정') === '완료' && !j.fw_changes && jbAssets.find(x => x.id === j.asset_id);
+  jbPrFwBase = a ? jbFwBaseOf(a) : null;
+  document.getElementById('jb-pr-fw').style.display = a ? '' : 'none';
+  document.getElementById('jb-pr-title').textContent = a ? '작업 완료 — 부품 결과·펌웨어' : '부품 결과';
+  if (a) {
+    document.getElementById('jb-pr-fw-host').textContent = a.hostname || a.serial || '장비';
+    document.getElementById('jb-pr-fw-fields').innerHTML = jbFwFieldsHtml(a, 'jb-prfw-');
+  }
   document.getElementById('jb-pr-list').innerHTML = list.map(p => `
     <div class="jb-pr" data-id="${p.id}">
       <div class="jb-pr-name">${FS.esc(p.name || '')}${p.qty > 1 ? ' ×' + p.qty : ''} <span class="mono">${FS.esc([p.pn && 'P/N ' + p.pn, p.fru && 'FRU ' + p.fru].filter(Boolean).join(' · '))}</span></div>
@@ -629,13 +646,14 @@ function jbPrPick(btn) {
 }
 function jbClosePr() {
   document.getElementById('jb-pr-modal').style.display = 'none';
-  const id = jbPrJobId; jbPrJobId = null;
-  const j = jbJobs.find(x => x.id === id);
-  if (j && (j.status || '예정') === '완료' && jbAssets.some(a => a.id === j.asset_id) && !j.fw_changes) jbOpenFw(id);
+  jbPrJobId = null; jbPrFwBase = null;
 }
 function jbSavePr() {
   const picked = [...document.querySelectorAll('#jb-pr-list .jb-pr')].filter(b => b.dataset.v);
-  if (!picked.length) { Toast.error('부품마다 결과를 고르세요 (나중에 입력하려면 "나중에 입력")'); return; }
+  if (!picked.length && !jbPrFwBase) { Toast.error('부품마다 결과를 고르세요 (나중에 입력하려면 "나중에 입력")'); return; }
+  // 부품도 안 고르고 펌웨어도 그대로면 아무것도 저장되지 않으므로 창을 닫지 않고 안내
+  const fwTouched = jbPrFwBase && JB_FW.some(([f]) => { const v = document.getElementById('jb-prfw-' + f).value.trim(); return v && v !== jbPrFwBase[f]; });
+  if (!picked.length && !fwTouched) { Toast.info('바뀐 내용이 없습니다 — 부품 결과를 고르거나, 건너뛰려면 "나중에 입력"'); return; }
   let doa = 0, stale = 0, applied = 0;
   const j = jbJobs.find(x => x.id === jbPrJobId);
   picked.forEach(box => {
@@ -652,6 +670,8 @@ function jbSavePr() {
   });
   if (applied) Toast.success(doa ? `부품 결과 반영 — DOA ${doa}건은 새 부품을 다시 요청했습니다. 입고되면 작업 일정을 다시 잡으세요` : '부품 결과를 반영했습니다', doa ? 5000 : undefined);
   if (stale) Toast.warn(`부품 ${stale}건은 그사이 다른 곳에서 처리되어 반영하지 않았습니다 — 부품 화면에서 확인하세요`, 5000);
+  const fwText = jbPrFwBase ? jbFwApply(j, jbPrFwBase, 'jb-prfw-') : null;
+  if (fwText) Toast.success(`장비 버전 반영: ${fwText}`);
   jbClosePr();
   jbRenderDetail();
 }
@@ -722,7 +742,7 @@ function jbSetStatus(id, status) {
   j.status = status;
   if (status !== '예정') Toast.success(`작업을 '${status}'(으)로 표시했습니다`);
   jbRenderDetail(); jbRenderList();
-  // 완료: 입고된 부품이 있으면 결과(교체·미사용·DOA)부터, 닫으면 펌웨어 버전 확인으로 이어짐
+  // 완료: 입고된 부품이 있으면 부품 결과·펌웨어를 한 창에서, 부품이 없으면 펌웨어 창만
   if (status === '완료' && !jbOpenPr(id) && jbAssets.some(a => a.id === j.asset_id)) jbOpenFw(id);
 }
 
@@ -731,37 +751,45 @@ const JB_FW = [['bios_version', 'BIOS'], ['bmc_version', 'BMC'], ['raid_version'
 let jbFwJobId = null;
 let jbFwBase = null;   // 창을 연 시점의 장비·버전 {assetId, bios_version, ...} — 직접 고친 칸만 반영하기 위한 기준
 
+const jbFwBaseOf = a => ({ assetId: a.id, ...Object.fromEntries(JB_FW.map(([f]) => [f, a[f] || ''])) });
+// 펌웨어 입력칸 (펌웨어 창 'jb-fw-' · 작업 완료 창 'jb-prfw-' 공용)
+const jbFwFieldsHtml = (a, pre) => JB_FW.map(([f, l]) => `
+    <div class="jb-fw-row">
+      <label for="${pre}${f}">${l}</label>
+      <input type="text" class="form-input" id="${pre}${f}" value="${FS.esc(a[f] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="jb-fw-cur">현재 ${FS.esc(a[f] || '없음')}</div>
+    </div>`).join('');
+
 function jbOpenFw(jobId) {
   const j = jbJobs.find(x => x.id === jobId);
   const a = j && jbAssets.find(x => x.id === j.asset_id);
   if (!a) return;
   jbFwJobId = jobId;
-  jbFwBase = { assetId: a.id, ...Object.fromEntries(JB_FW.map(([f]) => [f, a[f] || ''])) };
+  jbFwBase = jbFwBaseOf(a);
   document.getElementById('jb-fw-host').textContent = a.hostname || a.serial || '장비';
-  document.getElementById('jb-fw-fields').innerHTML = JB_FW.map(([f, l]) => `
-    <div class="jb-fw-row">
-      <label for="jb-fw-${f}">${l}</label>
-      <input type="text" class="form-input" id="jb-fw-${f}" value="${FS.esc(a[f] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <div class="jb-fw-cur">현재 ${FS.esc(a[f] || '없음')}</div>
-    </div>`).join('');
+  document.getElementById('jb-fw-fields').innerHTML = jbFwFieldsHtml(a, 'jb-fw-');
   document.getElementById('jb-fw-modal').style.display = 'flex';
 }
 function jbCloseFw() { document.getElementById('jb-fw-modal').style.display = 'none'; jbFwJobId = null; jbFwBase = null; }
 
 function jbSaveFw() {
-  const j = jbJobs.find(x => x.id === jbFwJobId);
-  const base = jbFwBase;
+  const text = jbFwApply(jbJobs.find(x => x.id === jbFwJobId), jbFwBase, 'jb-fw-');
+  jbCloseFw();
+  if (text) { Toast.success(`장비 버전 반영: ${text}`); jbRenderDetail(); }
+}
+// 펌웨어 입력칸(pre 접두어)의 바뀐 값을 장비·작업·티켓 기록에 반영. 반영한 내용 문구를 돌려줌 (없으면 null)
+function jbFwApply(j, base, pre) {
   const a = j && base && jbAssets.find(x => x.id === base.assetId);
-  if (!a) { jbCloseFw(); return; }
+  if (!a) return null;
   if (j.asset_id !== base.assetId) {   // 창을 연 사이 작업의 장비가 바뀜 — 엉뚱한 장비에 쓰지 않음
-    Toast.warn('그사이 작업의 장비가 바뀌어 저장하지 않았습니다. 다시 열어 주세요', 5000);
-    jbCloseFw(); return;
+    Toast.warn('그사이 작업의 장비가 바뀌어 펌웨어 버전은 저장하지 않았습니다. 다시 열어 주세요', 5000);
+    return null;
   }
   // 빈칸은 '모름'으로 보고 기존 값을 지우지 않음.
   // 창을 연 시점 값과 비교해 직접 고친 칸만 반영 — 그사이 다른 기기가 바꾼 칸을 예전 값으로 되돌리지 않도록
-  const changes = JB_FW.map(([f, l]) => ({ f, l, from: a[f] || '', to: document.getElementById('jb-fw-' + f).value.trim(), base: base[f] }))
+  const changes = JB_FW.map(([f, l]) => ({ f, l, from: a[f] || '', to: document.getElementById(pre + f).value.trim(), base: base[f] }))
     .filter(c => c.to && c.to !== c.base && c.to !== c.from);
-  if (!changes.length) { jbCloseFw(); return; }
+  if (!changes.length) return null;
   // 같은 작업에서 다시 기록하면 기존 기록에 합침 (항목별 처음 버전은 유지, 원래대로 돌아오면 기록에서 뺌)
   const rec = (Array.isArray(j.fw_changes) ? j.fw_changes : []).map(c => ({ ...c }));
   changes.forEach(({ l, from, to }) => {
@@ -776,9 +804,7 @@ function jbSaveFw() {
   jbLogTicket(j.ticket_id, `펌웨어 버전 변경 (${a.hostname || ''}): ${text}`);   // 티켓 이력에서도 조치 내용이 보이도록
   changes.forEach(c => { a[c.f] = c.to; });   // 스냅샷 전 즉시 반영
   j.fw_changes = rec;
-  jbCloseFw();
-  Toast.success(`장비 버전 반영: ${text}`);
-  jbRenderDetail();
+  return text;
 }
 
 // 완료된 작업 상세: 기록한 버전 변경 + 다시 기록 버튼

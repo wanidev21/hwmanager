@@ -262,7 +262,7 @@ http://localhost:8471 접속 (데이터는 **실제 Firestore**를 그대로 씁
 
 | 테스트 | 명령 | 내용 |
 |---|---|---|
-| 스모크 테스트 | 서버 실행 후 `python scripts/smoke_test.py` | 모든 화면을 PC·폰 크기로 열어 오류·가로 넘침 확인 (약 1분) |
+| 스모크 테스트 | 서버 실행 후 `python scripts/smoke_test.py` | 관리자 화면을 뺀 화면을 PC·폰 크기로(폰은 PC 전용 화면도 제외) 열어 오류·가로 넘침 확인 (약 1분). 처음 실행 때 테스트 계정을 만들고 허용 목록에 추가합니다(운영 DB에 씀) |
 | 보안 규칙 테스트 | `cd tests/rules && npm install && npm test` | Firestore 에뮬레이터에서 권한 규칙 확인 (실제 DB와 무관, Java 필요) |
 | 폰 테스트 | `firebase hosting:channel:deploy test` | 임시 미리보기 주소 (로컬·LAN IP로는 폰 Google 로그인 불가) |
 
@@ -281,7 +281,6 @@ http://localhost:8471 접속 (데이터는 **실제 Firestore**를 그대로 씁
 | `python scripts/set_admin.py <email> [--role user]` | 관리자 지정·해제 |
 | `python scripts/reassign_owner.py <from> <to> [--execute]` | 개인 데이터 소유자 이전 (기본은 미리보기) |
 | `python scripts/demo_data.py --owner <email> --yes` | ⚠️ 공용 업무 데이터를 백업 후 **비우고** 시연용 가상 데이터로 채움 |
-| `reset_data.py`, `seed_*.py`, `migrate_*.py`, `test_*.py` | ⚠️ 개발 초기용 초기화·시드·마이그레이션 |
 
 ---
 
@@ -332,7 +331,7 @@ hwmanager/
     ├── static/icons/
     └── pages/                   # 메뉴별 화면 조각
         overview · tickets · jobs · parts · customers · warranty
-        delivery · calendar · kb · tech · users · audit · infra
+        delivery · calendar · kb · tech · users · audit
 ```
 
 컬렉션과 업무 규칙은 [`CLAUDE.md` §9](CLAUDE.md#9-데이터-모델)를 참고하세요.

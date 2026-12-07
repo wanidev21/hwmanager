@@ -6,6 +6,7 @@
   .ov-hello { font-family:var(--font-heading); font-size:26px; font-weight:700; letter-spacing:-0.03em; line-height:1.2; }
   .ov-hello em { font-style:normal; color:var(--primary-text); }
   .ov-hello .ov-name { white-space:nowrap; }
+  .ov-why { font-size:12px; color:var(--text-sub); }   /* 오늘의 이슈 N건이 무엇의 합인지 (팀 전체 기준) */
 
   /* 장비 검색 (폰 전용 — PC는 상단 검색 Ctrl K) */
   .ov-search-wrap { margin-bottom:14px; }
@@ -126,6 +127,7 @@
 <div class="ov-head">
   <span class="ov-eyebrow" id="ov-date">TODAY</span>
   <h1 class="ov-hello" id="ov-hello">오늘의 이슈</h1>
+  <div class="ov-why" id="ov-why"></div>
 </div>
 
 <div class="ov-search-wrap">
@@ -153,7 +155,7 @@
     <div id="ov-todo"></div>
   </section>
   <section class="ov-panel" id="ov-upcoming">
-    <div class="ov-panel-head"><h2>다가오는 작업</h2><button class="ov-more" onclick="loadPage('jobs')">작업 일정 보기</button></div>
+    <div class="ov-panel-head"><h2 id="ov-upcoming-title">다가오는 작업</h2><button class="ov-more" onclick="loadPage('jobs')">작업 일정 보기</button></div>
     <div id="ov-jobs"></div>
   </section>
 </div>
@@ -251,13 +253,18 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
 
   // ── 오늘의 이슈 수: 하단 탭 '홈' 배지와 같은 기준 (index.html _todayCounts)
   //    긴급 미완료 장애 + 오늘·지난 예정 작업 또는 준비 기한 도래 + 반납 기한 3일 이내 부품
-  const issues = openTickets.filter(t => t.priority === '긴급').length
-    + jobs.filter(j => (j.status || '예정') === '예정' && j.date && (dayDiff(j.date) <= 0 || jobWarn(j))).length
-    + returning.filter(x => x.due.d <= 3).length;
+  const issueUrgent = openTickets.filter(t => t.priority === '긴급').length;
+  const issueJobs = jobs.filter(j => (j.status || '예정') === '예정' && j.date && (dayDiff(j.date) <= 0 || jobWarn(j))).length;
+  const issueParts = returning.filter(x => x.due.d <= 3).length;
+  const issues = issueUrgent + issueJobs + issueParts;
   const first = (FS.getCurrentUser()?.displayName || '').split(' ')[0];
   document.getElementById('ov-hello').innerHTML =
     (first ? `<span class="ov-name">${FS.esc(first)}님, </span>` : '') +
     (issues ? `오늘의 이슈 <em>${issues}</em>건` : '오늘은 급한 이슈가 없습니다');
+  // 아래 '미완료 장애' 수와 헷갈리지 않도록 무엇을 센 것인지 (팀 전체)
+  document.getElementById('ov-why').textContent = issues
+    ? '팀 전체 · ' + [issueUrgent && `긴급 장애 ${issueUrgent}`, issueJobs && `오늘·지난 작업·준비 기한 ${issueJobs}`, issueParts && `반납 임박 부품 ${issueParts}`].filter(Boolean).join(' · ')
+    : '';
 
   // ── 신호 3칸 ──
   const pri = p => openTickets.filter(t => t.priority === p).length;
@@ -370,12 +377,14 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
   const soon = upcoming.filter(j => dayDiff(j.date) <= 1);
   const mine = me ? soon.filter(j => (j.assignee || '') === me) : [];
   const list = mine.length ? mine : soon;
-  document.getElementById('ov-mine-title').textContent = mine.length || !soon.length ? '내 작업 · 오늘/내일' : '팀 작업 · 오늘/내일';
+  // 날짜가 지났는데 완료 처리 안 한 작업도 여기 나오므로 제목에 밝힘
+  const mineOver = list.some(j => dayDiff(j.date) < 0) ? '지난 작업·' : '';
+  document.getElementById('ov-mine-title').textContent = (mine.length || !soon.length ? '내 작업 · ' : '팀 작업 · ') + mineOver + '오늘/내일';
   document.getElementById('ov-mine').innerHTML = list.length ? list.map(j => {
     const a = assets.find(x => x.id === j.asset_id) || {};
     const d = dayDiff(j.date);
     const tag = d === 0 ? '<span class="ov-tag t-urgent">오늘</span>'
-      : d < 0 ? `<span class="ov-tag t-over">D+${-d}</span>` : '<span class="ov-tag t-soon">내일</span>';
+      : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>` : '<span class="ov-tag t-soon">내일</span>';
     const items = Object.values(j.items || {}).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
     const next = items.find(it => !it.done);
     const notIn = j.ticket_id ? parts.filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '요청').length : 0;
@@ -396,12 +405,13 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     </div>`;
   }).join('') : '<div class="ov-allclear">오늘·내일 예정된 작업이 없습니다</div>';
 
+  document.getElementById('ov-upcoming-title').textContent = upcoming.some(j => dayDiff(j.date) < 0) ? '지난·다가오는 작업' : '다가오는 작업';
   document.getElementById('ov-jobs').innerHTML = upcoming.length ? upcoming.slice(0, 5).map(j => {
     const items = Object.values(j.items || {});
     const done = items.filter(it => it.done).length;
     const d = dayDiff(j.date);
     const tag = d === 0 ? '<span class="ov-tag t-urgent">D-DAY</span>'
-      : d < 0 ? `<span class="ov-tag t-over">D+${-d}</span>`
+      : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>`
       : `<span class="ov-tag">D-${d}</span>`;
     const host = (assets.find(a => a.id === j.asset_id) || {}).hostname || j.asset_host || '';
     const meta = [custMap[j.customer_id], host, j.assignee].filter(Boolean).join(' · ');

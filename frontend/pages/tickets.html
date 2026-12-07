@@ -15,7 +15,16 @@
     .ticket-filters { display:grid !important; grid-template-columns:1fr 1fr; }
     .ticket-filters > * { width:100% !important; max-width:none !important; }
     .ticket-filters > input { grid-column:1 / -1; }
+    /* 선택 상자(상태·우선순위·고객사·기간)는 '필터' 버튼으로 펼침 — 목록이 화면 아래로 밀리지 않도록.
+       상태는 보통 위 상태 칸으로 고르고, '처리중(완료 제외)'은 필터 안 상태 상자로 */
+    .ticket-filters { grid-template-columns:1fr auto; }
+    .ticket-filters > input { grid-column:auto; }
+    .ticket-filters > select { display:none; grid-column:1 / -1; }
+    .ticket-filters.open > select { display:block; }
+    .ticket-filters > .tk-filter-btn { display:inline-flex; width:auto !important; }
   }
+  .tk-filter-btn { display:none; }
+  .tk-filter-btn.on { background:var(--primary-light); }
   /* 폰 목록: 우선순위 점 · 제목(장비·고객사) · 상태만 — 가로 스크롤 없이 한눈에 */
   .tk-cust-m { display:none; }
   @media (max-width:768px) {
@@ -182,6 +191,7 @@
 <div class="flex-between mb-3 ticket-toolbar">
   <div class="flex gap-2 ticket-filters">
     <input type="text" class="form-input" id="ticket-search" placeholder="제목·고객사·담당자·내용 검색" oninput="renderTickets()" style="max-width:280px;">
+    <button type="button" class="btn tk-filter-btn" id="tk-filter-btn" aria-expanded="false" onclick="tkToggleFilters()">필터</button>
     <select class="form-select" id="filter-status" style="width:140px;" onchange="renderStats();renderTickets()">
       <option value="">전체 상태</option>
       <option value="처리중">처리중 (완료 제외)</option>
@@ -198,8 +208,8 @@
       <option value="">전체 기간</option>
     </select>
   </div>
-  <div class="flex gap-2">
-    <button class="btn pc-only" onclick="exportTicketsXlsx(this)" title="지금 보이는 목록(고객사·기간 필터 적용)을 진행 기록·부품까지 엑셀로 저장">엑셀 내보내기</button>
+  <div class="flex gap-2 pc-only">   <!-- 폰은 '+ 장애' 버튼으로 등록 -->
+    <button class="btn" onclick="exportTicketsXlsx(this)" title="지금 보이는 목록(고객사·기간 필터 적용)을 진행 기록·부품까지 엑셀로 저장">엑셀 내보내기</button>
     <button class="btn btn-primary" onclick="openModal()">+ 티켓 등록</button>
   </div>
 </div>
@@ -370,7 +380,8 @@ function renderStats() {
   const done       = allTickets.filter(t=>t.status==='완료').length;
   const sf = document.getElementById('filter-status')?.value || '';
   function item(label, count, filter) {
-    const active = sf === filter ? ' active' : '';
+    // '처리중'(홈에서 미완료 장애로 들어온 경우) = 접수·진행중·보류를 함께 표시
+    const active = sf === filter || (sf === '처리중' && ['접수', '진행중', '보류'].includes(filter)) ? ' active' : '';
     return `<div class="ts-item${active}" onclick="setStatusFilter('${filter}')">
       <span class="ts-count">${count}</span>
       <span class="ts-label">${label}</span>
@@ -415,8 +426,23 @@ function tkFiltered() {
   );
 }
 
+// 폰: 우선순위·고객사·기간 필터 펼치기/접기. 버튼에 적용 중인 필터 수 표시
+function tkToggleFilters() {
+  const box = document.querySelector('.ticket-filters');
+  const open = box.classList.toggle('open');
+  document.getElementById('tk-filter-btn').setAttribute('aria-expanded', open);
+}
+function tkFilterBadge() {
+  const n = ['filter-priority', 'filter-customer', 'filter-year'].filter(id => document.getElementById(id).value).length
+    + (document.getElementById('filter-status').value === '처리중' ? 1 : 0);   // 상태 칸으로 못 고르는 값만 셈
+  const btn = document.getElementById('tk-filter-btn');
+  btn.textContent = n ? `필터 ${n}` : '필터';
+  btn.classList.toggle('on', n > 0);
+}
+
 function renderTickets() {
   const data = tkFiltered();
+  tkFilterBadge();
 
   document.getElementById('ticket-empty').style.display = data.length?'none':'';
   document.getElementById('ticket-tbody').innerHTML = data.map(t=>`

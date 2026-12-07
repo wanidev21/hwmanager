@@ -918,10 +918,7 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
     backdrop-filter: blur(1px);
   }
 
-  /* 상단 햄버거: 하단 탭이 가려지거나 '더보기'를 못 찾아도 전체 메뉴로 들어갈 수 있게 */
-  .topbar-menu-btn {
-    display: flex;
-  }
+  /* 상단 햄버거는 폰에서 숨김 — 하단 탭 '더보기'와 같은 메뉴라 중복 (하단 탭은 화면에 고정되어 가려지지 않음) */
   .topbar-group, #breadcrumb-sep { display: none !important; }
 
   /* 하단 탭 바: 검정 띠, 현재 화면은 주황.

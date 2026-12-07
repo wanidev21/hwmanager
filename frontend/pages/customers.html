@@ -184,9 +184,10 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
             <span id="bc-asset-count" class="bc-count"></span>
           </div>
           <div class="flex gap-1" style="flex-wrap:wrap;">
-            <button class="btn btn-sm" onclick="backToProjects()">← 프로젝트</button>
-            <button class="btn btn-sm" onclick="downloadCsvTemplate()">↓ 템플릿</button>
-            <button class="btn btn-sm" onclick="document.getElementById('csv-import-input').click()">CSV 일괄 추가</button>
+            <!-- 폰: 뒤로는 상단 '‹ 프로젝트' 버튼, CSV 일괄 등록은 PC 관리 작업 -->
+            <button class="btn btn-sm pc-only" onclick="backToProjects()">← 프로젝트</button>
+            <button class="btn btn-sm pc-only" onclick="downloadCsvTemplate()">↓ 템플릿</button>
+            <button class="btn btn-sm pc-only" onclick="document.getElementById('csv-import-input').click()">CSV 일괄 추가</button>
             <button class="btn btn-primary btn-sm" onclick="openAssetModal()">+ 장비 추가</button>
           </div>
         </div>
@@ -203,7 +204,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
                 <th class="th-sort" onclick="sortAssets('bios_version')">BIOS<i class="sort-ind" data-k="bios_version"></i></th>
                 <th class="th-sort" onclick="sortAssets('bmc_version')">BMC<i class="sort-ind" data-k="bmc_version"></i></th>
                 <th class="th-sort" onclick="sortAssets('raid_version')">RAID<i class="sort-ind" data-k="raid_version"></i></th>
-                <th style="width:90px;"></th>
+                <th class="pc-only" style="width:90px;"></th>
               </tr>
             </thead>
             <tbody id="asset-tbody"></tbody>
@@ -674,7 +675,7 @@ function renderAssets() {
       <td class="mono-cell">${escHtml(a.bios_version || '-')}</td>
       <td class="mono-cell">${escHtml(a.bmc_version || '-')}</td>
       <td class="mono-cell">${escHtml(a.raid_version || '-')}</td>
-      <td onclick="event.stopPropagation()">
+      <td class="pc-only" onclick="event.stopPropagation()">   <!-- 폰: 줄을 누르면 상세 → 수정 (현장 오터치로 삭제되지 않도록 줄 버튼 없음) -->
         <div class="flex gap-1">
           <button class="btn btn-ghost btn-sm" onclick="openAssetModal('${a.id}')" aria-label="수정">${FS.icon('edit', 16)}</button>
           <button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteAsset('${a.id}')" aria-label="삭제">${FS.icon('trash', 16)}</button>

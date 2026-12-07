@@ -63,7 +63,7 @@
 
 | 규칙 | 이유 · 세부 |
 |---|---|
-| **운영 Firestore에는 실제 고객 데이터가 있다** (2026-11-04~) | 지우거나 덮어쓰는 작업(`reset_data.py`, `demo_data.py`, 마이그레이션)은 반드시 `scripts/backup.py`로 백업하고 사용자 확인을 받은 뒤 실행 |
+| **운영 Firestore에는 실제 고객 데이터가 있다** (2026-11-04~) | 지우거나 덮어쓰는 작업(`demo_data.py`, 마이그레이션 등)은 반드시 `scripts/backup.py`로 백업하고 사용자 확인을 받은 뒤 실행 |
 | **비밀 파일은 커밋·공유·출력 금지** | `firebase-credentials.json`(서비스 계정 키), `.env`. `.gitignore`로 제외되어 있음 |
 | **공개 저장소** (github.com/wanidev21/hwmanager) | 전화번호·이메일·실명·고객사 정보를 코드·문서·커밋에 넣지 않는다. 허용 계정 이메일은 Firestore `config/access`에만 둔다. `backups/`, `output/`, `tmp/`, `issue/`, `portfolio/`는 gitignore |
 | **무료 요금제만** | Blaze 요금제·Cloud Functions·유료 푸시 등 비용이 드는 서비스 제안 금지 |
@@ -86,7 +86,7 @@
 | 질문 | "나 · 오늘 · 이 장비" | "전체 · 기간 · 고객사별" |
 | 기준 | 한 손 조작, 빠른 조회, 적은 터치, 약한 신호(전산실)에서도 동작 | 많은 정보를 한 화면에, 키보드·일괄 편집, 엑셀 내보내기 |
 | 홈 | 내 작업 · 오늘/내일(담당자 = 로그인 이름, 없으면 팀 작업: 장비 IP·BMC IP·위치·다음 준비 항목), 먼저 확인, 장비 검색 | 미완료 장애 표(보류 포함·경과일), 다가오는 작업, 고객사별 현황표(장비·미완료 장애·RMA·7일 내 작업·워런티 만료) |
-| 고유 기능 | 오른쪽 아래 '+ 장애' 버튼(홈·장비·장애 화면 → `qi-modal`에서 장비 검색 → 그 장비로 티켓 등록), 아래에서 올라오는 '더보기' 시트 | 납품확인서·캘린더(PC 전용), 엑셀 내보내기, Ctrl+K·`/` 검색 |
+| 고유 기능 | 오른쪽 아래 '+ 장애' 버튼(홈·장비·장애 화면 → `qi-modal`에서 장비 검색 또는 '장비 없이 등록' → 티켓 등록 창). 폰의 장애 등록 진입점은 이것 하나(장애 목록의 '+ 티켓 등록'은 PC 전용, 장비 상세의 '장애 등록'은 그 장비로 바로). 전체 메뉴는 하단 '더보기' 시트(상단 ≡ 버튼은 '더보기'와 중복이라 숨김) | 납품확인서·캘린더(PC 전용), 엑셀 내보내기, Ctrl+K·`/` 검색 |
 
 - 모바일은 **PWA로 통일**(2026-10). 예전 Capacitor 앱(`C:\waniwani\Claude\HWManagerMobile`)은 개발 중단
 - 사용자는 이 앱을 서버 H/W 서비스 회사 면접에서 시연할 예정이다. 시연 품질(첫 화면, 오류 없는 흐름)도 고려한다
@@ -106,7 +106,7 @@
 - SDK: Firebase **compat 10.8.0** (`type="module"` 사용 안 함). `index.html`·`login.html`의 `<head>`에서만 아래 순서로 로드
   1. `firebase-app-compat.js` → 2. `firebase-auth-compat.js` → 3. `firebase-firestore-compat.js` (gstatic 10.8.0)
   4. `/firebase-config.js` → 5. `/static/js/firebase-service.js`
-- `main.py`(FastAPI)는 **로컬 미리보기용 정적 서빙**만 한다. Dockerfile·docker-compose.yml은 예전 서버 배포용 잔재
+- `main.py`(FastAPI)는 **로컬 미리보기용 정적 서빙**만 한다 (예전 Docker 서버 배포 파일은 2026-12-07 삭제)
 
 ### 파일 구조
 ```
@@ -141,8 +141,8 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 
 ## 5. 개발 환경과 명령어
 
-- 경로 `J:\claude\WORK\hwmanager` (Windows 11), 브랜치 `main`
-- Python 3.10, Node(firebase-tools), Java(Microsoft OpenJDK 21, 규칙 테스트용). Docker 미설치
+- 경로는 PC마다 다르다(작업 PC 2대). 명령은 모두 저장소 루트 기준. Windows 11, 브랜치 `main`
+- Python 3.10, Node(firebase-tools), Java(Microsoft OpenJDK 21, 규칙 테스트용)
 
 | 할 일 | 명령 | 비고 |
 |---|---|---|
@@ -153,7 +153,7 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 | 폰 테스트 | `firebase hosting:channel:deploy test` | 로컬 http·LAN IP로는 Google 로그인 불가 → 미리보기 채널 사용 |
 | 배포 | `firebase deploy --only hosting` | 규칙: `firebase deploy --only firestore:rules` |
 
-**스모크 테스트** — agent-browser(헤드리스 Chrome)로 모든 화면을 PC(1366)·폰(390) 크기로 열어 로드 실패·콘솔 오류·가로 넘침·오류 토스트를 확인하고 검색 → 장비 상세 흐름을 따라간다. 스크린샷은 `smoke-results/`(gitignore). 로그인은 테스트 전용 계정 `smoke@hwmanager.test`(일반 권한, 비밀번호 없음)에 커스텀 토큰으로 한다(차단: `--remove`). 새 화면을 만들면 스크립트의 `PAGES`에, PC 전용이면 `PC_ONLY`에도 추가한다.
+**스모크 테스트** — agent-browser(헤드리스 Chrome)로 일반 권한 화면(관리자 화면 `users`·`audit` 제외, 폰은 PC 전용 화면 제외)을 PC(1366)·폰(390) 크기로 열어 로드 실패·콘솔 오류·가로 넘침·오류 토스트를 확인하고 검색 → 장비 상세 흐름을 따라간다. 스크린샷은 `smoke-results/`(gitignore). 로그인은 테스트 전용 계정 `smoke@hwmanager.test`(일반 권한, 비밀번호 없음)에 커스텀 토큰으로 한다(차단: `--remove`). **운영 DB에 쓰는 부분이 있다**: 처음 실행 시 이 계정을 만들고 `config/access` 허용 목록에 추가한다(화면 점검 자체는 읽기만). 새 화면을 만들면 스크립트의 `PAGES`에, PC 전용이면 `PC_ONLY`에도 추가한다.
 
 ---
 
@@ -211,8 +211,8 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
 - **모바일 설치 안내**: PC 사이드바 '모바일 설치' → `static/icons/install-qr.svg`(배포 주소 QR, segno로 생성 — 주소가 바뀌면 재생성). 폰·설치된 앱에서는 숨김
 
 ### 7.4 PWA · 오프라인
-- `manifest.json` + `sw.js` (현재 캐시 이름 `hwm-v8`)
-- `sw.js`: 설치 때 셸과 화면 조각(`PAGES` — `pages/*.html`, infra 제외)을 미리 저장해 업데이트 직후 오프라인에서도 모든 화면이 열린다. Firebase SDK는 캐시 우선, 같은 출처 파일은 **네트워크 우선**(배포 즉시 반영), 응답이 4초 넘게 없으면 캐시로 응답. `/__/`(Hosting 예약 경로)는 우회
+- `manifest.json` + `sw.js` (캐시 이름은 `sw.js`의 `CACHE` — 캐시할 파일이 바뀌면 숫자를 올린다)
+- `sw.js`: 설치 때 셸과 화면 조각(`PAGES` — `pages/*.html` 전부)을 미리 저장해 업데이트 직후 오프라인에서도 모든 화면이 열린다. Firebase SDK는 캐시 우선, 같은 출처 파일은 **네트워크 우선**(배포 즉시 반영), 응답이 4초 넘게 없으면 캐시로 응답. `/__/`(Hosting 예약 경로)는 우회
 - Firestore 오프라인 캐시(`enablePersistence`, 탭 간 동기화) 사용. `FS.persistenceOn`으로 켜졌는지 확인
 - **로그아웃과 대기 쓰기** (2026-11-29): `FS.logout()`은 보통 캐시를 지우지만, 서버에 못 올린 쓰기가 있으면 캐시를 남긴다. 그 계정 uid를 `localStorage` `hw-pending-uids`에 표시하고, 표시가 하나라도 있으면 다른 계정이 로그아웃해도 지우지 않는다(캐시는 계정 구분 없이 통째로 지워지므로). 표시된 계정으로 다시 로그인해 쓰기가 다 올라가면 표시를 지운다. Firestore는 대기 쓰기를 uid별 큐로 보관해 같은 계정이 다시 로그인하면 이어서 보낸다
 
@@ -269,7 +269,7 @@ customers ─┬─ projects (customer_id)        ← 워런티는 프로젝트 
 | `job_templates` | 공용 | name, items[{text, due_days}]. 비어 있으면 jobs.html 기본 템플릿 사용, 첫 저장 시 함께 저장 |
 | `delivery_notes` | 공용 | asset_ids·asset_items: 연결 장비 색인 (장비 이력에서 array-contains 조회). `rev`(수정 번호): 편집을 연 뒤 다른 곳에서 저장되면(rev 또는 품목 id 구성 변경) 저장 시 덮어쓸지 확인. 품목을 다 불러오기 전·불러오기 실패 시 저장 차단 |
 | `delivery_items` | 공용 | description(품목명=모델명)·pn(P/N, 화면 전용 — 인쇄 양식에는 없음)·model(실제로는 분류: SSD·Memory 등)·qty·unit·note, asset_ids·asset_hosts(품목이 들어간 장비) |
-| `internal_assets` | 공용 | |
+| `internal_assets` | 공용 | 예전 사내 인프라 화면(`infra.html`, 2026-12-07 삭제)의 데이터. 화면은 없고 데이터·규칙만 남겨 둠 |
 | `audit_logs` | 공용·추가 전용 | action·entity·entity_id·label·detail·by·by_name·at |
 | `config/access` | 관리 | emails (허용 계정) |
 | `users` | 관리 | displayName·email·photoURL·role(user/admin) |
@@ -289,7 +289,7 @@ customers ─┬─ projects (customer_id)        ← 워런티는 프로젝트 
 ### 9.4 부품 · RMA (`parts`, 로직은 `static/js/parts.js`)
 - `status`: 요청 → 입고 → 교체 → 반납 → 종결. `dates{단계: 날짜}`
 - `kind`: **used**(교체 후 불량 반납) / **unused**·**doa**(입고 후 교체 없이 반납, `dates.판정` 기준 기한). DOA는 같은 부품 재요청 기록(`doa_of`)을 자동 생성
-- 판정 시점은 보통 작업 당일: jobs.html에서 작업 완료 시 연결 티켓의 입고 부품마다 '부품 결과'(교체 완료·미사용·DOA + S/N) 입력(`Parts.applyResult`) → 이어서 펌웨어 확인(BIOS·BMC·RAID 갱신, 작업 문서에 `fw_changes`)
+- 판정 시점은 보통 작업 당일: jobs.html에서 작업 완료 시 **한 창**(`jb-pr-modal`)에서 연결 티켓의 입고 부품마다 '부품 결과'(교체 완료·미사용·DOA + S/N, `Parts.applyResult`)와 펌웨어 버전(BIOS·BMC·RAID 갱신, 작업 문서에 `fw_changes`)을 함께 입력. 입고 부품이 없으면 펌웨어 창(`jb-fw-modal`)만. '나중에 입력'으로 닫으면 둘 다 건너뛰고, 완료된 작업 상세의 버튼으로 따로 입력
 - 부품 카드의 입고 단계 버튼(교체·Unused·DOA)은 예외용(입고 검수 불량 등)
 - 반납 기한 = `dates.교체`(또는 판정) + `return_days`. `return_required=false`면 교체 → 종결
 - 작업 상세에 연결 부품·미입고 경고 표시. 단계가 바뀌면 연결 티켓 logs에 자동 기록
@@ -300,17 +300,16 @@ customers ─┬─ projects (customer_id)        ← 워런티는 프로젝트 
 
 | 페이지 | 메뉴 | 역할 |
 |---|---|---|
-| `overview` | 홈 (기본) | 'OOO님, 오늘의 이슈 N건' · 신호 3칸 · 먼저 확인 / 다가오는 작업 (PC 2단) |
-| `tickets` | 장애 티켓 | 목록·상세(단계 표시·진행 기록·연결 부품/작업), 엑셀 |
+| `overview` | 홈 (기본) | 'OOO님, 오늘의 이슈 N건'(아래 줄에 팀 전체 기준 내역) · 신호 3칸 · 먼저 확인 / 다가오는 작업 (PC 2단). 날짜가 지난 미완료 작업은 'N일 지남'으로 표시하고 제목에 '지난'을 붙임 |
+| `tickets` | 장애 티켓 | 목록·상세(단계 표시·진행 기록·연결 부품/작업), 엑셀. 폰: 선택 상자(상태·우선순위·고객사·기간)는 '필터' 버튼으로 펼침. 상태는 보통 위 상태 칸으로 고름('처리중'이면 접수·진행중·보류 칸이 함께 켜짐) |
 | `jobs` | 작업 일정 (하단 탭 '작업') | 일정 + 준비 체크리스트(팀 공용), 완료 시 부품 결과·펌웨어 확인 |
 | `parts` | 부품·RMA | 반납 기한순 현황. 등록·단계 로직은 `parts.js` |
-| `customers` | 장비·고객사 | 고객사·프로젝트·장비, 장비 상세(이력·'납품 구성'), 엑셀, CSV 가져오기(미리보기: S/N 전체 일치 → 없으면 프로젝트 내 호스트명(S/N 빈 장비). 행마다 등록·갱신·건너뛰기, 갱신은 값 있는 칸만, 한 장비엔 한 행만, 일치 장비가 여러 대면 '모호'로 건너뛰기. 가져올 고객사·프로젝트는 파일 선택 시점으로 고정하고 적용 전 존재 확인, 적용 중 잠금) |
+| `customers` | 장비·고객사 | 고객사·프로젝트·장비, 장비 상세(이력·'납품 구성'), 엑셀. 폰 장비 목록에는 줄마다 수정·삭제 버튼이 없음(줄 → 상세 → 수정, 삭제는 PC). CSV 가져오기(PC 전용, 미리보기: S/N 전체 일치 → 없으면 프로젝트 내 호스트명(S/N 빈 장비). 행마다 등록·갱신·건너뛰기, 갱신은 값 있는 칸만, 한 장비엔 한 행만, 일치 장비가 여러 대면 '모호'로 건너뛰기. 가져올 고객사·프로젝트는 파일 선택 시점으로 고정하고 적용 전 존재 확인, 적용 중 잠금) |
 | `warranty` | 워런티 현황 | 프로젝트별 만료·남은 기간, 엑셀 |
 | `delivery` | 납품확인서 (**PC 전용**) | 품목·서명·A4 인쇄. **표 붙여넣기**: 엑셀 표(탭 구분)를 품목명 칸에 붙여 넣거나 버튼으로 → 미리보기에서 열 지정(머리글은 서로 다른 열 이름 2개 이상 정확히 맞을 때 자동, 체크박스로 변경), 분류는 품목명·P/N 단어로 추정, 정수가 아닌 수량·목록에 없는 단위는 비고로 |
 | `calendar` | (**PC 전용**, 작업 일정의 '캘린더' 버튼) | 내 일정(개인 `calendar_events`) + 팀 작업 일정 |
 | `kb` · `tech` | 지식베이스 · 기술 학습 (개인) | 본인 데이터만 |
 | `users` · `audit` | 회원 관리 · 변경 이력 (**관리자**) | 역할·허용 계정 관리 / 등록·수정·삭제 이력 |
-| `infra` | — | 메뉴에 연결되어 있지 않음 |
 
 PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시트(사이드바를 CSS로 변환, 하단 탭과 겹치는 메뉴는 숨김).
 
@@ -341,7 +340,6 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 | `set_admin.py <email>` | 관리자 지정 | 낮음 |
 | `reassign_owner.py <from> <to> [--execute]` | 개인 데이터 소유자 이전 (기본은 미리보기) | 중간 |
 | `demo_data.py --owner <email> --yes` | 공용 업무 데이터를 **백업 후 비우고** 가상 현장 데이터로 채움 (고객사 5·장비 24·티켓 8·부품·작업·납품, 실행일 기준 날짜 → 시연 전날 실행). 허용 계정·회원·개인 데이터는 유지 | **높음** — 실제 데이터 삭제 |
-| `reset_data.py` · `seed_*.py` · `migrate_*.py` · `test_*.py` | 초기화·시드·마이그레이션 (개발 초기용) | **높음** |
 | `smoke_test.py` | 스모크 테스트 (§5) | 읽기 위주 |
 
 ---
@@ -356,7 +354,6 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 - **[중간] 규칙의 데이터 검증 없음**: 공용 컬렉션은 허용 계정이면 어떤 형태로든 쓸 수 있다 (필드 타입·상태값·완료 조건은 클라이언트에서만 검사)
 - **[중간] 구독 범위**: 셸이 로그인 시 6개 컬렉션 전체를 구독하고 화면마다 겹쳐 구독한다. 데이터가 쌓이면 무료 할당량·속도에 영향
 - 개선 후보 (현장): 상태 버튼 44px 이상, 진행 기록 입력칸 임시 저장 / (PC): 장애 티켓 일괄 편집(담당자·상태)
-- `infra.html`은 메뉴에 연결되어 있지 않다
 - 저장소 이력(초기 커밋)과 `scripts/set_admin.py` 예시에 개인 이메일이 남아 있었다 (예시는 2026-11-29 `<email>`로 교체, git 이력은 그대로)
 
 ### 결정 기록
@@ -368,5 +365,6 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 | 2026-10-28 | 작업 원칙(검토 → Step → 검수) · PC와 폰의 역할 분리 |
 | 2026-11-04 | 운영 DB에 실제 고객 데이터 입력 시작 |
 | 2026-11-19 | 납품확인서·캘린더를 PC 전용으로 |
-| 2026-12-07 | Claude·Codex 전체 점검 후 수정: 확인 창 Enter, watch 오류 시 멈춤, 장비·고객사 저장 오프라인 대응(addNow), 부품 결과·펌웨어·부품 수정의 덮어쓰기 방지, 신규 DOA 재요청, 납품 저장 중 문서 전환·장비만 연결된 행·삭제 장비 이름·삭제 원자성, 티켓 장비 해제·삭제 실패 처리·완료일, X-Frame-Options |
 | 2026-11-29 | 모든 작업을 Codex와 함께 진행 · CLAUDE.md·README 재작성 · 오프라인 쓰기 보존(로그아웃), 납품확인서 동시 편집 확인(rev), 화면 조각 미리 저장, IP·S/N 복사 버튼, 티켓 정리 칸 임시 저장, CSV 가져오기 미리보기, 납품 품목 표 붙여넣기, 티켓 → KB 초안(고객 정보 가림) |
+| 2026-12-07 | Claude·Codex 전체 점검 후 수정: 확인 창 Enter, watch 오류 시 멈춤, 장비·고객사 저장 오프라인 대응(addNow), 부품 결과·펌웨어·부품 수정의 덮어쓰기 방지, 신규 DOA 재요청, 납품 저장 중 문서 전환·장비만 연결된 행·삭제 장비 이름·삭제 원자성, 티켓 장비 해제·삭제 실패 처리·완료일, X-Frame-Options |
+| 2026-12-07 | 번잡한 부분 정리(Claude·Codex 검토): 폰 장애 등록 진입점 '+ 장애'로 일원화, 폰 상단 ≡ 숨김(더보기와 중복), 폰 장애 목록 필터 접기('필터' 버튼), 폰 장비 목록 줄 버튼·중복 뒤로·CSV 버튼 숨김, 홈 '지난 작업' 표시와 이슈 내역, 작업 완료 시 부품 결과·펌웨어 한 창으로. Docker 파일·`infra.html`·개발 초기 스크립트(reset·seed·migrate·test_*) 삭제(git 이력에 있음) |

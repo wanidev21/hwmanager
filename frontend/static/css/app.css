@@ -30,6 +30,16 @@
   --font-display: 'Space Mono', ui-monospace, monospace;                 /* 큰 숫자 전용 (보통 굵기 — 굵게 하면 뭉개짐) */
   --font-heading: 'Pretendard Variable', Pretendard, sans-serif;           /* 제목: 최대 700 굵기 */
   --font-mono: 'Space Mono', ui-monospace, monospace;
+  /* 선택 상태(필터·칩·현재 상태) — 주황은 급한 것·주 버튼에만 쓰므로 선택은 잉크로 (§11) */
+  --selected-bg: #111111;
+  --selected-text: #ECEAE4;
+  /* 글자 크기 단계 — 새 코드는 이 값만 쓴다 (폰 입력칸은 iOS 확대 방지로 16px) */
+  --fs-xs: 11px;   /* 보조 메타·라벨 */
+  --fs-sm: 12px;   /* 표 보조 칸·배지 */
+  --fs-base: 13px; /* 본문·표 */
+  --fs-md: 14px;   /* 폰 본문·강조 */
+  --fs-lg: 16px;   /* 소제목·폰 입력 */
+  --fs-xl: 18px;   /* 화면 제목 */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -660,6 +670,8 @@ html[data-theme="dark"] {
   --info-bg: #1C2540;
   --warning-soft: #3A3218;
   --shadow: none;
+  --selected-bg: #ECEAE4;
+  --selected-text: #111111;
 }
 html[data-theme="dark"] body { color-scheme: dark; }
 html[data-theme="dark"] .table tbody tr:hover { background: #2A2520; }
@@ -1281,3 +1293,16 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
     scroll-behavior: auto !important;
   }
 }
+
+/* 첫 데이터를 받기 전 목록 자리 — '없습니다'와 구분 (첫 스냅샷이 오면 목록이 덮어씀) */
+.list-loading { display:block; grid-column:1 / -1; padding:24px 14px; text-align:center; font-size:var(--fs-base); color:var(--text-hint); }
+.table tr.loading-row td, #page-content tr.loading-row td:first-child { display:table-cell; cursor:default; }
+.table tr.loading-row:hover, html[data-theme="dark"] .table tbody tr.loading-row:hover { background:transparent; }
+
+/* 공통 구간 선택 필터 (작업·부품 등) — <div class="seg"> 안의 button, 선택은 .on */
+.seg { display:flex; border:1px solid var(--ink); }
+.seg > button { height:36px; padding:0 14px; border:none; background:var(--surface); color:var(--text); font-family:inherit; font-size:var(--fs-base); font-weight:700; white-space:nowrap; cursor:pointer; }
+.seg > button + button { border-left:1px solid var(--ink); }
+.seg > button:hover:not(.on) { background:var(--surface-2); }
+.seg > button.on { background:var(--selected-bg); color:var(--selected-text); }
+@media (max-width: 768px) { .seg > button { height:44px; } }

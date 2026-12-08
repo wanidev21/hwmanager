@@ -1,10 +1,8 @@
 <!-- 부품·RMA: 티켓에서 등록한 교체 부품을 모아 보고, 반납 기한이 급한 것부터 처리 (등록·단계 로직은 static/js/parts.js) -->
 <style>
   .pp-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-  .pp-seg { display:flex; border:1px solid var(--ink); }
-  .pp-seg button { height:36px; padding:0 12px; border:none; background:var(--surface); color:var(--text); font-family:inherit; font-size:13px; font-weight:700; white-space:nowrap; }
-  .pp-seg button + button { border-left:1px solid var(--ink); }
-  .pp-seg button.on { background:var(--ink); color:var(--bg); }
+  /* .pp-seg 모양은 app.css 공통 .seg (선택 색은 다크 모드 포함 토큰) */
+  .pp-seg button { padding:0 12px; }
   .pp-seg button b { font-family:var(--font-mono); margin-left:4px; }
   .pp-seg button.alert:not(.on) b { background:var(--primary); color:#111111; padding:0 4px; }
   .pp-search { width:260px; }
@@ -15,28 +13,30 @@
   @media (max-width:960px) { .pp-grid { grid-template-columns:minmax(0,1fr); } }
   @media (max-width:768px) {
     .pp-seg { width:100%; }
-    .pp-seg button { flex:1; height:44px; padding:0 4px; }
+    .pp-seg button { flex:1; padding:0 4px; }
     .pp-search { width:100%; }
     .pp-head .btn-primary { width:100%; justify-content:center; }
   }
 </style>
 
 <div class="pp-head">
-  <div class="pp-seg" id="pp-seg"></div>
+  <div class="pp-seg seg" id="pp-seg"></div>
   <div class="flex gap-2" style="flex-wrap:wrap;flex:1;justify-content:flex-end;">
     <input type="search" class="form-input pp-search" id="pp-q" placeholder="부품 · P/N · S/N · RMA번호 · 장비" oninput="ppRender()" autocomplete="off">
     <button class="btn btn-primary pc-only" onclick="Parts.openModal(null, {}, ppParts)">+ 부품 추가</button>
   </div>
 </div>
-<div class="pp-grid" id="pp-list"></div>
+<div class="pp-grid" id="pp-list"><span class="list-loading" role="status">불러오는 중…</span></div>
 
 <script>
 FS.requireAuth();
 
 let ppParts = [], ppCusts = {}, ppTickets = [];
+let ppLoaded = false;   // 이번 방문에서 첫 데이터가 왔는지 (init에서 초기화)
 let ppView = '진행중';   // '진행중' | '반납 대기' | '종결' | '전체'
 
 function init() {
+  ppLoaded = false;
   let pendingPart = null;
   ppView = '진행중';
   if (window.hwPageFilter && window.hwPageFilter.page === 'parts') {
@@ -47,7 +47,7 @@ function init() {
     window.hwPageFilter = null;
   }
   FS.watch([['parts'], ['customers'], ['tickets']], ([parts, custs, tickets]) => {
-    ppParts = parts;
+    ppParts = parts; ppLoaded = true;
     ppTickets = tickets;
     ppCusts = Object.fromEntries(custs.map(c => [c.id, c.name || '']));
     ppRender();
@@ -84,6 +84,7 @@ function ppRank(p) {
 }
 
 function ppRender() {
+  if (!ppLoaded) return;   // 첫 데이터 전에는 그리지 않음 — '불러오는 중'이 '없습니다'나 이전 방문 데이터로 바뀌지 않도록
   const q = document.getElementById('pp-q').value.trim().toLowerCase();
   const has = v => String(v ?? '').toLowerCase().includes(q);
   const hit = p => !q || [p.name, p.pn, p.fru, p.case_no, p.new_sn, p.old_sn, p.tracking, p.asset_host, p.ticket_title, ppCusts[p.customer_id]].some(has);

@@ -4,7 +4,7 @@
   /* 탭·도메인 칩: 선택 시 주황 배경 + 검정 글자 (흰 글자는 대비 부족) */
   .tech-tab, .domain-chip { display:inline-flex; align-items:center; height:36px; padding:0 14px; border-radius:0; font-size:13px; font-weight:700; border:1px solid var(--ink); background:var(--surface); color:var(--text); cursor:pointer; transition:background 0.1s; user-select:none; }
   .tech-tab:hover:not(.active), .domain-chip:hover:not(.active) { background:var(--surface-2); }
-  .tech-tab.active, .domain-chip.active { background:var(--primary); color:#111111; border-color:var(--ink); }
+  .tech-tab.active, .domain-chip.active { background:var(--selected-bg); color:var(--selected-text); border-color:var(--ink); }   /* 선택은 잉크 (§11) */
   .tech-panel { display:none; }
   .tech-panel.active { display:block; }
   .domain-list { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
@@ -13,6 +13,7 @@
   .topic-status { width:28px; height:28px; border-radius:0; border:1px solid var(--ink); background:var(--surface); color:#111111; cursor:pointer; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
   .topic-status.in-progress { background:var(--signal); }
   .topic-status.completed { background:#6FD69A; }
+  html[data-theme="dark"] .topic-status:not(.in-progress):not(.completed) { border-color:var(--text-hint); }   /* 시작 전(빈 칸): 어두운 바탕에서 테두리가 보이도록 */
   .progress-bar { height:4px; background:var(--border); border-radius:0; overflow:hidden; margin-top:4px; }
   .progress-fill { height:100%; background:var(--primary); transition:width 0.3s; }
   .note-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:12px; }
@@ -22,7 +23,7 @@
   .rel-status-select { min-width:110px; }
   .tech-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
   @media (max-width:768px) {
-    .tech-tab, .domain-chip { height:40px; }
+    .tech-tab, .domain-chip { height:44px; }
     .tech-toolbar .btn { flex:0 0 auto; }
   }
 </style>

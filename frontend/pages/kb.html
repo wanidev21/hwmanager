@@ -2,14 +2,14 @@
 <style>
   .quick-filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
   .quick-filter { display:inline-flex; align-items:center; height:36px; padding:0 14px; border-radius:0; font-size:13px; font-weight:700; border:1px solid var(--ink); background:var(--surface); cursor:pointer; transition:background 0.1s; color:var(--text); user-select:none; }
-  /* 선택: 주황 배경 + 검정 글자 (흰 글자는 대비 부족) */
-  .quick-filter.active { background:var(--primary); color:#111111; border-color:var(--ink); }
+  /* 선택: 잉크 (주황은 급한 것에만 — §11) */
+  .quick-filter.active { background:var(--selected-bg); color:var(--selected-text); border-color:var(--ink); }
   .quick-filter:hover:not(.active) { background:var(--surface-2); }
   .kb-layout { display:flex; gap:16px; }
   .kb-table-col { flex:1; min-width:0; }
   .kb-detail-col { width:360px; flex-shrink:0; }
   @media (max-width:768px) {
-    .quick-filter { height:40px; }
+    .quick-filter { height:44px; }
     .kb-layout { flex-direction:column; }
     .kb-detail-col { width:100%; }
   }

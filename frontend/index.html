@@ -278,6 +278,8 @@
     async function loadPage(page, opts = {}) {
       if (PC_ONLY_PAGES.includes(page) && matchMedia('(max-width:768px)').matches) page = 'overview';
       if (currentPage === page && !opts.force) return;
+      // 이 이동에 딸린 요청(상세·검색어·등록 창 미리 채우기) — 로드 실패 후 '다시 시도'가 그대로 다시 쓰도록 보관
+      const reqFilter = window.hwPageFilter && window.hwPageFilter.page === page ? { ...window.hwPageFilter } : null;
       // 다른 화면으로 가는데 남아 있는 지식베이스 초안은 버림 (KB를 열다 말고 이동한 경우)
       if (window.hwPageFilter && window.hwPageFilter.kbDraft && window.hwPageFilter.page !== page) window.hwPageFilter = null;
 
@@ -409,7 +411,15 @@
         console.error('Page load error:', page, e);
         if (nav !== _navSeq) return;   // 이미 다른 이동이 진행 중 — 그 화면을 오류로 덮지 않음
         currentPage = null;   // 같은 메뉴를 다시 눌러 재시도할 수 있도록
-        content.innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div>페이지를 불러올 수 없습니다</div></div>';
+        // 신호가 약한 전산실에서 메뉴를 다시 찾지 않고 바로 재시도 (page는 HTML에 넣지 않고 리스너로)
+        content.innerHTML = `<div class="empty-state" role="alert"><div class="empty-icon">${FS.icon('alert', 32)}</div>
+          <div>화면을 불러오지 못했습니다${navigator.onLine ? '' : ' — 오프라인 상태입니다'}</div>
+          <button class="btn" id="page-retry" style="margin-top:12px;">${FS.icon('refresh', 14)} 다시 시도</button></div>`;
+        // 실패한 이동의 기록은 이미 남아 있음 → 새 기록을 쌓지 않고, 실패한 요청의 필터·스크롤 그대로 다시 열기
+        document.getElementById('page-retry').addEventListener('click', () => {
+          window.hwPageFilter = reqFilter ? { ...reqFilter } : null;
+          loadPage(page, { fromHistory: true, force: true, scroll: opts.scroll });
+        });
       }
     }
 

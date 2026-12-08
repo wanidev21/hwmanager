@@ -21,35 +21,41 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <style>
+    /* app.css :root와 같은 값 (로그인은 app.css를 불러오지 않음 — 본문 레이아웃이 다름). 색을 바꿀 땐 두 곳을 함께 */
+    :root {
+      --bg: #ECEAE4; --ink: #111111; --surface: #FFFFFF; --primary: #FF5A1F; --signal: #FFD23F; --text-sub: #4A4740;
+      --font-body: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
     /* 시그널 디자인 (app.css와 같은 톤: 콘크리트·검정·안전 주황) */
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;
+      font-family: var(--font-body);
       font-synthesis: none;   /* 굵기가 없는 글꼴을 억지로 두껍게 그려 뭉개지는 것 방지 */
-      background: #ECEAE4;
+      background: var(--bg);
       display: flex;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      color: #111111;
+      color: var(--ink);
     }
 
     .login-card {
-      background: #ffffff;
-      border: 2px solid #111111;
-      box-shadow: 8px 8px 0 #111111;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--ink);
       width: 380px;
       display: flex;
       flex-direction: column;
     }
     .login-stripe {
       height: 12px;
-      background: repeating-linear-gradient(-45deg, #111111 0 10px, #FF5A1F 10px 20px);
+      background: repeating-linear-gradient(-45deg, var(--ink) 0 10px, var(--primary) 10px 20px);
     }
     .login-head {
-      background: #111111;
-      color: #ECEAE4;
+      background: var(--ink);
+      color: var(--bg);
       padding: 26px 28px 22px;
       display: flex;
       flex-direction: column;
@@ -58,10 +64,10 @@
     .login-brand { display:flex; align-items:center; gap:10px; margin-left:-6px; }
     .login-brand svg { flex-shrink:0; }
     .login-tag {
-      font-family: 'Space Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 600;
-      color: #FF5A1F;
+      color: var(--primary);
       letter-spacing: 0.08em;
     }
     .login-title {
@@ -84,12 +90,12 @@
     .error-box {
       display: none;
       width: 100%;
-      background: #FF5A1F;
-      border: 2px solid #111111;
+      background: var(--primary);
+      border: 2px solid var(--ink);
       padding: 9px 13px;
       font-size: 12px;
       font-weight: 700;
-      color: #111111;
+      color: var(--ink);
       margin-bottom: 14px;
     }
     .error-box.show { display: block; }
@@ -97,9 +103,9 @@
     .btn-google {
       width: 100%;
       height: 54px;
-      background: #ffffff;
-      color: #111111;
-      border: 2px solid #111111;
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--ink);
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
@@ -110,7 +116,7 @@
       font-family: inherit;
       transition: transform 0.08s, box-shadow 0.08s;
     }
-    .btn-google:hover  { background: #FFD23F; }
+    .btn-google:hover  { background: var(--signal); }
     .btn-google:active { transform: translate(2px, 2px); }
     .btn-google:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -118,7 +124,7 @@
       margin-top: 16px;
       font-size: 12px;
       font-weight: 600;
-      color: #4A4740;
+      color: var(--text-sub);
     }
 
     @media (max-width: 480px) {
@@ -126,7 +132,7 @@
         align-items: flex-start;
         padding: 56px 16px env(safe-area-inset-bottom);
       }
-      .login-card { width: 100%; box-shadow: 6px 6px 0 #111111; }
+      .login-card { width: 100%; box-shadow: 6px 6px 0 var(--ink); }
       .login-title { font-size: 36px; }
     }
 
@@ -139,14 +145,14 @@
     }
     .exit-overlay.show { display: flex; }
     .exit-box {
-      background: #ffffff; border: 2px solid #111111; width: 100%; max-width: 320px;
-      padding: 22px 20px 18px; box-shadow: 6px 6px 0 #111111;
+      background: var(--surface); border: 2px solid var(--ink); width: 100%; max-width: 320px;
+      padding: 22px 20px 18px; box-shadow: 6px 6px 0 var(--ink);
     }
     .exit-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
-    .exit-msg { font-size: 13px; font-weight: 600; color: #4A4740; line-height: 1.6; margin-bottom: 18px; }
+    .exit-msg { font-size: 13px; font-weight: 600; color: var(--text-sub); line-height: 1.6; margin-bottom: 18px; }
     .exit-btn {
-      width: 100%; height: 48px; border: 2px solid #111111;
-      background: #FF5A1F; color: #111111; font-size: 15px; font-weight: 700;
+      width: 100%; height: 48px; border: 2px solid var(--ink);
+      background: var(--primary); color: var(--ink); font-size: 15px; font-weight: 700;
       font-family: inherit; cursor: pointer;
     }
   </style>
@@ -161,7 +167,7 @@
     </div>
     <div class="login-body">
 
-    <div class="error-box" id="login-error"></div>
+    <div class="error-box" id="login-error" role="alert"></div>
 
     <button class="btn-google" id="btn-google" onclick="doGoogleLogin()">
       <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">

@@ -25,13 +25,10 @@
   @media (max-width:768px) { .jb-pr-sn { grid-template-columns:minmax(0,1fr); } }
   .jb-toolbar { gap:8px; }
   .jb-filters { flex-wrap:wrap; align-items:center; }
-  .jb-seg { display:flex; border:1px solid var(--ink); }
-  .jb-seg button { height:36px; padding:0 14px; border:none; background:var(--surface); color:var(--text); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
-  .jb-seg button + button { border-left:1px solid var(--ink); }
-  .jb-seg button.on { background:var(--ink); color:var(--bg); }
-  html[data-theme="dark"] .jb-seg button.on { background:#ECEAE4; color:#111111; }
+  /* .jb-seg 모양은 app.css 공통 .seg */
   .jb-mine { height:36px; padding:0 12px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
-  .jb-mine.on { background:var(--signal); color:#111111; }
+  .jb-mine.on { background:var(--selected-bg); color:var(--selected-text); }   /* 켠 필터 = 선택 (노랑은 임박에만 — §11) */
+  .jb-st-on, .jb-st-on:hover { background:var(--selected-bg); color:var(--selected-text); border-color:var(--selected-bg); }   /* 현재 상태 */
 
   .jb-layout { display:flex; gap:16px; align-items:flex-start; }
   .jb-list-col { flex:1; min-width:0; }
@@ -157,7 +154,7 @@
     .jb-toolbar { flex-direction:column; align-items:stretch; }
     .jb-filters { display:grid !important; grid-template-columns:1fr auto; }
     .jb-filters input { grid-column:1 / -1; max-width:none !important; }
-    .jb-seg button { flex:1; height:44px; }
+    .jb-seg button { flex:1; }
     .jb-mine { height:46px; }
     .jb-tpl-btn { display:none; }   /* 템플릿 편집은 PC에서 */
     .jb-toolbar > div:last-child .btn-primary { flex:1; height:46px; }
@@ -172,7 +169,7 @@
 
 <div class="flex-between mb-3 jb-toolbar">
   <div class="flex gap-2 jb-filters">
-    <div class="jb-seg" id="jb-seg"></div>
+    <div class="jb-seg seg" id="jb-seg"></div>
     <button class="jb-mine" id="jb-mine" onclick="jbToggleMine()">내 담당</button>
     <input type="search" class="form-input" id="jb-q" placeholder="작업·고객사·장비·준비 항목 검색" oninput="jbRenderList()" style="max-width:260px;">
   </div>
@@ -185,7 +182,7 @@
 
 <div class="jb-layout">
   <div class="jb-list-col">
-    <div id="jb-list"></div>
+    <div id="jb-list"><span class="list-loading" role="status">불러오는 중…</span></div>
     <div id="jb-empty" class="empty-state" style="display:none;"><div class="empty-icon"></div><div id="jb-empty-text">예정된 작업이 없습니다</div></div>
   </div>
   <div class="jb-detail-col" id="job-detail-col" style="display:none;">
@@ -322,6 +319,7 @@ FS.requireAuth();
 let jbJobs = [], jbTemplatesDb = [], jbCusts = [], jbAssets = [], jbTickets = [], jbPeople = [];
 let jbView = '예정';          // '예정' | '완료' | '취소' | '전체'
 let jbMineOnly = false;
+let jbLoaded = false;   // 이번 방문에서 첫 데이터가 왔는지 (init에서 초기화)
 let jbSelectedId = null;
 let jbDetailFor = null;       // 상세 뼈대를 그린 작업 id
 let jbTplCur = null;          // 편집 중인 템플릿 { id, idx, name, items:[{text, due_days}] }
@@ -345,6 +343,7 @@ const JB_DEFAULT_TEMPLATES = [
 ].map((t, i) => ({ id: null, idx: i, name: t.name, order: i, items: t.items.map(([text, due_days]) => ({ text, due_days })) }));
 
 function init() {
+  jbLoaded = false;
   jbSelectedId = null; jbDetailFor = null; jbTplCur = null;
   let pendingOpen = null, pendingNew = null;
   if (window.hwPageFilter && window.hwPageFilter.page === 'jobs') {
@@ -364,6 +363,7 @@ function init() {
   };
   FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts']],
     ([jobs, tpls, custs, assets, tickets, users, parts]) => {
+      jbLoaded = true;
       jbJobs = jobs; jbTemplatesDb = tpls; jbAssets = assets; jbTickets = tickets; jbParts = parts;
       jbCusts = custs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       // 담당자 추천: 팀원 이름 + 티켓·작업에 이미 쓴 담당자
@@ -483,6 +483,7 @@ function jbGroup(j) {
 }
 
 function jbRenderList() {
+  if (!jbLoaded) return;   // 첫 데이터 전에는 그리지 않음 — '불러오는 중'이 '없습니다'나 이전 방문 데이터로 바뀌지 않도록
   const q = document.getElementById('jb-q').value.trim().toLowerCase();
   const me = jbMe();
   const list = jbJobs.filter(j => {
@@ -648,7 +649,7 @@ function jbRenderDetail() {
       <label class="form-label">상태</label>
       <div class="flex gap-1" style="flex-wrap:wrap;">
         ${['예정', '완료', '취소'].filter(s => s !== '완료' || st === '완료')   // 예정 작업의 완료는 위의 큰 '작업 완료' 버튼, 취소 작업은 '예정'으로 되돌린 뒤 완료
-          .map(s => `<button class="btn btn-sm ${st === s ? 'btn-primary' : ''}" onclick="jbSetStatus('${j.id}','${s}')">${s}</button>`).join('')}
+          .map(s => `<button class="btn btn-sm${st === s ? ' jb-st-on' : ''}" aria-pressed="${st === s}" onclick="jbSetStatus('${j.id}','${s}')">${s}</button>`).join('')}
       </div>
     </div>
     ${jbFwSummary(j, st, assetOk)}

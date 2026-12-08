@@ -74,7 +74,7 @@
           <th>프로젝트명</th><th>벤더</th><th>장비유형</th><th>등록장비</th><th>메모</th>
         </tr>
       </thead>
-      <tbody id="w-tbody"></tbody>
+      <tbody id="w-tbody"><tr class="loading-row"><td colspan="9"><span class="list-loading" role="status">불러오는 중…</span></td></tr></tbody>
     </table>
   </div>
   <div id="w-empty" class="empty-state" style="display:none;">
@@ -140,7 +140,9 @@ function daysBadge(days) {
 
 function escHtml(s) { return FS.esc(s); }   // 숫자 등 문자열이 아닌 값도 안전하게
 
+let wLoaded = false;   // 이번 방문에서 첫 데이터가 왔는지 (init에서 초기화)
 function init() {
+  wLoaded = false;
   wSelectedProjectId = null;
   wCardFilter = '';   // 최상위 let은 화면을 다시 열어도 남으므로 초기화 (개요에서 넘어온 필터만 아래에서 적용)
   // 개요에서 숫자를 눌러 들어온 경우 해당 상태로 필터
@@ -152,6 +154,7 @@ function init() {
     window.hwPageFilter = null;
   }
   FS.watch([['projects'], ['customers'], ['assets']], ([projects, customers, assets]) => {
+    wLoaded = true;
     wProjects  = projects;
     wAssets    = assets;
     wCustomers = {};
@@ -226,6 +229,7 @@ function renderBanner() {
 
 // ── 테이블 ───────────────────────────────────────────────────────────────────
 function renderTable() {
+  if (!wLoaded) return;   // 첫 데이터 전에는 그리지 않음 — '불러오는 중'이 '없습니다'나 이전 방문 데이터로 바뀌지 않도록
   const cFilter = document.getElementById('filter-customer').value;
   const vFilter = document.getElementById('filter-vendor').value;
   const sortBy  = document.getElementById('sort-by').value;

@@ -41,11 +41,6 @@
     #ticket-tbody td:first-child, .ticket-list-col thead th:first-child { display:none; }
   }
   .priority-dot { width:10px; height:10px; border:1px solid var(--ink); display:inline-block; margin-right:6px; }
-  @media (max-width:768px) {
-    .tl-chip { height:40px; padding:0 14px; }
-    .tl-actions button { width:40px; height:40px; }
-    .tl-when { font-size:16px !important; height:44px !important; }
-  }
 
   /* ── 진행 기록 (타임라인) ── */
   .td-elapsed { font-family:var(--font-mono); font-size:12px; font-weight:600; background:var(--ink); color:var(--bg); padding:3px 7px; white-space:nowrap; }
@@ -59,6 +54,7 @@
   .tl-compose-foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .tl-when-btn { background:none; border:none; padding:0; font-family:inherit; font-size:12px; font-weight:600; color:var(--text-sub); text-decoration:underline; cursor:pointer; }
   .tl-when { height:32px !important; width:auto !important; font-size:13px !important; }
+  .tl-e-type { width:auto; height:32px; }
   .tl-head { display:flex; justify-content:space-between; align-items:center; margin:18px 0 6px; font-size:14px; font-weight:700; }
   .tl-list { border-left:3px solid var(--ink); margin-left:6px; }
   .tl-item { position:relative; padding:8px 0 10px 16px; }
@@ -198,6 +194,14 @@
   .tk-combo-meta { font-size:11px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tk-combo-more { padding:8px 10px; font-size:12px; color:var(--text-hint); }
 
+  /* 폰 터치 크기 — 기본 규칙(.tl-chip·.tl-actions·.tl-when)보다 뒤에, <style> 맨 끝에 두어야 적용됨 */
+  @media (max-width:768px) {
+    .tl-chip { height:44px; padding:0 14px; }
+    .tl-actions button { width:44px; height:44px; }
+    .tl-when { font-size:16px !important; height:44px !important; }
+    .tl-when-btn { min-height:44px; padding:0 4px; }
+    .tl-e-type { height:44px; }
+  }
 </style>
 
 <div id="stat-grid"></div>
@@ -1047,7 +1051,7 @@ function tkComboKey(e) {
     if (box.style.display === 'none') { tkComboInput(); return; }
     tkComboSel = Math.max(0, Math.min(tkComboList.length - 1, tkComboSel + (e.key === 'ArrowDown' ? 1 : -1)));
     tkComboRender(tkComboList.length);
-  } else if (e.key === 'Enter' && box.style.display !== 'none' && tkComboList[tkComboSel]) {
+  } else if (e.key === 'Enter' && !e.isComposing && box.style.display !== 'none' && tkComboList[tkComboSel]) {   // 한글 조합 확정 Enter는 선택으로 보지 않음
     e.preventDefault();
     tkPickAsset(tkComboList[tkComboSel].id);
   } else if (e.key === 'Escape' && box.style.display !== 'none') {
@@ -1129,7 +1133,7 @@ function tlRenderTimeline() {
       return `<div class="tl-item t-${FS.esc(l.type)}">
         <div class="tl-edit">
           <div class="flex gap-1" style="flex-wrap:wrap;">
-            <select class="form-select" id="tl-e-type" style="width:auto;height:32px;">${[...TL_TYPES, ...(TL_TYPES.includes(l.type) ? [] : [l.type])].map(ty => `<option${ty === l.type ? ' selected' : ''}>${FS.esc(ty)}</option>`).join('')}</select>
+            <select class="form-select tl-e-type" id="tl-e-type">${[...TL_TYPES, ...(TL_TYPES.includes(l.type) ? [] : [l.type])].map(ty => `<option${ty === l.type ? ' selected' : ''}>${FS.esc(ty)}</option>`).join('')}</select>
             <input type="datetime-local" class="form-input tl-when" id="tl-e-at" value="${tlLocalInput(tlDate(l.at) || new Date())}">
           </div>
           <div class="tl-parts">

@@ -188,7 +188,7 @@
     </div>
   </div>
 
-  <div class="modal-overlay gs-overlay" id="search-modal" style="display:none;">
+  <div class="modal-overlay gs-overlay" id="search-modal" data-close="hwSearchClose" style="display:none;">
     <div class="gs-panel" role="dialog" aria-label="전체 검색">
       <div class="gs-bar">
         <i data-icon="search" data-size="20"></i>
@@ -603,12 +603,26 @@
       btnBack.title = label ? label + '(으)로 돌아가기' : '';
     }
     btnBack.addEventListener('click', () => history.back());
+    // 클릭으로 여는 목록 줄·카드를 키보드(Tab → Enter/Space)로도 열 수 있게 — 각 화면 코드를 고치지 않고 셸에서 처리
+    // data-kb는 아래 MutationObserver의 attributeFilter에 없으므로 붙여도 다시 호출되지 않음
+    const KB_ROWS = 'tr[onclick], .ov-row[onclick], .ov-job[onclick], .ov-hit[onclick], .jb-card[onclick], .pt-card-body[onclick], .cust-item[onclick], .asset-hit[onclick]';
+    function _kbRows() {
+      document.querySelectorAll('#page-content :is(' + KB_ROWS + '):not([data-kb])').forEach(el => {
+        el.setAttribute('data-kb', '');
+        if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+      });
+    }
+    document.getElementById('page-content').addEventListener('keydown', e => {
+      const el = e.target;
+      if (e.isComposing || !el.hasAttribute || !el.hasAttribute('data-kb')) return;   // 줄 안의 버튼·입력칸은 그대로
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
     // 화면 안에서 상세를 열고 닫을 때마다 버튼 갱신 (각 화면 코드를 고치지 않도록 DOM 변화를 감지)
     let _backTimer = 0;
     new MutationObserver(() => {
       _scheduleSaveView();
       if (_backTimer) return;
-      _backTimer = setTimeout(() => { _backTimer = 0; _updateBack(); }, 30);
+      _backTimer = setTimeout(() => { _backTimer = 0; _updateBack(); _kbRows(); }, 30);
     }).observe(document.getElementById('page-content'), { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class'] });
 
     // 지금 화면 상태를 현재 기록에 저장 → 새로고침·앱 재실행 때 그대로 (화면이 바뀌거나 스크롤할 때마다, 잠시 모아서)
@@ -769,15 +783,38 @@
         _scheduleBadges();
       }));
     }
+    let gsReturnFocus = null;   // 닫을 때 포커스를 돌려줄 요소 (검색 버튼 등)
+    // 검색 창이 열린 동안 body의 다른 요소(화면·현장 메모 창 등)를 inert로 — Tab 이동·실행 방지
+    // 열린 뒤에 body에 붙는 확인 창(Dialog)은 대상이 아니므로 그대로 조작 가능
+    let gsInerted = [];
+    function _gsInertOn() {
+      gsInerted = [...document.body.children].filter(el => el !== searchModal && el.id !== 'toast-container' && el.tagName !== 'SCRIPT' && !el.inert);
+      gsInerted.forEach(el => { el.inert = true; });
+    }
+    function _gsInertOff() { gsInerted.forEach(el => { el.inert = false; }); gsInerted = []; }
     function openSearch() {
+      // 폰에서 버튼을 눌러도 포커스가 버튼에 가지 않는 경우가 있어 그때는 검색 버튼으로
+      const a = document.activeElement;
+      gsReturnFocus = a && a !== document.body ? a : document.getElementById('btn-search');
       _gsStart();
       closeSidebar();
       searchModal.style.display = 'flex';
+      _gsInertOn();
       gsInput.focus();   // 클릭 처리 안에서 바로 포커스해야 폰 키보드가 올라옴
       gsInput.select();
       _gsRender();
     }
-    function closeSearch() { searchModal.style.display = 'none'; }
+    // restore=false: 결과를 골라 화면을 바꿀 때 — 곧 사라질 이전 화면으로 포커스를 돌리지 않음 (폰 키보드 재등장 방지)
+    function closeSearch(restore = true) {
+      searchModal.style.display = 'none';
+      _gsInertOff();
+      const el = gsReturnFocus; gsReturnFocus = null;
+      if (restore && el && el.isConnected && el.offsetParent !== null) el.focus({ preventScroll: true });
+    }
+    window.hwSearchClose = () => closeSearch();   // 뒤로 가기(_closeTopLayer)도 이 함수로 닫음 (data-close)
+    // 어떤 경로로 숨겨지든 배경 inert가 남아 앱이 멈추지 않도록 — 보이지 않으면 항상 해제
+    new MutationObserver(() => { if (!_visible(searchModal)) _gsInertOff(); })
+      .observe(searchModal, { attributes: true, attributeFilter: ['style', 'class'] });
 
     // ── 현장 메모 (폰): 장비 검색 → 본 것을 적으면 '접수' 장애로 저장 (등록 창·상태·담당은 PC에서) ──
     const qiModal = document.getElementById('qi-modal');
@@ -1021,7 +1058,7 @@
     function _gsOpen(i) {
       const h = gsHits[i];
       if (!h) return;
-      closeSearch();
+      closeSearch(false);
       window.hwPageFilter = { page: h.page, ...h.filter };
       loadPage(h.page, { force: true });
     }
@@ -1040,19 +1077,20 @@
         e.preventDefault();
         if (gsHits.length) _gsOpen(gsSel);
         else gsInput.blur();   // 폰: 결과가 없으면 키보드만 내림
-      } else if (e.key === 'Escape') {
-        closeSearch();
       }
     });
+    // Escape는 입력칸 밖(닫기 버튼 등)에 포커스가 있어도 닫히도록 창 전체에서
+    searchModal.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); closeSearch(); } });
     gsResults.addEventListener('click', e => {
       const el = e.target.closest('.gs-hit');
       if (el) _gsOpen(+el.dataset.i);
     });
     document.getElementById('btn-search').addEventListener('click', openSearch);
-    document.getElementById('gs-close').addEventListener('click', closeSearch);
+    document.getElementById('gs-close').addEventListener('click', () => closeSearch());
     searchModal.addEventListener('click', e => { if (e.target === searchModal) closeSearch(); });
     document.addEventListener('keydown', e => {
-      if (!FS.getCurrentUser() || _visible(searchModal)) return;
+      // 확인 창이 떠 있으면 열지 않음 (검색이 확인 창 아래에 열려 포커스만 가져가는 것 방지)
+      if (!FS.getCurrentUser() || _visible(searchModal) || document.getElementById('_dlg-cancel')) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
       if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
         e.preventDefault();

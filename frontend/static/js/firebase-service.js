@@ -511,7 +511,7 @@ window.FS = {
     } else {
       delta = r.top - b.top - 8;
     }
-    box.scrollTo({ top: box.scrollTop + delta, behavior: 'smooth' });
+    box.scrollTo({ top: box.scrollTop + delta, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   },
   // 목록 상자(box) 안에서만 el이 보이도록 스크롤 (자동완성·검색 결과 키보드 이동용 — scrollIntoView 대신)
   scrollWithin(box, el) {

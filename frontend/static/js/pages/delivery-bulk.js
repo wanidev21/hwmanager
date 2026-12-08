@@ -73,6 +73,7 @@ function dnBulkPreview() {
   return ok;
 }
 function dnSaveBulk() {
+  if (FS.pcOnly('장비 일괄 등록')) return;
   if (!dnBulkPreview() || !dnPickRow) return;
   const cid = document.getElementById('dnb-cust').value;
   let pid = document.getElementById('dnb-proj').value;

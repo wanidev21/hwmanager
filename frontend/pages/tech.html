@@ -37,7 +37,7 @@
 <div class="tech-panel active" id="panel-roadmap">
   <div class="flex-between mb-2">
     <div class="domain-list" id="domain-list"></div>
-    <button class="btn btn-sm" onclick="openDomainModal()">+ 도메인 추가</button>
+    <button class="btn btn-sm pc-only" onclick="openDomainModal()">+ 도메인 추가</button>
   </div>
   <div id="roadmap-content"></div>
 </div>
@@ -49,7 +49,7 @@
     <select class="form-select" id="note-domain-filter" style="width:160px;" onchange="renderNotes()">
       <option value="">전체 도메인</option>
     </select>
-    <button class="btn btn-primary btn-sm" onclick="openNoteModal()">+ 노트 추가</button>
+    <button class="btn btn-primary btn-sm pc-only" onclick="openNoteModal()">+ 노트 추가</button>
   </div>
   <div class="note-grid" id="note-grid"></div>
   <div id="note-empty" class="empty-state" style="display:none;"><div class="empty-icon"></div><div>노트가 없습니다</div></div>
@@ -60,12 +60,12 @@
 <div class="tech-panel" id="panel-releases">
   <div class="flex-between mb-3">
     <span></span>
-    <button class="btn btn-primary btn-sm" onclick="openReleaseModal()">+ 릴리스 추가</button>
+    <button class="btn btn-primary btn-sm pc-only" onclick="openReleaseModal()">+ 릴리스 추가</button>
   </div>
   <div class="card" style="padding:0;overflow:hidden;">
     <div class="table-wrap">
     <table class="table">
-      <thead><tr><th>날짜</th><th>제목</th><th>설명</th><th>상태</th><th style="width:60px;">삭제</th></tr></thead>
+      <thead><tr><th>날짜</th><th>제목</th><th>설명</th><th>상태</th><th class="pc-only" style="width:60px;">삭제</th></tr></thead>
       <tbody id="release-tbody"></tbody>
     </table>
     </div>
@@ -226,7 +226,7 @@ function renderTopics() {
     <div class="card">
       <div class="flex-between mb-2">
         <span style="font-size:13px;font-weight:500;">${FS.esc((domains.find(d=>d.id===selectedDomainId)||{}).name||'')} — ${done}/${total} 완료</span>
-        <button class="btn btn-sm" onclick="openTopicModal()">+ 토픽 추가</button>
+        <button class="btn btn-sm pc-only" onclick="openTopicModal()">+ 토픽 추가</button>
       </div>
       <div class="progress-bar mb-3"><div class="progress-fill" style="width:${pct}%"></div></div>
       <div id="topic-list">
@@ -235,14 +235,14 @@ function renderTopics() {
             <div class="topic-status ${STATUS_CLASS[t.status||'미착수']}" onclick="cycleStatus('${t.id}')" title="${FS.esc(t.status||'미착수')}">${STATUS_ICONS[t.status||'미착수']}</div>
             <span style="flex:1;font-size:13px;">${FS.esc(t.name||'')}</span>
             <span class="badge ${t.status==='완료'?'badge-success':t.status==='진행중'?'badge-warning':'badge-gray'}">${FS.esc(t.status||'미착수')}</span>
-            <button class="btn btn-ghost btn-sm" onclick="deleteTopic('${t.id}')" aria-label="삭제">${FS.icon('trash', 14)}</button>
+            <button class="btn btn-ghost btn-sm pc-only" onclick="deleteTopic('${t.id}')" aria-label="삭제">${FS.icon('trash', 14)}</button>
           </div>`).join('')}
         ${!total?'<div class="text-hint" style="padding:20px;text-align:center;">토픽이 없습니다</div>':''}
       </div>
     </div>`;
 }
 
-async function cycleStatus(id) {
+async function cycleStatus(id) { if (FS.pcOnly('토픽 상태 변경')) return;
   const t = topics.find(x=>x.id===id);
   if (!t) return;
   const next = STATUS_CYCLE[t.status||'미착수'];
@@ -251,8 +251,8 @@ async function cycleStatus(id) {
   renderTopics();
 }
 
-function openDomainModal() { document.getElementById('domain-modal').style.display='flex'; document.getElementById('f-domain-name').value=''; }
-async function saveDomain(btn) {
+function openDomainModal() { if (FS.pcOnly('학습 로드맵 편집')) return; document.getElementById('domain-modal').style.display='flex'; document.getElementById('f-domain-name').value=''; }
+async function saveDomain(btn) { if (FS.pcOnly('학습 로드맵 편집')) return;
   const name = document.getElementById('f-domain-name').value.trim();
   if (!name) return;
   await techWithBtn(btn, async () => {
@@ -265,8 +265,8 @@ async function saveDomain(btn) {
   });
 }
 
-function openTopicModal() { document.getElementById('topic-modal').style.display='flex'; document.getElementById('f-topic-name').value=''; }
-async function saveTopic(btn) {
+function openTopicModal() { if (FS.pcOnly('학습 로드맵 편집')) return; document.getElementById('topic-modal').style.display='flex'; document.getElementById('f-topic-name').value=''; }
+async function saveTopic(btn) { if (FS.pcOnly('학습 로드맵 편집')) return;
   const name = document.getElementById('f-topic-name').value.trim();
   if (!name || !selectedDomainId) return;
   await techWithBtn(btn, async () => {
@@ -278,7 +278,7 @@ async function saveTopic(btn) {
   });
 }
 
-async function deleteTopic(id) {
+async function deleteTopic(id) { if (FS.pcOnly('학습 로드맵 편집')) return;
   if (!await Dialog.confirm('이 토픽을 삭제하시겠습니까?', true)) return;
   await FS.remove('tech_topics', id);
   topics = topics.filter(x=>x.id!==id);
@@ -356,8 +356,8 @@ function showNoteDetail(id, fromTap) {
         <h3 style="font-size:16px;font-weight:600;">${FS.esc(n.title||'')}</h3>
       </div>
       <div class="flex gap-1">
-        <button class="btn btn-sm" onclick="openNoteModal('${id}')">수정</button>
-        <button class="btn btn-sm btn-danger" onclick="deleteNote('${id}')">삭제</button>
+        <button class="btn btn-sm pc-only" onclick="openNoteModal('${id}')">수정</button>
+        <button class="btn btn-sm btn-danger pc-only" onclick="deleteNote('${id}')">삭제</button>
         <button class="btn btn-ghost btn-sm" onclick="closeNoteDetail()" aria-label="닫기">${FS.icon('close', 16)}</button>
       </div>
     </div>
@@ -367,7 +367,7 @@ function showNoteDetail(id, fromTap) {
     </div>`;
 }
 
-function openNoteModal(id) {
+function openNoteModal(id) { if (FS.pcOnly('기술 노트 작성·수정')) return;
   document.getElementById('note-modal').style.display='flex';
   if (id) {
     const n = techNotes.find(x=>x.id===id);
@@ -385,7 +385,7 @@ function openNoteModal(id) {
   }
 }
 
-async function saveNote(btn) {
+async function saveNote(btn) { if (FS.pcOnly('기술 노트 저장')) return;
   const title = document.getElementById('f-note-title').value.trim();
   if (!title) return;
   await techWithBtn(btn, () => techSaveNoteInner(title));
@@ -415,7 +415,7 @@ async function techSaveNoteInner(title) {
   refreshNoteDetail();   // 수정한 노트가 상세에 열려 있으면 바로 반영
 }
 
-async function deleteNote(id) {
+async function deleteNote(id) { if (FS.pcOnly('기술 노트 삭제')) return;
   if (!await Dialog.confirm('이 노트를 삭제하시겠습니까?', true)) return;
   await FS.remove('tech_notes', id);
   techNotes = techNotes.filter(x=>x.id!==id);
@@ -435,15 +435,15 @@ function renderReleases() {
       <td style="font-weight:500;">${FS.esc(r.title||'')}</td>
       <td style="font-size:12px;color:var(--text-sub);">${FS.esc(r.description||'')}</td>
       <td>
-        <select class="form-select rel-status-select" onchange="updateReleaseStatus('${r.id}',this.value)">
+        ${FS.isField() ? `<span class="badge badge-gray">${FS.esc(r.status || '학습필요')}</span>` : `<select class="form-select rel-status-select" onchange="updateReleaseStatus('${r.id}',this.value)">
           ${['학습필요','추적중','파악완료','적용완료'].map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}
-        </select>
+        </select>`}
       </td>
-      <td><button class="btn btn-ghost btn-sm" onclick="deleteRelease('${r.id}')" aria-label="삭제">${FS.icon('trash', 14)}</button></td>
+      <td class="pc-only"><button class="btn btn-ghost btn-sm" onclick="deleteRelease('${r.id}')" aria-label="삭제">${FS.icon('trash', 14)}</button></td>
     </tr>`).join('');
 }
 
-function openReleaseModal() {
+function openReleaseModal() { if (FS.pcOnly('릴리스 등록')) return;
   document.getElementById('release-modal').style.display='flex';
   document.getElementById('f-rel-date').value='';
   document.getElementById('f-rel-title').value='';
@@ -451,7 +451,7 @@ function openReleaseModal() {
   document.getElementById('f-rel-status').value='학습필요';
 }
 
-async function saveRelease(btn) {
+async function saveRelease(btn) { if (FS.pcOnly('릴리스 저장')) return;
   const title = document.getElementById('f-rel-title').value.trim();
   if (!title) return;
   await techWithBtn(btn, () => techSaveReleaseInner(title));
@@ -472,13 +472,13 @@ async function techSaveReleaseInner(title) {
   Toast.success('릴리스가 추가되었습니다');
 }
 
-async function updateReleaseStatus(id, status) {
+async function updateReleaseStatus(id, status) { if (FS.pcOnly('릴리스 상태 변경')) return;
   await FS.update('releases', id, { status });
   const r = releases.find(x=>x.id===id);
   if (r) r.status=status;
 }
 
-async function deleteRelease(id) {
+async function deleteRelease(id) { if (FS.pcOnly('릴리스 삭제')) return;
   if (!await Dialog.confirm('이 릴리스를 삭제하시겠습니까?', true)) return;
   await FS.remove('releases', id);
   releases = releases.filter(x=>x.id!==id);

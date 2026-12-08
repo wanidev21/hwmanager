@@ -7,6 +7,14 @@ load_dotenv()
 
 app = FastAPI()
 
+
+# 운영 Hosting(firebase.json)과 같게 no-cache — 로컬에서 파일을 고친 뒤 브라우저가 예전 JS·화면 조각을 쓰지 않도록
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
 app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
 app.mount("/pages", StaticFiles(directory="frontend/pages"), name="pages")
 

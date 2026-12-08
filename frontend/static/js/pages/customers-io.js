@@ -79,6 +79,7 @@ function parseCsv(text) {
 }
 
 async function importAssetCsv(input) {
+  if (FS.pcOnly('CSV 가져오기')) { input.value = ''; return; }
   const file = input.files[0];
   input.value = '';
   if (!file) return;
@@ -201,6 +202,7 @@ function closeCsvModal() {
   csvPlan = []; csvTarget = null;
 }
 async function applyCsvImport() {
+  if (FS.pcOnly('CSV 가져오기')) return;
   if (csvApplying || !csvTarget) return;
   const { customerId, projectId } = csvTarget;
   // 미리보기를 연 뒤 다른 곳에서 고객사·프로젝트가 지워졌으면 적용하지 않음

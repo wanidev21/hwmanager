@@ -53,6 +53,7 @@ window.Parts = (() => {
   // 카드 아래 버튼: 다음 단계 한 번에. 입고된 부품은 교체 대신 Unused·DOA로도 처리 가능
   // listName: 화면의 부품 배열 변수 이름 (onclick 안에서 사용)
   function actionsHtml(p, listName) {
+    if (FS.isField()) return '';   // 폰(현장)은 보기만 — 교체·판정은 작업 완료 창, 나머지 단계는 PC
     const n = next(p);
     if (!n) return '';
     const main = `<button class="pt-next" onclick="Parts.advance('${p.id}', ${listName})">${FS.icon('check', 16)} ${n} 처리 <span class="text-hint" style="font-weight:600;">— ${hint(p, n)}</span></button>`;
@@ -88,6 +89,7 @@ window.Parts = (() => {
 
   // 한 단계 진행 (날짜 자동 기록). 오프라인이어도 바로 반영
   async function advance(id, list) {
+    if (FS.pcOnly('부품 단계 진행')) return;
     const p = (list || []).find(x => x.id === id);
     if (!p) return;
     const n = next(p);
@@ -108,19 +110,20 @@ window.Parts = (() => {
 
   // 입고된 부품을 Unused·DOA로 판정 → 반납 대기. DOA는 같은 부품을 새로 요청한 기록을 만듦
   async function judge(id, kind, list) {
+    if (FS.pcOnly('부품 판정')) return;
     const p = (list || []).find(x => x.id === id);
     if (!p || !KINDS[kind]) return;
     const msg = kind === 'doa'
       ? `'${p.name}'을(를) DOA(받은 부품 불량)로 처리할까요?\n이 부품은 반납 대상이 되고, 같은 부품을 새로 요청합니다.`
       : `'${p.name}'을(를) 교체하지 않고 미사용(Unused) 반납할까요?`;
-    if (!await Dialog.confirm(msg)) return;
+    if (!await Dialog.confirm(msg) || FS.pcOnly('부품 판정')) return;   // 확인하는 사이 폰 폭이 됐으면 쓰지 않음
     setKind(p, kind);
     Toast.success(kind === 'doa' ? `'${p.name}' DOA — 반납 대기, 새 부품 요청 추가` : `'${p.name}' 미사용 반납 대기`);
     document.dispatchEvent(new CustomEvent('parts-changed'));
   }
-  function setKind(p, kind, sn = {}) {
-    const date = FS.localDate();
-    const patch = { kind, return_required: true, 'dates.판정': date };
+  function setKind(p, kind, sn = {}, when, extra) {
+    const date = when || FS.localDate();   // 판정일 (작업 완료 때는 실제 작업일 — 반납 기한 기준)
+    const patch = { ...(extra || {}), kind, return_required: true, 'dates.판정': date };
     if (sn.new_sn) patch.new_sn = sn.new_sn;   // 반납할 부품(미사용·DOA) S/N
     FS.updateNow('parts', p.id, patch);
     p.kind = kind; p.return_required = true; p.dates = { ...(p.dates || {}), '판정': date };
@@ -128,7 +131,7 @@ window.Parts = (() => {
     const id = p.id;
     FS.audit('수정', '부품', id, p.name, `${KINDS[kind]} 판정${p.asset_host ? ' · ' + p.asset_host : ''}`);
     logTicket(p, `${p.name} — ${KINDS[kind]} 판정 (${KIND_HINT[kind]}) · 반납 기한 ${FS.formatDate(deadline(p))}`);
-    if (kind === 'doa') requestAgain(p, date);
+    if (kind === 'doa') requestAgain(p, FS.localDate());   // 재요청은 실제로 요청하는 오늘
   }
   // DOA: 같은 부품을 새로 요청한 기록 (doa_of = DOA 판정된 부품)
   function requestAgain(p, date) {
@@ -141,16 +144,49 @@ window.Parts = (() => {
       ticket_id: p.ticket_id || '', ticket_title: p.ticket_title || '', customer_id: p.customer_id || '',
       asset_id: p.asset_id || '', asset_host: p.asset_host || '',
     };
-    const nid = FS.addNow('parts', { ...again, ...FS.creator() });
-    FS.audit('등록', '부품', nid, p.name, 'DOA 재요청');
-    logTicket(p, `${p.name} — DOA로 다시 요청 (새 RMA 번호를 입력하세요)`);
+    const record = nid => {
+      FS.audit('등록', '부품', nid, p.name, 'DOA 재요청');
+      logTicket(p, `${p.name} — DOA로 다시 요청 (새 RMA 번호를 입력하세요)`);
+    };
+    // 오프라인(전산실): 바로 기록 (같은 부품을 동시에 오프라인 DOA 판정하면 두 건이 될 수 있으나, 남이 진행한 재요청을 덮어쓰지는 않음)
+    const offline = () => record(FS.addNow('parts', { ...again, ...FS.creator() }));
+    if (!navigator.onLine) { offline(); return; }
+    // 온라인: 이미 재요청이 있으면(예전 방식의 무작위 id 포함) 만들지 않음. id를 'doa-<원래 부품>'으로 고정해 동시 판정도 한 건
+    // 약한 신호에서 8초 안에 결론이 안 나면 바로 기록으로 전환 (앱을 닫아도 재요청이 사라지지 않도록 — 늦게 성공하면 중복 1건 가능)
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; offline(); } }, 8000);
+    (async () => {
+      // 서버에서 확인 (캐시만 보면 다른 기기가 만든 재요청을 놓침 — 연결이 안 되면 reject → 바로 기록)
+      const prev = await firebase.firestore().collection('parts').where('doa_of', '==', p.id).limit(1).get({ source: 'server' });
+      if (!prev.empty) return false;
+      if (settled) return false;   // 이미 8초가 지나 바로 기록했으면 여기서 새로 만들지 않음
+      return FS.addOnce('parts', 'doa-' + p.id, { ...again, ...FS.creator() });
+    })().then(made => {
+      clearTimeout(timer);
+      if (settled) { if (made) record('doa-' + p.id); return; }
+      settled = true;
+      if (made) record('doa-' + p.id);
+      else Toast.info(`'${p.name}'은(는) 이미 다시 요청한 기록이 있어 새로 만들지 않았습니다`);
+    }, e => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+      if (e && e.code === 'unavailable') offline(); else Toast.error('DOA 재요청 저장 실패: ' + (e.code || e.message));
+    });
   }
 
   // 작업 완료 때 현장 결과 적용: 'used'(교체 완료) | 'unused' | 'doa'. sn: {new_sn, old_sn}
-  function applyResult(p, result, sn = {}) {
-    if (result !== 'used') { setKind(p, result, sn); return; }
-    const date = FS.localDate();
-    const patch = { status: '교체', kind: 'used', 'dates.교체': date };
+  // when: 실제 작업일 ('YYYY-MM-DD') — 결과를 며칠 뒤에 입력해도 교체·판정일(반납 기한 기준)이 작업일로
+  function applyResult(p, result, sn = {}, when) {
+    const date = when || FS.localDate();
+    // 앱에 입고 처리 전이었지만 현장에서 받은 부품 → 입고(작업일)를 결과와 같은 쓰기에 함께 기록
+    const arrive = (p.status || '요청') === '요청' ? { status: '입고', 'dates.입고': date } : null;
+    if (arrive) {
+      p.status = '입고'; p.dates = { ...(p.dates || {}), '입고': date };
+      logTicket(p, `${p.name} — 입고 (작업 완료 때 현장에서 확인)`);
+    }
+    if (result !== 'used') { setKind(p, result, sn, date, arrive); return; }
+    const patch = { ...(arrive || {}), status: '교체', kind: 'used', 'dates.교체': date };
     if (sn.new_sn) patch.new_sn = sn.new_sn;
     if (sn.old_sn) patch.old_sn = sn.old_sn;
     FS.updateNow('parts', p.id, patch);
@@ -159,6 +195,46 @@ window.Parts = (() => {
     const dl = deadline(p);
     FS.audit('수정', '부품', p.id, p.name, `교체 완료${p.asset_host ? ' · ' + p.asset_host : ''}`);
     logTicket(p, `${p.name} — 교체 완료${p.new_sn ? ' · 새 S/N ' + p.new_sn : ''}${p.old_sn ? ' · 불량 S/N ' + p.old_sn : ''}${dl ? ' · 반납 기한 ' + FS.formatDate(dl) : ''}`);
+  }
+
+  // 완료했지만 부품 결과(교체·미사용·DOA)를 아직 넣지 않은 작업의 부품 (작업 화면·홈·티켓 공통 기준)
+  // = 연결 티켓의 교체 대기(입고·used) 부품 중 그 작업일까지 입고된 것 (입고일 없으면 포함).
+  // 같은 티켓에 그 뒤 작업이 있으면 그 작업 몫: 작업일이 이후인 예정 작업, 또는 더 나중에 완료한 작업
+  // (같은 날이면 완료 처리한 순서 completed_ts, 그 값이 없는 예전 작업끼리는 id 순)
+  // 날짜가 하나도 없는 예전 완료 작업은 입고일과 상관없이 포함 (누락보다 표시가 안전)
+  function resultPending(j, jobs, parts) {
+    if (!j || (j.status || '예정') !== '완료' || !j.ticket_id) return [];
+    const at = j.completed_at || j.date || '9999-12-31';
+    // 완료할 때 결과를 비워 둔 부품을 작업에 남겨 둔 경우(result_parts, 2026-12-08~): 그 부품만, 다음 일정을 잡아도 이 작업에서.
+    // 같은 부품을 이 작업보다 나중에 완료한 작업도 비워 두었으면 그 작업 몫 (한 곳에만 표시)
+    if (Array.isArray(j.result_parts)) {
+      const laterDone = x => {
+        const xa = x.completed_at || x.date || '';
+        if (xa !== at) return xa > at;
+        const xt = x.completed_ts || 0, jt = j.completed_ts || 0;
+        return xt !== jt ? xt > jt : x.id > j.id;
+      };
+      const claimed = new Set((jobs || []).filter(x => x.id !== j.id && x.ticket_id === j.ticket_id && (x.status || '예정') === '완료'
+        && Array.isArray(x.result_parts) && laterDone(x)).flatMap(x => x.result_parts));
+      return (parts || []).filter(p => j.result_parts.includes(p.id) && !claimed.has(p.id)
+        && p.ticket_id === j.ticket_id && (p.status || '요청') === '입고' && kindOf(p) === 'used');
+    }
+    // 예전 작업(result_parts 없음): 날짜로 추정. 단 다른 완료 작업이 result_parts로 맡은 부품은 그 작업 몫
+    const assigned = new Set((jobs || []).filter(x => x.ticket_id === j.ticket_id && (x.status || '예정') === '완료' && Array.isArray(x.result_parts))
+      .flatMap(x => x.result_parts));
+    const later = (jobs || []).some(x => {
+      if (x.id === j.id || x.ticket_id !== j.ticket_id) return false;
+      const st = x.status || '예정';
+      if (st === '예정') return !x.date || x.date >= at;
+      if (st !== '완료') return false;
+      const xa = x.completed_at || x.date || '';
+      if (xa !== at) return xa > at;
+      const xt = x.completed_ts || 0, jt = j.completed_ts || 0;
+      return xt !== jt ? xt > jt : x.id > j.id;
+    });
+    if (later) return [];
+    return (parts || []).filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '입고' && kindOf(p) === 'used'
+      && !assigned.has(p.id) && (!p.dates?.['입고'] || p.dates['입고'] <= at));
   }
 
   // ── 등록·수정 창 (body에 한 번 만들어 두고 재사용) ──
@@ -174,6 +250,7 @@ window.Parts = (() => {
         <div class="modal-header"><h3 id="pt-m-title">부품 추가</h3><button class="modal-close" data-close>×</button></div>
         <div class="modal-body">
           <div id="pt-m-link" class="pt-m-link"></div>
+          <div id="pt-m-ro" class="pt-m-ro" style="display:none;">보기 전용 — 부품 등록·수정·단계 진행은 PC에서 합니다 (현장의 교체·미사용·DOA 결과는 작업 완료 창에서)</div>
           <div class="form-group"><label class="form-label">부품 *</label><input type="text" class="form-input" id="pt-name" placeholder="예: 3.84TB NVMe SSD, PSU 2400W" autocomplete="off"></div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">P/N</label><input type="text" class="form-input pt-mono" id="pt-pn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -215,7 +292,7 @@ window.Parts = (() => {
         </div>
         <div class="modal-footer">
           <button class="btn btn-danger" id="pt-del" style="margin-right:auto;">삭제</button>
-          <button class="btn" data-close>취소</button>
+          <button class="btn" data-close id="pt-cancel">취소</button>
           <button class="btn btn-primary" id="pt-save">저장</button>
         </div>
       </div>`;
@@ -235,6 +312,9 @@ window.Parts = (() => {
     editList = list || editList;
     const p = id ? editList.find(x => x.id === id) : null;
     if (id && !p) { Toast.error('이미 삭제된 항목입니다'); return; }
+    // 폰(현장): 새 부품은 PC에서, 기존 부품은 보기 전용 (홈·검색·장비 이력에서 와도 같은 창)
+    const ro = FS.isField();
+    if (ro && !p) { FS.pcOnly('부품 등록'); return; }
     editId = id || null;
     preset = p ? null : (link || {});
     const src = p || {};
@@ -257,12 +337,20 @@ window.Parts = (() => {
     $('pt-replaced').value = src.dates?.['교체'] || '';
     $('pt-kind').value = kindOf(src);
     $('pt-memo').value = src.memo || '';
-    $('pt-del').style.display = p ? '' : 'none';
+    $('pt-del').style.display = p && !ro ? '' : 'none';
+    $('pt-save').style.display = ro ? 'none' : '';
+    $('pt-cancel').textContent = ro ? '닫기' : '취소';
+    $('pt-m-ro').style.display = ro ? '' : 'none';
+    if (ro) $('pt-m-title').textContent = '부품 보기';
+    modal.querySelectorAll('.modal-body input, .modal-body select, .modal-body textarea').forEach(el => {
+      el.disabled = ro || (el.id === 'pt-return-days' && src.return_required === false);
+    });
     modal.style.display = 'flex';
     if (!p) $('pt-name').focus();
   }
 
   function save() {
+    if (FS.pcOnly('부품 저장')) return;
     const name = $('pt-name').value.trim();
     if (!name) { Toast.error('부품을 입력하세요'); $('pt-name').focus(); return; }
     const status = $('pt-status').value;
@@ -321,6 +409,7 @@ window.Parts = (() => {
   }
 
   async function del() {
+    if (FS.pcOnly('부품 삭제')) return;
     const p = editList.find(x => x.id === editId);
     if (!p || !await Dialog.confirm(`'${p.name}' 부품 기록을 삭제하시겠습니까?`, true)) return;
     FS.remove('parts', p.id).catch(e => Toast.error('삭제 실패: ' + (e.code || e.message)));
@@ -330,5 +419,5 @@ window.Parts = (() => {
     Toast.success('삭제되었습니다');
   }
 
-  return { STAGES, STAGE_HINT, KINDS, KIND_HINT, kindOf, next, deadline, due, isOpen, label, redoTag, stepsHtml, actionsHtml, advance, judge, applyResult, openModal };
+  return { STAGES, STAGE_HINT, KINDS, KIND_HINT, kindOf, next, deadline, due, isOpen, label, redoTag, stepsHtml, actionsHtml, advance, judge, applyResult, resultPending, openModal };
 })();

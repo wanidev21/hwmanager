@@ -5,6 +5,7 @@
 
 // ── 준비 템플릿 (팀 공용) ──
 function jbOpenTemplates() {
+  if (FS.pcOnly('준비 템플릿 관리')) return;
   document.getElementById('jb-tpl-modal').style.display = 'flex';
   const first = jbTemplates()[0];
   jbTplCur = first ? jbTplCopy(first) : { id: null, idx: null, name: '', items: [{ text: '', due_days: null }] };
@@ -73,6 +74,7 @@ function jbTplSeedBatch(batch, skipIdx) {
   });
 }
 function jbTplSave() {
+  if (FS.pcOnly('준비 템플릿 관리')) return;
   jbTplSync();
   const t = jbTplCur;
   const name = t.name.trim();
@@ -91,6 +93,7 @@ function jbTplSave() {
   jbTplRenderEdit();
 }
 async function jbTplDelete() {
+  if (FS.pcOnly('준비 템플릿 관리')) return;
   const t = jbTplCur;
   if (!await Dialog.confirm(`'${t.name}' 템플릿을 삭제하시겠습니까?\n이미 등록된 작업에는 영향이 없습니다.`, true)) return;
   const db = firebase.firestore(), batch = db.batch();

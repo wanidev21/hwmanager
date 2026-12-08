@@ -23,7 +23,7 @@
 
 <div class="flex-between mb-3">
   <input type="text" class="form-input" id="kb-search" placeholder="제목·증상·원인·조치·키워드 검색..." oninput="renderTable()" style="max-width:360px;">
-  <button class="btn btn-primary" onclick="openModal()">+ 새 KB</button>
+  <button class="btn btn-primary pc-only" onclick="openModal()">+ 새 KB</button>
 </div>
 <div class="quick-filters" id="quick-filters">
   <span class="quick-filter" onclick="toggleFilter(this,'GPU')">GPU</span>
@@ -125,7 +125,7 @@ function init() {
   const d0 = window.hwPageFilter && window.hwPageFilter.page === 'kb' && window.hwPageFilter.kbDraft;
   const fromTicket = d0 && Date.now() - (d0.at || 0) < 60000 ? d0 : null;   // 1분 넘은 초안은 버려진 것으로 봄
   if (window.hwPageFilter && window.hwPageFilter.page === 'kb') window.hwPageFilter = null;
-  if (fromTicket) setTimeout(() => kbOpenDraft(fromTicket), 0);
+  if (fromTicket && !FS.isField()) setTimeout(() => kbOpenDraft(fromTicket), 0);   // 폰(현장)은 조회만 — 초안은 버림
   document.querySelectorAll('.quick-filter').forEach(el => el.classList.remove('active'));
   const uid = FS.getCurrentUser().uid;
   FS.watch([['kb_articles', [['user_id', '==', uid]]]], ([articles]) => {
@@ -185,8 +185,8 @@ function showDetail(id, fromTap) {
     <div class="flex-between mb-3">
       <span style="font-weight:600;font-size:14px;">${esc(a.title||'')}</span>
       <div class="flex gap-1">
-        <button class="btn btn-sm" onclick="openModal('${id}')">수정</button>
-        <button class="btn btn-sm btn-danger" onclick="deleteKB('${id}')">삭제</button>
+        <button class="btn btn-sm pc-only" onclick="openModal('${id}')">수정</button>
+        <button class="btn btn-sm btn-danger pc-only" onclick="deleteKB('${id}')">삭제</button>
         <button class="btn btn-ghost btn-sm" onclick="kbSelectedId=null;document.getElementById('kb-detail-col').style.display='none'" aria-label="닫기">${FS.icon('close', 16)}</button>
       </div>
     </div>
@@ -202,6 +202,7 @@ function showDetail(id, fromTap) {
 }
 
 function openModal(id) {
+  if (FS.pcOnly('지식베이스 작성·수정')) return;
   const modal = document.getElementById('kb-modal');
   document.getElementById('kb-draft-note').style.display = 'none';   // 티켓 초안 안내는 kbOpenDraft에서만
   modal.style.display = 'flex';
@@ -227,6 +228,7 @@ function closeModal() {
   const n = document.getElementById('kb-draft-note'); if (n) n.style.display = 'none';
 }
 function kbOpenDraft(d) {
+  if (FS.pcOnly('지식베이스 작성')) return;
   openModal();
   document.getElementById('f-title').value = d.title || '';
   document.getElementById('f-symptom').value = d.symptom || '';
@@ -238,6 +240,7 @@ function kbOpenDraft(d) {
 }
 
 async function saveKB() {
+  if (FS.pcOnly('지식베이스 저장')) return;
   const btn = document.getElementById('kb-save-btn');
   if (btn.disabled) return;   // 저장 중 중복 클릭 방지
   const title = document.getElementById('f-title').value.trim();
@@ -279,6 +282,7 @@ async function kbSaveInner(title) {
 }
 
 async function deleteKB(id) {
+  if (FS.pcOnly('지식베이스 삭제')) return;
   if (!await Dialog.confirm('이 아티클을 삭제하시겠습니까?', true)) return;
   await FS.remove('kb_articles', id);
   allArticles = allArticles.filter(x=>x.id!==id);

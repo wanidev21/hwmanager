@@ -108,7 +108,7 @@
   @media (max-width:768px) {
     .ov-hello { font-size:22px; }
     .ov-hello .ov-name { display:none; }   /* 폰은 폭이 좁아 이름 생략 */
-    .ov-signals { margin-bottom:16px; }
+    .ov-signals, .ov-why { display:none; }   /* 팀 전체 집계는 PC에서 — 폰은 '내 작업'부터 (같은 숫자는 하단 탭 배지에도) */
     .ov-sig { flex-direction:column; gap:4px; padding:10px 12px; }
     .ov-sig-n { font-size:28px; }
     .ov-sig-s { display:none; }
@@ -119,6 +119,7 @@
     .ov-job { padding:12px 14px; }
     .ov-mine { display:block; }
     .ov-first { display:block; }
+    .ov-first.ov-empty { display:none; }   /* 급한 일이 없으면 칸을 비워 두지 않음 */
     .ov-pc-only { display:none; }
     #ov-upcoming { display:none; }   /* 폰은 '내 작업'이 대신 (7일 목록은 작업 탭에서) */
   }
@@ -295,13 +296,45 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       tag: t.priority, cls: t.priority === '긴급' ? 't-urgent' : '',
       onclick: `window.hwPageFilter={page:'tickets',ticketId:'${t.id}'};loadPage('tickets')`,   // 해당 티켓 바로 열기
     }));
+  // 폰에서 남긴 현장 메모 — 사무실 PC에서 케이스·RMA로 이어서 정리 (폰 홈에는 띄우지 않음: 현장에서 할 일이 아님)
+  const notes = FS.isField() ? [] : openTickets.filter(FS.fieldNotePending);
+  if (notes.length) todo.push({
+    cat: '장애',
+    title: `정리 전 현장 메모 ${notes.length}건`,
+    meta: notes.slice(0, 2).map(t => [t.asset_host, t.title].filter(Boolean).join(' ')).join(' · ') + (notes.length > 2 ? ' 외' : ''),
+    tag: '정리 대기', cls: '',
+    onclick: notes.length === 1 ? `window.hwPageFilter={page:'tickets',ticketId:'${notes[0].id}'};loadPage('tickets')`
+                                : "window.hwPageFilter={page:'tickets',status:'현장메모'};loadPage('tickets')",
+  });
+  // 현장 작업은 끝났는데 조치 결과(완료 보고)가 비어 있는 장애 — 폰으로 작업을 완료하고 복귀한 뒤 PC에서 보고할 것
+  const reportDue = FS.isField() ? [] : openTickets.filter(t => !(t.action || '').trim()
+    && jobs.some(j => j.ticket_id === t.id && j.status === '완료')
+    && !jobs.some(j => j.ticket_id === t.id && (j.status || '예정') === '예정'));
+  reportDue.slice(0, 3).forEach(t => todo.push({
+    cat: '장애',
+    title: `${t.title || '(제목 없음)'} — 완료 보고`,
+    meta: [custMap[t.customer_id], t.asset_host, '작업 완료 · 조치 결과 정리 전'].filter(Boolean).join(' · '),
+    tag: '보고 대기', cls: '',
+    onclick: `window.hwPageFilter={page:'tickets',ticketId:'${t.id}'};loadPage('tickets')`,
+  }));
+  // 완료했지만 부품 결과(교체·미사용·DOA)를 아직 넣지 않은 작업 — 반납 기한이 이 입력에서 시작되므로 먼저 확인에
+  jobs.filter(j => j.status === '완료')
+    .map(j => ({ j, pend: Parts.resultPending(j, jobs, parts) })).filter(x => x.pend.length)
+    .slice(0, 3)
+    .forEach(({ j, pend }) => todo.push({
+      cat: '작업',
+      title: `${j.title || '작업'} — 부품 결과 입력`,
+      meta: [custMap[j.customer_id], pend.map(p => p.name || '부품').join(', ')].filter(Boolean).join(' · '),
+      tag: '결과 대기', cls: 't-soon',
+      onclick: `window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')`,
+    }));
   returning
     .filter(x => x.due.d <= 3)
     .sort((a, b) => a.due.d - b.due.d)
     .slice(0, 3)
     .forEach(({ p, due }) => todo.push({
       cat: '부품',
-      title: `${p.name || '부품'} 불량 반납`,
+      title: `${p.name || '부품'} ${{ used: '불량 반납', unused: '미사용 반납', doa: 'DOA 반납' }[Parts.kindOf(p)] || '반납'}`,
       meta: [custMap[p.customer_id], p.asset_host, p.case_no ? 'RMA ' + p.case_no : ''].filter(Boolean).join(' · '),
       tag: due.text, cls: due.d < 0 ? 't-over' : 't-soon',
       onclick: `window.hwPageFilter={page:'parts',partId:'${p.id}'};loadPage('parts')`,
@@ -318,6 +351,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       onclick: "window.hwPageFilter={page:'warranty',status:'urgent'};loadPage('warranty')",
     }));
 
+  document.querySelector('.ov-first').classList.toggle('ov-empty', !todo.length);
   document.getElementById('ov-todo').innerHTML = todo.length ? todo.map(it => `
     <div class="ov-row" onclick="${it.onclick}">
       <span class="ov-cat">${it.cat}</span>

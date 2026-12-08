@@ -806,6 +806,7 @@ function getItemRows() {
 
 // status 생략(저장 버튼) 시 현재 상태 유지, '완료'면 완료 처리
 async function saveDraft(status) {
+  if (FS.pcOnly('납품확인서 저장·삭제')) return;
   if (dnSaving) return;
   status = status || editingStatus || '작성중';
   dnSaving = true;
@@ -828,6 +829,7 @@ async function saveDraft(status) {
 }
 
 async function dnSaveNote(status) {
+  if (FS.pcOnly('납품확인서 저장·삭제')) return;
   if (editingNoteId && dnItemsLoadFailed) {
     throw new Error('품목을 불러오지 못한 문서라 저장하지 않았습니다 (기존 품목 보호). 목록으로 나갔다가 다시 열어 주세요');
   }
@@ -891,6 +893,7 @@ async function dnSaveNote(status) {
     if (changed && !await Dialog.confirm('편집을 시작한 뒤 다른 곳에서 이 납품확인서가 수정되었습니다.\n지금 저장하면 그 변경(추가된 품목 포함)이 내 내용으로 덮어써집니다.\n\n덮어쓰려면 확인, 최신 내용을 먼저 보려면 취소 후 다시 열어 주세요.', true)) {
       throw Object.assign(new Error('저장 취소 — 다른 곳에서 수정된 문서입니다'), { code: 'dn/conflict' });
     }
+    if (FS.isField()) throw Object.assign(new Error('저장 취소 — 납품확인서는 PC에서 저장합니다'), { code: 'dn/conflict' });
     if (left()) throw Object.assign(new Error('저장 취소 — 저장 중 다른 문서를 열었거나 화면을 떠났습니다'), { code: 'dn/conflict' });
     rev = Math.max(liveRev, openedRev) + 1;
     batch.update(db.collection('delivery_notes').doc(noteId), { ...noteData, rev, updated_at: now });
@@ -926,7 +929,8 @@ async function dnSaveNote(status) {
 }
 
 async function deleteNote(id) {
-  if (!await Dialog.confirm('이 납품확인서를 삭제하시겠습니까?', true)) return;
+  if (FS.pcOnly('납품확인서 저장·삭제')) return;
+  if (!await Dialog.confirm('이 납품확인서를 삭제하시겠습니까?', true) || FS.pcOnly('납품확인서 저장·삭제')) return;
   // 문서와 품목을 batch 하나로 삭제 (일부만 지워지고 실패하는 일이 없도록)
   try {
     const items = await FS.getAll('delivery_items',[['delivery_id','==',id]]);

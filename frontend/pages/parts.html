@@ -15,7 +15,7 @@
   @media (max-width:960px) { .pp-grid { grid-template-columns:minmax(0,1fr); } }
   @media (max-width:768px) {
     .pp-seg { width:100%; }
-    .pp-seg button { flex:1; height:42px; padding:0 4px; }
+    .pp-seg button { flex:1; height:44px; padding:0 4px; }
     .pp-search { width:100%; }
     .pp-head .btn-primary { width:100%; justify-content:center; }
   }
@@ -25,7 +25,7 @@
   <div class="pp-seg" id="pp-seg"></div>
   <div class="flex gap-2" style="flex-wrap:wrap;flex:1;justify-content:flex-end;">
     <input type="search" class="form-input pp-search" id="pp-q" placeholder="부품 · P/N · S/N · RMA번호 · 장비" oninput="ppRender()" autocomplete="off">
-    <button class="btn btn-primary" onclick="Parts.openModal(null, {}, ppParts)">+ 부품 추가</button>
+    <button class="btn btn-primary pc-only" onclick="Parts.openModal(null, {}, ppParts)">+ 부품 추가</button>
   </div>
 </div>
 <div class="pp-grid" id="pp-list"></div>

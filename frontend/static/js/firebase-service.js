@@ -252,6 +252,19 @@ window.FS = {
     _track(ref.set({ ...data, created_at: now, updated_at: now })).catch(_writeFailed);
     return ref.id;
   },
+  // 정해진 id로 한 번만 만들기 (두 사람이 동시에 같은 기록을 만들어도 한 건만 — 예: DOA 재요청 'doa-<부품id>').
+  // 트랜잭션이라 온라인에서만: 이미 있으면 건드리지 않음 (그사이 진행된 단계·RMA 번호를 되돌리지 않도록).
+  // 결과 Promise: true = 만듦, false = 이미 있음. 오프라인·연결 실패는 reject → 호출한 쪽이 addNow 등으로 대체
+  addOnce(collection, id, data) {
+    const now = firebase.firestore.FieldValue.serverTimestamp();
+    const ref = _db.collection(collection).doc(id);
+    if (!navigator.onLine) return Promise.reject(Object.assign(new Error('offline'), { code: 'unavailable' }));
+    return _track(_db.runTransaction(async tx => {
+      const cur = await tx.get(ref);
+      if (!cur.exists) tx.set(ref, { ...data, created_at: now, updated_at: now });
+      return !cur.exists;
+    }));
+  },
   updateNow(collection, id, data) {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     _track(_db.collection(collection).doc(id).update({ ...data, updated_at: now })).catch(_writeFailed);
@@ -369,6 +382,21 @@ window.FS = {
     if (!value) return '';
     return `<button type="button" class="copy-btn" data-v="${FS.esc(value)}" aria-label="${FS.esc(label)} 복사" title="${FS.esc(label)} 복사"`
       + ` onclick="event.stopPropagation();FS.copyText(this.dataset.v, this.getAttribute('aria-label').replace(/ 복사$/, '') + ' 복사됨')">${FS.icon('copy', 14)}</button>`;
+  },
+
+  // 폰 = 현장 도구 (조회 + 메모 + 작업 완료 기록). 폭 기준은 CSS와 같은 768px
+  // 화면은 폰일 때 PC 전용 버튼을 그리지 않고(FS.isField()), 편집을 여는 함수·저장 함수는 입구에서 FS.pcOnly()로 한 번 더 막음
+  // (안내 버튼·카드 누르기·뒤로가기 복원 등 다른 길로 들어와도 쓰지 않도록). 권한 문제가 아니라 화면 정책 — PC에서는 그대로
+  isField() { return window.matchMedia('(max-width:768px)').matches; },
+  // 폰에서 남긴 현장 메모 중 아직 PC에서 정리를 시작하지 않은 것 — 홈·장애 목록의 '정리 전 현장 메모'.
+  // 메모를 남길 때 field_note_open: true, PC에서 수정·정리 칸 저장·상태 변경을 하면 false (tickets.html tkPickup)
+  fieldNotePending(t) {
+    return !!t && t.field_note_open === true && t.status !== '완료';
+  },
+  pcOnly(what) {
+    if (!FS.isField()) return false;
+    if (window.Toast) Toast.info(`${what || '이 작업'}은(는) PC에서 할 수 있습니다`);
+    return true;
   },
 
   // innerHTML 템플릿에 사용자 입력값을 넣을 때 사용 (<bond0> 같은 표기가 태그로 해석되지 않도록)

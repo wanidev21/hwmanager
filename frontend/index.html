@@ -64,11 +64,11 @@
         <a class="nav-item" data-page="kb" href="#">
           <span class="nav-icon"><i data-icon="book"></i></span> 지식베이스
         </a>
-        <a class="nav-item" data-page="tech" href="#">
+        <a class="nav-item pc-only" data-page="tech" href="#">
           <span class="nav-icon"><i data-icon="notes"></i></span> 기술 학습
         </a>
 
-        <div id="admin-section" style="display:none;">
+        <div id="admin-section" class="pc-only" style="display:none;">   <!-- 관리자 메뉴는 PC 전용 -->
           <div class="nav-group-label">관리</div>
           <a class="nav-item" data-page="users" href="#">
             <span class="nav-icon"><i data-icon="users"></i></span> 회원 관리
@@ -157,20 +157,34 @@
   </div>
 
   <!-- 전체 검색 (장비·고객사·프로젝트·티켓·작업) -->
-  <!-- 폰: 현장에서 장애 빠른 등록 (홈·장비·장애 화면). 장비를 고르면 장애 티켓 등록 창이 그 장비로 채워져 열림 -->
-  <button class="fab" id="fab-incident" aria-label="장애 등록"><i data-icon="plus" data-size="20"></i>장애</button>
-  <div class="modal-overlay" id="qi-modal" style="display:none;">
+  <!-- 폰: 현장 메모 (홈·작업·장비·장애 화면). 장비 고르고 본 것을 적으면 '접수' 장애로 남김 → 사무실 PC에서 케이스·RMA 등 이어서 정리 -->
+  <button class="fab" id="fab-incident" aria-label="현장 메모"><i data-icon="plus" data-size="20"></i>현장 메모</button>
+  <div class="modal-overlay" id="qi-modal" data-close="hwFieldNoteClose" style="display:none;">
     <div class="modal qi-panel">
       <div class="modal-header">
-        <h3>장애 등록 — 장비 선택</h3>
+        <h3 id="qi-title">현장 메모 — 장비 선택</h3>
         <button class="modal-close" id="qi-close" aria-label="닫기">×</button>
       </div>
-      <div class="qi-bar">
-        <i data-icon="search" data-size="20"></i>
-        <input type="search" id="qi-q" placeholder="호스트명 · S/N · IP · 고객사" aria-label="장비 검색" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div id="qi-step-pick">
+        <div class="qi-bar">
+          <i data-icon="search" data-size="20"></i>
+          <input type="search" id="qi-q" placeholder="호스트명 · S/N · IP · 고객사" aria-label="장비 검색" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="qi-results" id="qi-results"></div>
+        <div class="qi-foot"><button class="btn" id="qi-noasset" style="width:100%;">장비 없이 메모</button></div>
       </div>
-      <div class="qi-results" id="qi-results"></div>
-      <div class="qi-foot"><button class="btn" id="qi-noasset" style="width:100%;">장비 없이 등록</button></div>
+      <div id="qi-step-note" style="display:none;">
+        <div class="qi-asset" id="qi-asset"></div>
+        <div class="qi-note">
+          <label for="qi-text">본 것 · 고객이 말한 것</label>
+          <textarea id="qi-text" rows="5" placeholder="예) 전면 PSU2 주황 LED, 고객 오늘 오전부터 팬 소음" autocomplete="off"></textarea>
+          <div class="qi-help">첫 줄이 장애 제목이 됩니다. '접수' 상태로 남기고 케이스·부품은 PC에서 이어서 정리합니다.</div>
+        </div>
+        <div class="qi-foot qi-foot-row">
+          <button class="btn" id="qi-back">장비 다시 고르기</button>
+          <button class="btn btn-primary" id="qi-save">메모 남기기</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -246,7 +260,21 @@
     // opts.scroll: 복원할 스크롤 위치
     // opts.force: 같은 화면이어도 다시 열기 (전체 검색에서 지금 화면의 다른 항목을 연 경우)
     // PC 전용 화면: 폰에서는 링크·뒤로 가기·새로고침으로 들어와도 홈으로
-    const PC_ONLY_PAGES = ['delivery', 'calendar'];
+    // 폭이 폰↔PC 경계(768px)를 넘으면(창 크기 조절·태블릿 회전) 지금 화면을 그 모드로 다시 그림 — 보던 항목(상세)은 유지.
+    // 폰에서 숨긴 기능은 함수 입구(FS.pcOnly)에서도 막으므로, 다시 그리기 전에 누른 버튼도 쓰지 않음
+    matchMedia('(max-width:768px)').addEventListener('change', () => {
+      if (!currentPage || !FS.getCurrentUser()) return;
+      // 입력 창이 열려 있거나(작업 완료 창 등) 쓰던 내용이 있을 수 있는 화면이면 다시 그리지 않음 — 입력을 잃지 않도록.
+      // 이때 폰에서 막아야 할 쓰기는 함수 입구의 FS.pcOnly()가 막고, 버튼은 다음 화면 갱신 때 바뀜
+      // (티켓 정리 칸은 임시 저장이 있어 다시 그려도 '이어서 쓰기'로 복원됨)
+      const typing = ['tl-text', 'jb-new-text'].some(id => document.getElementById(id)?.value.trim())
+        || (currentPage === 'delivery' && typeof dnHasUnsaved === 'function' && dnHasUnsaved());
+      if ([...document.querySelectorAll('.modal-overlay')].some(_visible) || typing) return;
+      const v = _viewState();
+      window.hwPageFilter = v.filter ? { ...v.filter, page: currentPage } : null;
+      loadPage(currentPage, { force: true, fromHistory: true, scroll: v.scroll });
+    });
+    const PC_ONLY_PAGES = ['delivery', 'calendar', 'users', 'audit'];   // 폰 = 현장 도구 (조회·메모·작업 완료 기록)
     async function loadPage(page, opts = {}) {
       if (PC_ONLY_PAGES.includes(page) && matchMedia('(max-width:768px)').matches) page = 'overview';
       if (currentPage === page && !opts.force) return;
@@ -296,7 +324,7 @@
       window.pageViewState = null;   // 이 화면이 정의하지 않으면 이전 화면 것이 남지 않도록 (스냅샷 저장 뒤)
 
       document.querySelectorAll('.nav-item, .tab-item').forEach(el => {
-        // 캘린더는 PC 메뉴에 없으므로 작업 일정을 켜 둠 (폰 더보기 시트에는 캘린더 항목이 있음)
+        // 캘린더는 메뉴에 없으므로(작업 일정의 '캘린더' 버튼, PC 전용) 작업 일정을 켜 둠
         el.classList.toggle('active', el.dataset.page === page || (page === 'calendar' && el.dataset.page === 'jobs' && !el.classList.contains('tab-item')));
       });
       const group = PAGE_GROUPS[page] || '';
@@ -751,50 +779,156 @@
     }
     function closeSearch() { searchModal.style.display = 'none'; }
 
-    // ── 장애 빠른 등록 (폰): 장비 검색 → 고르면 장애 티켓 등록 창을 그 장비로 열기 ──
+    // ── 현장 메모 (폰): 장비 검색 → 본 것을 적으면 '접수' 장애로 저장 (등록 창·상태·담당은 PC에서) ──
     const qiModal = document.getElementById('qi-modal');
     const qiInput = document.getElementById('qi-q');
+    const qiText = document.getElementById('qi-text');
+    let qiAsset = null;   // 고른 장비 {asset_id, asset_host, ...} — null = 아직 안 고름, {} = 장비 없이
     function _qiRender() {
       const q = qiInput.value.trim().toLowerCase();
       const box = document.getElementById('qi-results');
-      if (!q) { box.innerHTML = '<div class="gs-hint">장비 이름·S/N·IP 또는 고객사 이름 일부를 입력하세요</div>'; return; }
-      if (!gsLoaded.has('assets')) { box.innerHTML = '<div class="gs-hint">장비 목록을 불러오는 중… (장비 없이 등록도 가능)</div>'; return; }
+      if (!q) { box.innerHTML = '<div class="gs-hint">장비 이름·S/N·IP·위치 또는 고객사 이름 일부를 입력하세요</div>'; return; }
+      if (!gsLoaded.has('assets')) { box.innerHTML = '<div class="gs-hint">장비 목록을 불러오는 중… (장비 없이 메모도 가능)</div>'; return; }
       const cust = id => (gsData.customers.find(c => c.id === id) || {}).name || '';
       const has = v => String(v ?? '').toLowerCase().includes(q);
       const hits = gsData.assets
-        .filter(a => has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(cust(a.customer_id)))
+        .filter(a => has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.location) || has(a.model) || has(cust(a.customer_id)))
         .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }))
         .slice(0, 30);
       box.innerHTML = hits.length ? hits.map(a => `
         <div class="gs-hit" data-asset="${a.id}">
           <span class="gs-title mono">${FS.esc(a.hostname || a.serial || '-')}</span>
-          <span class="gs-meta">${FS.esc([cust(a.customer_id), a.serial && 'S/N ' + a.serial, a.ip_address].filter(Boolean).join(' · '))}</span>
+          <span class="gs-meta">${FS.esc([cust(a.customer_id), a.location, a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</span>
         </div>`).join('') : '<div class="gs-hint">일치하는 장비가 없습니다</div>';
     }
-    function _qiOpen(prefill) {
-      qiModal.style.display = 'none';
-      window.hwPageFilter = { page: 'tickets', newFor: prefill };
-      loadPage('tickets', { force: true });
+    // 2단계: 고른 장비를 위에 보여 주고 메모 입력 (keepText: 장비만 다시 고른 경우 쓰던 글 유지)
+    function _qiNote(prefill, keepText) {
+      qiAsset = prefill || {};
+      document.getElementById('qi-step-pick').style.display = 'none';
+      document.getElementById('qi-step-note').style.display = '';
+      document.getElementById('qi-title').textContent = '현장 메모';
+      const a = qiAsset;
+      document.getElementById('qi-asset').innerHTML = a.asset_id
+        ? `<span class="mono">${FS.esc(a.asset_host || '-')}</span><span class="qi-asset-meta">${FS.esc([a.customer_name, a.asset_serial && 'S/N ' + a.asset_serial].filter(Boolean).join(' · '))}</span>`
+        : '<span class="qi-asset-meta">장비 없이 남김 — PC에서 장비를 연결하세요</span>';
+      if (!keepText) qiText.value = '';
+      _qiDraftSave();
+      qiText.focus();
     }
-    document.getElementById('fab-incident').addEventListener('click', () => {
-      _gsStart();
-      qiInput.value = '';
+    // 쓰던 현장 메모는 이 기기에 임시 저장 (앱을 닫거나 새로고침해도 이어서). 티켓 정리 칸과 같은 hw-draft: 규칙
+    // — 7일 지나면 앱 시작 때, 수동 로그아웃 때 지움(공용 기기 대비). 남기기·버리기를 하면 바로 지움
+    const _qiDraftKey = () => `hw-draft:${FS.getCurrentUser()?.uid || ''}:fieldnote`;
+    function _qiDraftSave() {
+      try {
+        if (qiText.value.trim()) localStorage.setItem(_qiDraftKey(), JSON.stringify({ text: qiText.value, asset: qiAsset, at: Date.now() }));
+        else localStorage.removeItem(_qiDraftKey());
+      } catch (e) {}
+    }
+    function _qiDraftGet() { try { return JSON.parse(localStorage.getItem(_qiDraftKey()) || 'null'); } catch (e) { return null; } }
+    function _qiDraftClear() { try { localStorage.removeItem(_qiDraftKey()); } catch (e) {} }
+    // 남긴 메모의 보관본: 서버에 올라간 것이 확인될 때까지 이 기기에 둠 (거절되거나, 기기 보관이 꺼진 채 앱을 닫아
+    // 쓰기가 사라졌으면 쓰던 메모로 되살림). hw-draft: 규칙이라 7일·수동 로그아웃 때 정리
+    const _qiSentKey = () => `hw-draft:${FS.getCurrentUser()?.uid || ''}:fieldnote-sent`;
+    function _qiSentGet() { try { return JSON.parse(localStorage.getItem(_qiSentKey()) || 'null') || { items: {} }; } catch (e) { return { items: {} }; } }
+    function _qiSentPut(m) {
+      try {
+        if (Object.keys(m.items || {}).length) localStorage.setItem(_qiSentKey(), JSON.stringify({ items: m.items, at: Date.now() }));
+        else localStorage.removeItem(_qiSentKey());
+      } catch (e) {}
+    }
+    let _qiConfirming = false;
+    window._qiConfirmSent = function _qiConfirmSent() {
+      if (_qiConfirming || !FS.getCurrentUser() || !Object.keys(_qiSentGet().items).length) return;
+      _qiConfirming = true;
+      const db = firebase.firestore();
+      db.waitForPendingWrites()   // 거절된 쓰기도 큐에서 빠지면 끝남
+        .then(() => Promise.all(Object.keys(_qiSentGet().items).map(id =>
+          db.collection('tickets').doc(id).get({ source: 'server' }).then(snap => [id, snap.exists]))))
+        .then(res => {
+          const cur = _qiSentGet(), lost = [];
+          res.forEach(([id, ok]) => { if (!cur.items[id]) return; if (!ok) lost.push(cur.items[id]); delete cur.items[id]; });
+          _qiSentPut(cur);
+          if (!lost.length) return;
+          const d = _qiDraftGet();
+          const text = [d && d.text, ...lost.map(x => x.text)].filter(Boolean).join('\n\n');
+          try { localStorage.setItem(_qiDraftKey(), JSON.stringify({ text, asset: (d && d.asset) || lost[0].asset || {}, at: Date.now() })); } catch (e) {}
+          Toast.warn(`올라가지 못한 현장 메모 ${lost.length}건을 되살렸습니다 — '현장 메모'를 눌러 다시 남기세요`, 8000);
+        })
+        .catch(() => { window.addEventListener('online', () => window._qiConfirmSent(), { once: true }); })   // 오프라인: 연결되면 다시
+        .finally(() => { _qiConfirming = false; });
+    };
+    function _qiPick() {
+      document.getElementById('qi-step-pick').style.display = '';
+      document.getElementById('qi-step-note').style.display = 'none';
+      document.getElementById('qi-title').textContent = '현장 메모 — 장비 선택';
       _qiRender();
-      qiModal.style.display = 'flex';
       qiInput.focus();   // 클릭 처리 안에서 바로 포커스해야 폰 키보드가 올라옴
-    });
+    }
+    // 다른 화면에서 장비를 정해 열기 (장비 상세·장애 상세의 '현장 메모'). prefill 없으면 장비 고르기부터
+    window.hwFieldNote = async prefill => {
+      _gsStart();
+      // 쓰다 만 메모가 있으면 이어서 (다른 장비로 열었으면 물어봄)
+      const d = _qiDraftGet();
+      if (d && d.text && d.text.trim()) {
+        const same = !prefill || !prefill.asset_id || (d.asset && d.asset.asset_id === prefill.asset_id);
+        if (same || await Dialog.confirm(`쓰다 만 현장 메모가 있습니다${d.asset && d.asset.asset_host ? ' (' + d.asset.asset_host + ')' : ''}.\n이어서 쓸까요? (취소하면 버리고 새로 씁니다)`)) {
+          qiInput.value = ''; qiModal.style.display = 'flex';
+          qiText.value = d.text; _qiNote(d.asset || {}, true);
+          return;
+        }
+        _qiDraftClear();
+      }
+      qiInput.value = ''; qiText.value = ''; qiAsset = null;
+      qiModal.style.display = 'flex';
+      if (prefill && prefill.asset_id) _qiNote(prefill); else _qiPick();
+    };
+    // 닫기·뒤로가기·바깥 누르기: 쓰던 메모가 있으면 확인
+    window.hwFieldNoteClose = async () => {
+      if (qiText.value.trim() && !await Dialog.confirm('쓰던 현장 메모가 있습니다.\n남기지 않고 버릴까요?', true)) return;
+      _qiDraftClear();
+      qiText.value = '';
+      qiModal.style.display = 'none';
+    };
+    function _qiSave() {
+      const text = qiText.value.trim();
+      if (!text) { Toast.error('본 것을 한 줄 이상 적어 주세요'); qiText.focus(); return; }
+      if (_qiSave.busy) return;   // 두 번 눌러 중복 등록 방지
+      _qiSave.busy = true; setTimeout(() => { _qiSave.busy = false; }, 800);
+      const first = text.split('\n')[0].trim();
+      const a = qiAsset || {};
+      const data = {
+        title: first.length > 60 ? first.slice(0, 60) + '…' : first,
+        symptom: text, status: '접수', priority: '보통', assignee: '', completed_at: null,
+        source: 'field_note', field_note_open: true,   // PC 홈·장애 목록에 '정리 전 현장 메모'로 (PC에서 손대면 false)
+        customer_id: a.customer_id || '', asset_id: a.asset_id || '',
+        asset_host: a.asset_host || '', asset_serial: a.asset_serial || '', asset_model: a.asset_model || '',
+      };
+      const id = FS.addNow('tickets', { ...data, ...FS.creator() });
+      FS.audit('등록', '티켓', id, data.title, '현장 메모' + (data.asset_host ? ' · ' + data.asset_host : ''));
+      const sent = _qiSentGet(); sent.items[id] = { text, asset: a }; _qiSentPut(sent);   // 서버 확인 전까지 보관
+      qiText.value = '';
+      _qiDraftClear();
+      window._qiConfirmSent();
+      qiModal.style.display = 'none';
+      if (navigator.onLine) Toast.success('현장 메모를 남겼습니다 — PC 장애 목록에서 이어서 정리하세요');
+      else if (FS.persistenceOn) Toast.success('이 기기에 저장했습니다 — 연결되면 올라갑니다');
+      else Toast.warn('연결되면 올라갑니다 — 이 브라우저는 기기 보관이 꺼져 있어, 올라가기 전에 앱을 닫으면 사라질 수 있습니다', 6000);
+    }
+    document.getElementById('fab-incident').addEventListener('click', () => window.hwFieldNote());
     qiInput.addEventListener('input', _qiRender);
+    qiText.addEventListener('input', _qiDraftSave);
     document.getElementById('qi-results').addEventListener('click', e => {
       const hit = e.target.closest('[data-asset]');
       const a = hit && gsData.assets.find(x => x.id === hit.dataset.asset);
-      // 이름도 함께 넘겨, 장애 화면이 데이터를 기다리지 않고 등록 창을 바로 채워 열도록
-      if (a) _qiOpen({ customer_id: a.customer_id || '', asset_id: a.id,
+      if (a) _qiNote({ customer_id: a.customer_id || '', asset_id: a.id,
         customer_name: (gsData.customers.find(c => c.id === a.customer_id) || {}).name || '',
-        asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' });
+        asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' }, true);
     });
-    document.getElementById('qi-noasset').addEventListener('click', () => _qiOpen({}));
-    document.getElementById('qi-close').addEventListener('click', () => qiModal.style.display = 'none');
-    qiModal.addEventListener('click', e => { if (e.target === qiModal) qiModal.style.display = 'none'; });
+    document.getElementById('qi-noasset').addEventListener('click', () => _qiNote({}, true));
+    document.getElementById('qi-back').addEventListener('click', _qiPick);
+    document.getElementById('qi-save').addEventListener('click', _qiSave);
+    document.getElementById('qi-close').addEventListener('click', () => window.hwFieldNoteClose());
+    qiModal.addEventListener('click', e => { if (e.target === qiModal) window.hwFieldNoteClose(); });
 
     // 검색어 → 결과 [{group, page, filter, title, meta, score}]. 앞부분 일치일수록 위로
     function _gsSearch(q) {
@@ -836,7 +970,7 @@
         meta: join([cust(p.customer_id), p.warranty_expire ? '워런티 ' + FS.formatDate(p.warranty_expire) : '']),
       }));
       add('장애 티켓', gsData.tickets, t => ({
-        score: score(t.title, host(t), t.asset_host, t.asset_serial, t.assignee, t.symptom),
+        score: score(t.title, host(t), t.asset_host, t.asset_serial, t.case_no, t.assignee, t.symptom),   // 벤더 케이스(SR) 번호로도
         page: 'tickets', filter: { ticketId: t.id },
         title: t.title || '(제목 없음)',
         meta: join([t.status || '접수', t.priority, cust(t.customer_id), host(t), t.assignee]),
@@ -1135,6 +1269,7 @@
       _resetIdle();
       _checkSync();   // 이전 실행에서 못 올린 저장이 남아 있는지
       _gsStart();     // 전체 검색·급한 일 배지용 실시간 구독
+      window._qiConfirmSent && window._qiConfirmSent();   // 지난번에 남긴 현장 메모가 서버에 올라갔는지
 
       // 새로고침: 기존 기록(n 번호)을 그대로 두고 보던 화면 복원
       const st = history.state;

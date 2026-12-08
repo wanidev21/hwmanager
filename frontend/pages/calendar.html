@@ -413,6 +413,7 @@ function setEvColor(color) {
 
 // ── 저장 (서버 응답을 기다리지 않음: 오프라인이어도 바로 반영) ──
 function saveEvent() {
+  if (FS.pcOnly('일정 저장')) return;
   if (calSaving) return;
   const title = document.getElementById('f-ev-title').value.trim();
   const date  = document.getElementById('f-ev-date').value;
@@ -447,8 +448,9 @@ function saveEvent() {
 }
 
 async function deleteEvent() {
+  if (FS.pcOnly('일정 삭제')) return;
   if (!editingId) return;
-  if (!await Dialog.confirm('이 일정을 삭제하시겠습니까?', true)) return;
+  if (!await Dialog.confirm('이 일정을 삭제하시겠습니까?', true) || FS.pcOnly('일정 삭제')) return;
   try { await FS.remove('calendar_events', editingId); }
   catch (e) { Toast.error('삭제 실패: ' + (e.code || e.message)); return; }
   fsEvents = fsEvents.filter(e => e.id !== editingId);

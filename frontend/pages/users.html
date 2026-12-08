@@ -18,7 +18,7 @@
   </div>
   <div style="padding:10px 14px;font-size:12px;color:var(--text-sub);line-height:1.6;border-top:1px solid var(--border);">
     추가한 계정은 <b>Google Cloud 콘솔 → OAuth 동의 화면 → 테스트 사용자</b>에도 등록해야 로그인할 수 있습니다
-    (캘린더 권한 때문에 앱이 테스트 모드). 목록에서 빼면 다음 화면 이동부터 접근이 막힙니다.
+    (OAuth 앱이 '테스트' 상태). 목록에서 빼면 다음 화면 이동부터 접근이 막힙니다.
   </div>
 </div>
 <div class="card" style="padding:0;overflow:hidden;">
@@ -92,6 +92,7 @@ function renderAccess() {
     </div>`).join('') || '<div class="acc-row"><span>없음</span></div>';
 }
 async function addAccess() {
+  if (FS.pcOnly('허용 계정 관리')) return;
   const el = document.getElementById('acc-email');
   const email = el.value.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { Toast.error('이메일 형식을 확인하세요'); return; }
@@ -103,7 +104,8 @@ async function addAccess() {
   } catch (e) { Toast.error('추가 실패: ' + (e.code || e.message)); }
 }
 async function removeAccess(email) {
-  if (!await Dialog.confirm(`${email} 계정의 접근을 막을까요?`, true)) return;
+  if (FS.pcOnly('허용 계정 관리')) return;
+  if (!await Dialog.confirm(`${email} 계정의 접근을 막을까요?`, true) || FS.pcOnly('허용 계정 관리')) return;
   try {
     await accRef().update({ emails: firebase.firestore.FieldValue.arrayRemove(email) });
     Toast.success('제외했습니다');
@@ -129,6 +131,7 @@ function renderUsers() {
 }
 
 async function changeRole(id, role) {
+  if (FS.pcOnly('역할 변경')) { renderUsers(); return; }
   if (role !== 'user' && role !== 'admin') { renderUsers(); return; }
   // 관리자가 자기 자신을 user로 내리면 이 화면·권한을 바로 잃으므로 한 번 더 경고
   const isSelfDemote = id === FS.getCurrentUser()?.uid && role !== 'admin';
@@ -138,7 +141,7 @@ async function changeRole(id, role) {
       + (otherAdmins ? '다른 관리자만 되돌릴 수 있습니다.' : '다른 관리자가 없어 관리 스크립트(set_admin.py)로만 복구할 수 있습니다.')
       + '\n계속하시겠습니까?'
     : `역할을 '${role}'로 변경하시겠습니까?`;
-  if (!await Dialog.confirm(msg, isSelfDemote)) {
+  if (!await Dialog.confirm(msg, isSelfDemote) || FS.pcOnly('역할 변경')) {   // 확인하는 사이 폰 폭이 됐으면 쓰지 않음
     renderUsers();   // 선택 상자를 원래 값으로 되돌림
     return;
   }

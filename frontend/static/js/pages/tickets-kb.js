@@ -52,6 +52,7 @@ function tkIsIPv6(tok) {
   return groups.length === need && groups.every(g => /^[0-9a-f]{1,4}$/i.test(g));
 }
 function tkToKb(id) {
+  if (FS.pcOnly('지식베이스 정리')) return;
   const t = allTickets.find(x => x.id === id);
   if (!t) return;
   const a = ticketAssets.find(x => x.id === t.asset_id);

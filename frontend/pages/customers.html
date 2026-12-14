@@ -26,6 +26,9 @@
 .av-label { font-size:10px; font-weight:600; color:var(--text-hint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
 .av-val { font-size:13px; color:var(--text); word-break:break-all; user-select:text; }
 .av-full { grid-column:1 / -1; }
+.av-sec { font-size:var(--fs-sm); font-weight:700; color:var(--text); padding:8px 0 4px; border-bottom:1px solid var(--border); margin-top:4px; }
+.av-sec:first-child { margin-top:0; padding-top:0; }
+.av-hw .av-val { white-space:pre-line; }
 /* 폰 장비 상세: 고객사›프로젝트 한 줄, 접힌 사양·펌웨어 */
 .av-where { font-size:12px; color:var(--text-sub); }
 .av-more { border:1px solid var(--border); }
@@ -38,6 +41,94 @@
 .wp-del { width:36px; height:36px; border:1px solid var(--ink); background:var(--surface); color:var(--text-sub); display:flex; align-items:center; justify-content:center; cursor:pointer; }
 @media (max-width:768px) { .wp-row { grid-template-columns:84px minmax(0,1fr) 36px; } .wp-row .wp-end { grid-column:2 / 3; } .wp-row .wp-memo { grid-column:2 / 3; } }
 .wp-sub { font-size:11px; color:var(--text-hint); font-weight:600; }
+/* 장비 등록 창: 성격별 구역 */
+.as-sec { font-size:var(--fs-md); font-weight:700; color:var(--text); padding:14px 0 8px; margin:6px 0 12px; border-bottom:1px solid var(--border); display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.modal-body > .as-sec:first-of-type { padding-top:0; margin-top:0; }
+.as-sec-hint { font-size:var(--fs-xs); font-weight:400; color:var(--text-hint); }
+/* 하드웨어 구성: 부품마다 [모델 | 수량 | 삭제] 줄, 디스크는 [용도 | 종류 | 모델·P/N | 용량 | 수량 | 삭제] */
+.sp-group { margin-bottom:14px; }
+.sp-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.sp-name { font-size:var(--fs-sm); font-weight:600; color:var(--text-sub); }
+.sp-total { font-size:var(--fs-sm); color:var(--text); font-family:var(--font-mono); }
+.sp-add { margin-left:auto; background:none; border:0; padding:4px 6px; font:inherit; font-size:var(--fs-sm); color:var(--primary-text); cursor:pointer; }
+.sp-add:hover { text-decoration:underline; }
+.sp-row { display:grid; grid-template-columns:minmax(0,1fr) 140px 76px 36px; gap:6px; align-items:center; margin-bottom:6px; }
+.sp-row.sp-disk { grid-template-columns:88px 122px minmax(0,1fr) 140px 84px 76px 36px; }
+.sp-row.sp-etc { grid-template-columns:140px minmax(0,1fr) 140px 76px 36px; }
+/* 스펙 표 붙여넣기 */
+.sb-note { font-size:var(--fs-sm); color:var(--text-sub); margin:8px 0; }
+.sb-warn { font-size:var(--fs-sm); color:var(--danger); margin:4px 0; }
+.sb-opts { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0; font-size:var(--fs-sm); }
+.sb-opts label { display:flex; align-items:center; gap:6px; }
+.sb-opts .form-select { width:auto; max-width:320px; }
+.sb-wrap { max-height:46vh; overflow:auto; border:1px solid var(--border); }
+.sb-wrap:empty { display:none; }
+.sb-table { border-collapse:collapse; width:100%; min-width:720px; font-size:var(--fs-sm); }
+.sb-table th { position:sticky; top:0; z-index:1; background:var(--surface-2); padding:6px; border-bottom:1px solid var(--border); text-align:left; }
+.sb-table td { padding:4px 6px; border-bottom:1px solid var(--border); }
+.sb-table tr.off td { opacity:.5; }
+.sb-table .sb-sec { display:flex; gap:4px; }
+.sb-table .sb-sec .form-select { width:118px; }
+.sb-table .sb-sec .form-input { width:118px; }
+.sb-table .sb-q { width:70px; text-align:right; }
+.sb-flag { color:var(--danger); white-space:nowrap; }
+.sl-h { max-width:150px; margin-bottom:4px; }
+.sb-table th .form-select { min-width:104px; }
+.sl-res { min-width:170px; }
+.sb-table .sl-grp { min-width:170px; }
+.sb-table th { white-space:nowrap; }
+.sl-h { white-space:normal; }
+.sl-mem { color:var(--text-sub); font-size:var(--fs-xs); }
+.sl-unused { color:var(--text-hint); }
+/* 설치 그룹 */
+#ig-box { border-bottom:1px solid var(--border); }
+.ig-head { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; font-size:var(--fs-base); }
+.ig-sum { color:var(--text-sub); font-size:var(--fs-sm); }
+.ig-btns { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; }
+.ig-row { display:flex; align-items:center; gap:12px; padding:0 14px; border-top:1px solid var(--border); }
+.ig-row.on { background:var(--selected-bg); color:var(--selected-text); }
+.ig-row.on .ig-meta, .ig-row.on .ig-contact, .ig-row.on .ig-contact a { color:inherit; }
+.ig-main { flex:1; min-width:0; text-align:left; background:none; border:0; padding:8px 0; min-height:44px; font:inherit; color:inherit; cursor:pointer; }
+.ig-name { display:block; font-size:var(--fs-base); font-weight:600; }
+.ig-meta { display:block; font-size:var(--fs-sm); color:var(--text-sub); }
+.ig-contact { font-size:var(--fs-sm); color:var(--text-sub); }
+.ig-contact a { color:var(--primary-text); white-space:nowrap; }
+.ig-count { font-size:var(--fs-sm); white-space:nowrap; }
+.ig-act { display:flex; align-items:center; gap:4px; }
+.ig-row.on .ig-act .btn-ghost { color:inherit !important; }
+.ig-row.on .ig-check { background:var(--surface); color:var(--text); }
+/* 설치 체크 */
+.ic-srv { border:1px solid var(--border); padding:12px 14px; margin-bottom:10px; }
+.ic-srv.ic-done { background:var(--surface-2); }
+.ic-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:var(--fs-md); }
+.ic-sn { font-size:var(--fs-base); user-select:text; }
+.ic-sub { font-size:var(--fs-sm); color:var(--text-sub); }
+.ic-parts { font-size:var(--fs-base); margin-top:6px; }
+.ic-checks { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.ic-check { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit; font-size:var(--fs-base); cursor:pointer; }
+.ic-check.on { background:var(--selected-bg); color:var(--selected-text); border-color:var(--selected-bg); }
+.ic-box { width:18px; height:18px; border:1px solid currentColor; display:inline-flex; align-items:center; justify-content:center; }
+.ic-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:10px; font-size:var(--fs-sm); color:var(--text-sub); }
+.ic-foot > .btn { margin-left:auto; }
+.ic-mode { display:flex; align-items:center; gap:6px; }
+.ic-mode .form-select { width:auto; }
+@media (max-width:768px) { .ic-checks { display:grid; grid-template-columns:1fr 1fr; } .ic-check { min-height:48px; text-align:left; } .ic-foot > .btn { width:100%; justify-content:center; } .ic-done .ic-foot > .btn { width:auto; } }
+.as-work { display:block; font-family:'Pretendard', sans-serif; font-size:var(--fs-xs); font-weight:400; color:var(--text-sub); }
+@media (max-width:768px) {
+  .ig-row { flex-wrap:wrap; gap:0 12px; }
+  .ig-contact { order:3; flex-basis:100%; }
+  .ig-contact:empty { display:none; }
+  .ig-contact a { display:inline-flex; align-items:center; min-height:44px; }
+}
+.sp-qty { text-align:right; }
+@media (max-width:768px) {
+  .sp-add { min-height:44px; }
+  .sp-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px 44px; }
+  .sp-row.sp-etc { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding-bottom:8px; border-bottom:1px dashed var(--border); }
+  .sp-row .wp-del { width:44px; height:44px; }
+  /* 장비 등록은 PC 전용이지만 768px 이하 창에서도 깨지지 않게: 용도·종류 / 모델·용량 / 수량·삭제 */
+  .sp-row.sp-disk { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding-bottom:8px; border-bottom:1px dashed var(--border); }
+}
 .cust-item {
   padding:10px 14px; border-bottom:1px solid var(--border);
   cursor:pointer; transition:background 0.1s;
@@ -198,6 +289,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
             <button class="btn btn-primary btn-sm pc-only" onclick="openAssetModal()">+ 장비 추가</button>
           </div>
         </div>
+        <div id="ig-box" style="display:none;"></div>
         <div style="overflow-x:auto;">
           <table id="asset-table" class="table table-clickable">
             <thead>
@@ -340,6 +432,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
     <div class="modal-body"><div class="av-grid" id="av-body"></div></div>
     <div class="modal-footer">
       <button class="btn" onclick="closeAssetView()">닫기</button>
+      <button class="btn" id="av-install" style="display:none;">설치 체크</button>
       <button class="btn pc-only" id="av-ticket">장애 등록</button>
       <button class="btn pc-only btn-primary" id="av-edit">수정</button>
       <button class="btn btn-primary field-only" id="av-note">현장 메모</button>
@@ -349,56 +442,61 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 
 <!-- 장비 모달 -->
 <div class="modal-overlay" id="asset-modal" style="display:none;" onclick="if(event.target===this)closeAssetModal()">
-  <div class="modal" style="max-width:640px;">
+  <div class="modal" style="max-width:900px;">
     <div class="modal-header">
       <h3 id="asset-modal-title">장비 추가</h3>
       <button class="modal-close" onclick="closeAssetModal()">×</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="f-asset-id">
+      <div class="as-sec">기본 정보</div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">Hostname *</label><input type="text" class="form-input" id="f-asset-hostname" placeholder="server-01"></div>
-        <div class="form-group"><label class="form-label">장비유형</label><input type="text" class="form-input" id="f-asset-device-type" placeholder="서버, GPU서버..."></div>
+        <div class="form-group"><label class="form-label" for="f-asset-hostname">Hostname *</label><input type="text" class="form-input" id="f-asset-hostname" placeholder="server-01"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-device-type">장비유형</label><input type="text" class="form-input" id="f-asset-device-type" placeholder="서버, GPU서버..."></div>
       </div>
       <div class="form-row col-3">
-        <div class="form-group"><label class="form-label">모델명</label><input type="text" class="form-input" id="f-asset-model" placeholder="PowerEdge R750"></div>
-        <div class="form-group"><label class="form-label">M/T (머신타입)</label><input type="text" class="form-input" id="f-asset-machine-type" placeholder="7X06 · 8869AC1"></div>
-        <div class="form-group"><label class="form-label">S/N</label><input type="text" class="form-input" id="f-asset-serial" placeholder="시리얼번호"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-model">모델명</label><input type="text" class="form-input" id="f-asset-model" placeholder="PowerEdge R750"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-machine-type">M/T (머신타입)</label><input type="text" class="form-input" id="f-asset-machine-type" placeholder="7X06 · 8869AC1"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-serial">S/N</label><input type="text" class="form-input" id="f-asset-serial" placeholder="시리얼번호"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">IP 주소</label><input type="text" class="form-input" id="f-asset-ip" placeholder="192.168.1.10" inputmode="decimal"></div>
-        <div class="form-group"><label class="form-label">BMC IP</label><input type="text" class="form-input" id="f-asset-bmc-ip" placeholder="10.0.0.10 (iDRAC·iLO·XCC)" inputmode="decimal"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-install-date">설치일</label><input type="date" class="form-input" id="f-asset-install-date"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-group">설치 그룹</label><select class="form-select" id="f-asset-group"></select></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">위치</label><input type="text" class="form-input" id="f-asset-location" placeholder="서버실 Rack-A01"></div>
-        <div class="form-group"><label class="form-label">OS</label><input type="text" class="form-input" id="f-asset-os" placeholder="Ubuntu 22.04"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-work">업무명</label><input type="text" class="form-input" id="f-asset-work"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-facility">시설번호</label><input type="text" class="form-input" id="f-asset-facility"></div>
       </div>
+
+      <div class="as-sec">위치·접속</div>
+      <div class="form-row col-3">
+        <div class="form-group"><label class="form-label" for="f-asset-location">위치</label><input type="text" class="form-input" id="f-asset-location" placeholder="서버실 Rack-A01"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-ip">IP 주소</label><input type="text" class="form-input" id="f-asset-ip" placeholder="192.168.1.10" inputmode="decimal"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-bmc-ip">BMC IP</label><input type="text" class="form-input" id="f-asset-bmc-ip" placeholder="10.0.0.10 (iDRAC·iLO·XCC)" inputmode="decimal"></div>
+      </div>
+
+      <div class="as-sec">하드웨어 구성 <span class="as-sec-hint">서버 1대 기준 수량 · 모델이 다르면 '+ 추가'로 줄을 나눔</span>
+        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">스펙 표 붙여넣기</button></div>
+      <div id="as-spec-host"><div id="sp-form"></div></div>
+
+      <div class="as-sec">소프트웨어·펌웨어</div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">CPU</label><input type="text" class="form-input" id="f-asset-cpu" placeholder="Intel Xeon Gold 6338"></div>
-        <div class="form-group"><label class="form-label">메모리</label><input type="text" class="form-input" id="f-asset-memory" placeholder="512GB DDR4"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-os">OS</label><input type="text" class="form-input" id="f-asset-os" placeholder="Ubuntu 22.04"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-bios">BIOS 버전</label><input type="text" class="form-input" id="f-asset-bios" placeholder="1.12.3"></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">GPU</label><input type="text" class="form-input" id="f-asset-gpu" placeholder="NVIDIA H100 x8"></div>
-        <div class="form-group"><label class="form-label">디스크</label><input type="text" class="form-input" id="f-asset-disk" placeholder="NVMe 3.84TB x4"></div>
+      <div class="form-row col-3">
+        <div class="form-group"><label class="form-label" for="f-asset-bmc">BMC 버전</label><input type="text" class="form-input" id="f-asset-bmc" placeholder="3.00.00"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-raid">RAID 펌웨어</label><input type="text" class="form-input" id="f-asset-raid" placeholder="52.26.0-5179"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-driver">드라이버 버전</label><input type="text" class="form-input" id="f-asset-driver" placeholder="550.107.02"></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">BIOS버전</label><input type="text" class="form-input" id="f-asset-bios" placeholder="1.12.3"></div>
-        <div class="form-group"><label class="form-label">BMC버전</label><input type="text" class="form-input" id="f-asset-bmc" placeholder="3.00.00"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">RAID 펌웨어</label><input type="text" class="form-input" id="f-asset-raid" placeholder="52.26.0-5179"></div>
-        <div class="form-group"><label class="form-label">드라이버버전</label><input type="text" class="form-input" id="f-asset-driver" placeholder="550.107.02"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">설치일</label><input type="date" class="form-input" id="f-asset-install-date"></div>
-        <div class="form-group"></div>
-      </div>
+
+      <div class="as-sec">기타</div>
       <div class="form-group">
-        <label class="form-label">벤더케이스번호</label>
+        <label class="form-label" for="f-asset-vendor-case">벤더케이스번호</label>
         <input type="text" class="form-input" id="f-asset-vendor-case" placeholder="DEL-2024-12345">
       </div>
       <div class="form-group">
-        <label class="form-label">메모</label>
+        <label class="form-label" for="f-asset-memo">메모</label>
         <textarea class="form-textarea" id="f-asset-memo" rows="2"></textarea>
       </div>
     </div>
@@ -409,6 +507,81 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
   </div>
 </div>
 
+<!-- 설치 체크 (그룹의 서버들 또는 서버 하나) -->
+<div class="modal-overlay" id="ic-modal" data-view-layer style="display:none;" onclick="if(event.target===this)icClose()">
+  <div class="modal" style="max-width:820px;">
+    <div class="modal-header"><h3>설치 체크</h3><button class="modal-close" onclick="icClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body"><div class="sb-note" id="ic-sum" style="margin-top:0;"></div><div id="ic-list"></div></div>
+    <div class="modal-footer"><button class="btn" onclick="icClose()">닫기</button></div>
+  </div>
+</div>
+
+<!-- 설치 그룹 -->
+<div class="modal-overlay" id="ig-modal" style="display:none;" onclick="if(event.target===this)igClose()">
+  <div class="modal" style="max-width:900px;">
+    <div class="modal-header"><h3 id="ig-title">설치 그룹 추가</h3><button class="modal-close" onclick="igClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label" for="f-ig-name">그룹 이름 (업무명) *</label><input type="text" class="form-input" id="f-ig-name"></div>
+      <div class="form-row col-3">
+        <div class="form-group"><label class="form-label" for="f-ig-batch">차수</label><input type="text" class="form-input" id="f-ig-batch" list="ig-batches" placeholder="1차" autocomplete="off"><datalist id="ig-batches"></datalist></div>
+        <div class="form-group"><label class="form-label" for="f-ig-site">지역·지점</label><input type="text" class="form-input" id="f-ig-site" list="ig-sites" autocomplete="off"><datalist id="ig-sites"></datalist></div>
+        <div class="form-group"><label class="form-label" for="f-ig-count">계획 대수</label><input type="number" class="form-input" id="f-ig-count" min="1" step="1"></div>
+      </div>
+      <div class="form-row col-3">
+        <div class="form-group"><label class="form-label" for="f-ig-contact">고객 담당자</label><input type="text" class="form-input" id="f-ig-contact"></div>
+        <div class="form-group"><label class="form-label" for="f-ig-phone">연락처</label><input type="text" class="form-input" id="f-ig-phone" inputmode="tel"></div>
+        <div class="form-group"><label class="form-label" for="f-ig-install_date">설치 예정일</label><input type="date" class="form-input" id="f-ig-install_date"></div>
+      </div>
+      <div class="form-group"><label class="form-label" for="f-ig-swap_place">컨사인먼트 장착 장소 <span class="text-hint" style="font-weight:400;">(컨사인먼트가 있는 건만)</span></label>
+        <select class="form-select" id="f-ig-swap_place"><option value="">해당 없음·미정</option><option value="사무실">사무실 (장착 후 재포장)</option><option value="현장">현장</option></select></div>
+      <div class="form-group"><label class="form-label" for="f-ig-memo">메모</label><textarea class="form-textarea" id="f-ig-memo" rows="2" placeholder="특이사항, 제거한 부품 처리 등"></textarea></div>
+      <div class="as-sec">출고 스펙 <span class="as-sec-hint">서버 1대 기준 수량</span>
+        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">스펙 표 붙여넣기</button></div>
+      <div id="ig-spec-host"></div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="igClose()">취소</button><button class="btn btn-primary" onclick="igSave()">저장</button></div>
+  </div>
+</div>
+
+<!-- 서버 목록 붙여넣기 -->
+<div class="modal-overlay" id="sl-modal" style="display:none;" onclick="if(event.target===this)slClose()">
+  <div class="modal" style="max-width:1240px;">
+    <div class="modal-header"><h3>서버 목록 붙여넣기</h3><button class="modal-close" onclick="slClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <textarea class="form-textarea" id="sl-text" rows="3" aria-label="서버 목록 표" placeholder="엑셀·메일에서 서버 목록 표(S/N·업무명·위치 등, 컨사인먼트 수량은 있는 경우만)를 머리글까지 복사해 붙여 넣으세요 (Ctrl+V)" oninput="slParse()" spellcheck="false"></textarea>
+      <div class="sb-opts" id="sl-opts"></div>
+      <div class="sb-note" id="sl-note" role="status"></div>
+      <div class="sb-warn" id="sl-warn"></div>
+      <div class="sb-wrap" id="sl-preview"></div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="slClose()">취소</button><button class="btn btn-primary" id="sl-apply" onclick="slApply()" disabled>적용</button></div>
+  </div>
+</div>
+
+<!-- 스펙 표 붙여넣기 (장비·그룹 창 위에 뜸) -->
+<div class="modal-overlay" id="sb-modal" style="display:none;" onclick="if(event.target===this)sbClose()">
+  <div class="modal" style="max-width:980px;">
+    <div class="modal-header"><h3 id="sb-title">스펙 표 붙여넣기</h3><button class="modal-close" onclick="sbClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <textarea class="form-textarea" id="sb-text" rows="4" aria-label="스펙 표" placeholder="엑셀·메일에서 스펙 표(파트·설명·수량)를 복사해 여기에 붙여 넣으세요 (Ctrl+V)" oninput="sbParse()" spellcheck="false"></textarea>
+      <div class="sb-opts" id="sb-opts"></div>
+      <div class="sb-note" id="sb-note" role="status"></div>
+      <div class="sb-warn" id="sb-warn"></div>
+      <div class="sb-wrap" id="sb-preview"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="sbClose()">취소</button>
+      <button class="btn btn-primary" id="sb-apply" onclick="sbApply()" disabled>적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- customers-spec.js 먼저: customers-io.js가 불러올 때 SP_FLAT을 씀 -->
+<script src="/static/js/pages/customers-spec.js"></script>
+<script src="/static/js/pages/customers-bom.js"></script>
+<script src="/static/js/pages/customers-groups.js"></script>
+<script src="/static/js/pages/customers-install.js"></script>
+<script src="/static/js/pages/customers-servers.js"></script>
 <script src="/static/js/pages/customers-io.js"></script>
 <script>
 FS.requireAuth();
@@ -483,6 +656,7 @@ function init() {
     renderCustomers();
     if (document.getElementById('proj-panel').style.display !== 'none') renderProjects();
     if (document.getElementById('asset-panel').style.display !== 'none') renderAssets();
+    icRender();
     if (pending) {
       const p = pending; pending = null;
       if (p.assetId && allAssets.some(a => a.id === p.assetId)) jumpToAsset(p.assetId);
@@ -490,6 +664,10 @@ function init() {
         selectedCustomerId = allProjects.find(x => x.id === p.projectId).customer_id;
         renderCustomers();
         selectProject(p.projectId);
+        if (p.groupId) {   // 작업 일정에서 온 경우·뒤로 가기
+          igFilter = p.groupId; renderAssets();
+          if (p.check && igFilter && allAssets.some(a => a.group_id === p.groupId)) icOpen(p.groupId);
+        }
       } else if (p.customerId && allCustomers.some(c => c.id === p.customerId)) selectCustomer(p.customerId);
     }
   });
@@ -502,7 +680,7 @@ function pageViewState() {
   const p = allProjects.find(x => x.id === selectedProjectId);
   const c = allCustomers.find(x => x.id === selectedCustomerId);
   return {
-    filter: { customerId: selectedCustomerId, projectId: selectedProjectId, assetId: a ? a.id : null, q: document.getElementById('cust-search').value },
+    filter: { customerId: selectedCustomerId, projectId: selectedProjectId, groupId: igFilter || null, assetId: a ? a.id : null, q: document.getElementById('cust-search').value },
     key: a ? 'asset:' + a.id : '',
     label: a ? (a.hostname || '장비') : p ? (p.name || '프로젝트') : c ? (c.name || '고객사') : '고객사·자산',
   };
@@ -518,7 +696,7 @@ function renderCustomers() {
   );
   // 현장 조회용: Hostname · S/N · IP · 모델 · 위치로 장비 바로 찾기
   const hits = q ? allAssets.filter(a =>
-    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.machine_type) || has(a.location)
+    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.machine_type) || has(a.location) || has(a.work_name) || has(a.facility_no)
   ).slice(0, 30) : [];
   const custName = id => (allCustomers.find(c => c.id === id) || {}).name || '-';
   const projName = id => (allProjects.find(p => p.id === id) || {}).name || '-';
@@ -570,6 +748,7 @@ function jumpToAsset(id) {
   if (!a) return;
   selectedCustomerId = a.customer_id;
   selectedProjectId  = a.project_id;
+  igFilter = '';
   renderCustomers();
   showPanel('assets');
   renderAssets();
@@ -620,6 +799,7 @@ function renderProjects() {
 
 function selectProject(id) {
   if (selectedProjectId !== id) assetSort = { key: 'hostname', dir: 1 };
+  if (selectedProjectId !== id) igFilter = '';
   selectedProjectId = id;
   showPanel('assets');
   renderAssets();
@@ -671,7 +851,8 @@ function renderAssets() {
   document.getElementById('bc-cust-name2').textContent = c?.name || '';
   document.getElementById('bc-proj-name').textContent  = p?.name || '';
 
-  const assets = allAssets.filter(a => a.project_id === selectedProjectId).sort(assetCmp);
+  igRender();   // 설치 그룹 (고른 그룹이 사라졌으면 필터도 해제)
+  const assets = allAssets.filter(a => a.project_id === selectedProjectId && igShown(a)).sort(assetCmp);
   document.getElementById('bc-asset-count').textContent = assets.length ? `${assets.length}대` : '';
   document.querySelectorAll('#asset-panel .sort-ind').forEach(el => {
     el.textContent = el.dataset.k === assetSort.key ? (assetSort.dir > 0 ? '▲' : '▼') : '';
@@ -680,7 +861,7 @@ function renderAssets() {
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
-      <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}</td>
+      <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}${a.work_name && a.work_name !== a.hostname ? `<span class="as-work">${escHtml(a.work_name)}</span>` : ''}${icBadge(a) ? `<span class="as-work">${escHtml(icBadge(a))}</span>` : ''}</td>
       <td class="mono-cell">${escHtml(a.serial || '-')}</td>
       <td class="mono-cell">${escHtml(a.ip_address || '-')}</td>
       <td class="mono-cell">${escHtml(a.bmc_ip || '-')}</td>
@@ -705,6 +886,9 @@ function viewAsset(id) {
   avAssetId = id;
   document.getElementById('av-body').innerHTML = `<div id="av-info" style="display:contents;">${avInfoHtml(a)}</div>`;
   document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
+  const ic = document.getElementById('av-install');
+  ic.style.display = icRelevant(a) ? '' : 'none';
+  ic.onclick = () => icOpen(null, id);
   document.getElementById('av-ticket').onclick = () => {
     window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id,   // 이름도 넘겨 등록 창을 바로 채움
       customer_name: (allCustomers.find(c => c.id === a.customer_id) || {}).name || '',
@@ -723,35 +907,39 @@ function avInfoHtml(a) {
   const c = allCustomers.find(x => x.id === a.customer_id);
   const p = allProjects.find(x => x.id === a.project_id);
   document.getElementById('av-title').textContent = a.hostname || '장비 정보';
-  const fields = [
-    ['고객사', c?.name], ['프로젝트', p?.name],
-    ['장비유형', a.device_type], ['모델명', a.model],
-    ['M/T', a.machine_type],
-    ['S/N', a.serial], ['위치', a.location],
-    ['IP', a.ip_address], ['BMC IP', a.bmc_ip],
-    ['OS', a.os], ['CPU', a.cpu],
-    ['메모리', a.memory], ['GPU', a.gpu],
-    ['디스크', a.disk], ['BIOS', a.bios_version],
-    ['BMC', a.bmc_version], ['RAID', a.raid_version],
-    ['드라이버', a.driver_version],
-    ['설치일', a.install_date], ['벤더케이스', a.vendor_case_no],
-    ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')],
+  // 성격별 구역 (등록 창과 같은 순서). 하드웨어 구성은 값 있는 부품만 (여러 줄은 줄바꿈)
+  const hw = spDisplayPairs(a);
+  const sections = [
+    ['기본 정보', [['고객사', c?.name], ['프로젝트', p?.name], ['장비유형', a.device_type], ['모델명', a.model],
+                  ['M/T', a.machine_type], ['S/N', a.serial], ['설치일', a.install_date]]],
+    ['위치·접속', [['위치', a.location], ['IP', a.ip_address], ['BMC IP', a.bmc_ip]]],
+    ...(igDetailPairs(a).length ? [['설치', igDetailPairs(a)]] : []),
+    ['하드웨어 구성', hw],
+    ['소프트웨어·펌웨어', [['OS', a.os], ['BIOS', a.bios_version], ['BMC', a.bmc_version], ['RAID', a.raid_version],
+                  ['드라이버', a.driver_version]]],
+    ['기타', [['벤더케이스', a.vendor_case_no], ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')]]],
   ];
+  const fields = sections.flatMap(([, f]) => f);
   const AV_COPY = ['S/N', 'IP', 'BMC IP'];   // 현장에서 터미널·BMC 웹으로 옮겨 쓰는 값은 복사 버튼
-  const item = ([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</div></div>`;
+  const HW = [...hw.map(f => f[0]), '컨사인먼트 부품', '그룹 메모'];   // 여러 줄로 보일 칸
+  // 디스크는 줄이 길어(용도·종류·용량·모델) 한 줄 전체 폭
+  const item = ([l, v]) => `<div class="av-item${HW.includes(l) ? ' av-hw' : ''}${['디스크', '기타 부품'].includes(l) && HW.includes(l) ? ' av-full' : ''}"><div class="av-label">${FS.esc(l)}</div><div class="av-val">${FS.esc(v || '-')}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</div></div>`;
+  const sec = t => `<div class="av-item av-full av-sec">${FS.esc(t)}</div>`;
   const memoHtml = a.memo ? `<div class="av-item av-full"><div class="av-label">메모</div><div class="av-val" style="white-space:pre-wrap;">${FS.esc(a.memo)}</div></div>` : '';
   if (FS.isField()) {
-    // 폰(현장): 랙에서 찾고 접속하는 정보만 위에. 나머지는 값이 있는 것만 접어 둠
+    // 폰(현장): 랙에서 찾고 접속하는 정보만 위에. 나머지는 값이 있는 것만 구역별로 접어 둠
     const TOP = ['위치', 'IP', 'BMC IP', 'S/N'];
     const where = [c?.name, p?.name].filter(Boolean).join(' › ');
     const top = TOP.map(l => fields.find(f => f[0] === l)).filter(f => f && f[1]);
-    const rest = fields.filter(f => f[1] && !TOP.includes(f[0]) && !['고객사', '프로젝트'].includes(f[0]));
+    const skip = l => TOP.includes(l) || ['고객사', '프로젝트'].includes(l);
+    const restSecs = sections.map(([t, f]) => [t, f.filter(x => x[1] && !skip(x[0]))]).filter(([, f]) => f.length);
+    const n = restSecs.reduce((s, [, f]) => s + f.length, 0);
     return (where ? `<div class="av-item av-full av-where">${FS.esc(where)}</div>` : '') +
       (top.length ? top.map(item).join('') : '<div class="av-item av-full av-where">위치·IP·S/N 정보가 없습니다</div>') + memoHtml +
-      (rest.length ? `<details class="av-item av-full av-more"><summary>사양·펌웨어 ${rest.length}개</summary><div class="av-grid">${rest.map(item).join('')}</div></details>` : '');
+      (n ? `<details class="av-item av-full av-more"><summary>사양·펌웨어 ${n}개</summary><div class="av-grid">${restSecs.map(([t, f]) => sec(t) + f.map(item).join('')).join('')}</div></details>` : '');
   }
-  return fields.map(([l, v]) => `<div class="av-item"><div class="av-label">${l}</div><div class="av-val">${FS.esc(v || '-')}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</div></div>`).join('') +
-    (a.memo ? `<div class="av-item av-full"><div class="av-label">메모</div><div class="av-val" style="white-space:pre-wrap;">${FS.esc(a.memo)}</div></div>` : '');
+  return sections.map(([t, f]) => sec(t) + (f.length ? f.map(item).join('')
+      : '<div class="av-item av-full av-val" style="color:var(--text-hint);">입력된 부품이 없습니다</div>')).join('') + memoHtml;
 }
 
 // 이 장비의 이력 타임라인: 납품·장애 티켓·작업 일정·부품 교체·변경 이력을 시간순으로 (1회 조회, 최근 것이 위)
@@ -1147,10 +1335,6 @@ function openAssetModal(id) {
     document.getElementById('f-asset-ip').value          = a.ip_address     || '';
     document.getElementById('f-asset-os').value          = a.os             || '';
     document.getElementById('f-asset-bmc-ip').value      = a.bmc_ip         || '';
-    document.getElementById('f-asset-cpu').value         = a.cpu            || '';
-    document.getElementById('f-asset-memory').value      = a.memory         || '';
-    document.getElementById('f-asset-gpu').value         = a.gpu            || '';
-    document.getElementById('f-asset-disk').value        = a.disk           || '';
     document.getElementById('f-asset-bmc').value         = a.bmc_version    || '';
     document.getElementById('f-asset-bios').value        = a.bios_version   || '';
     document.getElementById('f-asset-driver').value      = a.driver_version || '';
@@ -1158,25 +1342,31 @@ function openAssetModal(id) {
     document.getElementById('f-asset-install-date').value= a.install_date   || '';
     document.getElementById('f-asset-vendor-case').value = a.vendor_case_no || '';
     document.getElementById('f-asset-memo').value        = a.memo           || '';
+    document.getElementById('f-asset-work').value        = a.work_name      || '';
+    document.getElementById('f-asset-facility').value    = a.facility_no    || '';
+    igFillSelect(document.getElementById('f-asset-group'), a.project_id, a.group_id);
+    igMountSpec('as-spec-host');
+    spFormLoad(a);   // 하드웨어 구성 (예전 글자 칸만 있는 장비는 모델·수량으로 나눠 미리 채움 — 저장해야 바뀜)
   } else {
     ['f-asset-hostname','f-asset-device-type','f-asset-model','f-asset-machine-type','f-asset-serial',
-     'f-asset-location','f-asset-ip','f-asset-bmc-ip','f-asset-os','f-asset-cpu','f-asset-memory',
-     'f-asset-gpu','f-asset-disk','f-asset-bmc','f-asset-bios','f-asset-driver','f-asset-raid',
-     'f-asset-install-date','f-asset-vendor-case','f-asset-memo']
+     'f-asset-location','f-asset-ip','f-asset-bmc-ip','f-asset-os',
+     'f-asset-bmc','f-asset-bios','f-asset-driver','f-asset-raid',
+     'f-asset-install-date','f-asset-vendor-case','f-asset-memo','f-asset-work','f-asset-facility']
       .forEach(i => document.getElementById(i).value = '');
+    igFillSelect(document.getElementById('f-asset-group'), selectedProjectId, igFilter);
+    igMountSpec('as-spec-host');
+    spFormLoad(null);
   }
+  asBase = asRead();
   document.getElementById('asset-modal').style.display = 'flex';
 }
 function closeAssetModal() { document.getElementById('asset-modal').style.display = 'none'; }
 
-async function saveAsset() {
-  if (FS.pcOnly('장비 저장')) return;
-  const hostname = document.getElementById('f-asset-hostname').value.trim();
-  if (!hostname) { Toast.error('Hostname을 입력하세요'); return; }
-  const data = {
-    customer_id:    selectedCustomerId,
-    project_id:     selectedProjectId,
-    hostname,
+// 장비 창의 입력값 (하드웨어 구성 제외 — customers-spec.js)
+let asBase = {};   // 창을 열 때의 값
+function asRead() {
+  return {
+    hostname:       document.getElementById('f-asset-hostname').value.trim(),
     device_type:    document.getElementById('f-asset-device-type').value.trim(),
     model:          document.getElementById('f-asset-model').value.trim(),
     machine_type:   document.getElementById('f-asset-machine-type').value.trim(),
@@ -1185,10 +1375,6 @@ async function saveAsset() {
     ip_address:     document.getElementById('f-asset-ip').value.trim(),
     os:             document.getElementById('f-asset-os').value.trim(),
     bmc_ip:         document.getElementById('f-asset-bmc-ip').value.trim(),
-    cpu:            document.getElementById('f-asset-cpu').value.trim(),
-    memory:         document.getElementById('f-asset-memory').value.trim(),
-    gpu:            document.getElementById('f-asset-gpu').value.trim(),
-    disk:           document.getElementById('f-asset-disk').value.trim(),
     bmc_version:    document.getElementById('f-asset-bmc').value.trim(),
     bios_version:   document.getElementById('f-asset-bios').value.trim(),
     driver_version: document.getElementById('f-asset-driver').value.trim(),
@@ -1196,20 +1382,42 @@ async function saveAsset() {
     install_date:   document.getElementById('f-asset-install-date').value,
     vendor_case_no: document.getElementById('f-asset-vendor-case').value.trim(),
     memo:           document.getElementById('f-asset-memo').value.trim(),
+    group_id:       document.getElementById('f-asset-group').value,
+    work_name:      document.getElementById('f-asset-work').value.trim(),
+    facility_no:    document.getElementById('f-asset-facility').value.trim(),
   };
+}
+async function saveAsset() {
+  if (FS.pcOnly('장비 저장')) return;
+  const hostname = document.getElementById('f-asset-hostname').value.trim();
+  if (!hostname) { Toast.error('Hostname을 입력하세요'); return; }
+  const qtyErr = spFormError();
+  if (qtyErr) { Toast.error(qtyErr); return; }
   const id = document.getElementById('f-asset-id').value;
+  const live = () => id ? allAssets.find(x => x.id === id) : null;
+  let hw = spFormValue(live());
+  if (hw.conflicts.length) {
+    if (!await Dialog.confirm(`이 창을 연 뒤 다른 곳에서 ${hw.conflicts.join(', ')} 구성이 바뀌었습니다.\n지금 입력한 내용으로 덮어쓸까요?`)) return;
+    if (FS.pcOnly('장비 저장')) return;
+    hw = spFormValue(live());   // 묻는 사이 바뀐 다른 부품도 반영
+  }
+  const form = asRead();
+  // 새 장비는 전부, 수정은 창을 연 뒤 바꾼 칸만 (그사이 다른 곳에서 바꾼 그룹·IP 등을 되돌리지 않도록)
+  const data = id ? Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== asBase[k]))
+    : { customer_id: selectedCustomerId, project_id: selectedProjectId, ...form };
+  const hwLocal = { spec: hw.spec, ...spLegacyFields(hw.spec) };   // 화면 목록에 바로 반영할 값 (patch는 'spec.<부품>' 경로일 수 있음)
   if (id) {
     const prevHost = (allAssets.find(x => x.id === id) || {}).hostname || '';
-    FS.updateNow('assets', id, data);
-    FS.audit('수정', '장비', id, data.hostname, data.serial ? 'S/N ' + data.serial : '');
-    if (prevHost !== hostname) FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', id, { asset_host: hostname })
+    FS.updateNow('assets', id, { ...data, ...hw.patch });   // 하드웨어 구성은 바꾼 부품만
+    FS.audit('수정', '장비', id, hostname, form.serial ? 'S/N ' + form.serial : '');
+    if (data.hostname && prevHost !== hostname) FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', id, { asset_host: hostname })
       .catch(e => console.warn('장비 이름 갱신 실패', e));
     const idx = allAssets.findIndex(x => x.id === id);
-    if (idx >= 0) allAssets[idx] = { ...allAssets[idx], ...data };
+    if (idx >= 0) allAssets[idx] = { ...allAssets[idx], ...data, ...hwLocal };
   } else {
-    const newId = FS.addNow('assets', { ...data, ...FS.creator() });
+    const newId = FS.addNow('assets', { ...data, ...hw.patch, ...FS.creator() });
     FS.audit('등록', '장비', newId, data.hostname, data.serial ? 'S/N ' + data.serial : '');
-    if (!allAssets.some(x => x.id === newId)) allAssets.push({ id: newId, ...data });
+    if (!allAssets.some(x => x.id === newId)) allAssets.push({ id: newId, ...data, ...hwLocal });
   }
   closeAssetModal();
   renderAssets();

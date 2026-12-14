@@ -203,6 +203,9 @@
       <div class="form-group"><label class="form-label">연결할 장애 티켓</label>
         <select class="form-select" id="f-jb-ticket" onchange="jbTicketPicked()"><option value="">선택 안 함</option></select>
       </div>
+      <div class="form-group" id="f-jb-group-wrap"><label class="form-label" for="f-jb-group">설치 그룹</label>
+        <select class="form-select" id="f-jb-group" onchange="jbGroupPicked()"><option value="">선택 안 함</option></select>
+      </div>
       <div class="form-row">
         <div class="form-group jb-combo"><label class="form-label" for="f-jb-asset-q">장비</label>
           <input type="hidden" id="f-jb-asset">
@@ -316,6 +319,7 @@
 <script>
 FS.requireAuth();
 
+let jbProjects = [];
 let jbJobs = [], jbTemplatesDb = [], jbCusts = [], jbAssets = [], jbTickets = [], jbPeople = [];
 let jbView = '예정';          // '예정' | '완료' | '취소' | '전체'
 let jbMineOnly = false;
@@ -361,9 +365,10 @@ function init() {
     const typing = (document.getElementById('jb-new-text')?.value.trim()) || jbFormDirty();
     return !typing || await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
   };
-  FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts']],
-    ([jobs, tpls, custs, assets, tickets, users, parts]) => {
+  FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts'], ['projects']],
+    ([jobs, tpls, custs, assets, tickets, users, parts, projects]) => {
       jbLoaded = true;
+      jbProjects = projects;
       jbJobs = jobs; jbTemplatesDb = tpls; jbAssets = assets; jbTickets = tickets; jbParts = parts;
       jbCusts = custs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       // 담당자 추천: 팀원 이름 + 티켓·작업에 이미 쓴 담당자
@@ -453,7 +458,46 @@ function jbItemsFromTemplate(tpl) {
 
 // ── 이름 ──
 function jbCustName(id) { return (jbCusts.find(c => c.id === id) || {}).name || ''; }
-function jbHost(j) { const a = jbAssets.find(x => x.id === j.asset_id); return a ? (a.hostname || a.serial || '') : (j.asset_host || ''); }
+function jbHost(j) { const a = jbAssets.find(x => x.id === j.asset_id); return a ? (a.hostname || a.serial || '') : (j.asset_host || j.group_name || ''); }
+// ── 설치 그룹 (projects.groups, customers-groups.js) ── 작업에는 project_id·group_id·group_name(지워져도 남는 이름)
+function jbGroupOf(pid, gid) { const p = jbProjects.find(x => x.id === pid); const g = p && p.groups && p.groups[gid]; return g ? { ...g, label: [g.batch, g.site, g.name].filter(Boolean).join(' · ') } : null; }
+function jbFillGroups(selected) {
+  const sel = document.getElementById('f-jb-group'), cid = document.getElementById('f-jb-customer').value;
+  const keep = selected !== undefined ? selected : sel.value;
+  const list = jbProjects.flatMap(p => Object.keys(p.groups || {}).map(gid => ({ value: `${p.id}/${gid}`, p, label: `${p.name || ''} › ${jbGroupOf(p.id, gid).label}` })))
+    .filter(o => !cid || o.p.customer_id === cid || o.value === selected).sort((a, b) => a.label.localeCompare(b.label, 'ko', { numeric: true }));
+  const old = jbJobs.find(x => x.id === document.getElementById('jb-edit-id').value);
+  if (keep && !list.some(o => o.value === keep) && old && old.group_id && `${old.project_id}/${old.group_id}` === keep && !jbGroupOf(old.project_id, old.group_id)) list.push({ value: keep, label: `${old.group_name || '그룹'} (삭제됨)` });
+  FS.setOptions(sel, list.map(({ value, label }) => ({ value, label })));
+  sel.value = list.some(o => o.value === keep) ? keep : '';
+  document.getElementById('f-jb-group-wrap').style.display = list.length ? '' : 'none';
+}
+function jbGroupPicked() {
+  const [pid, gid] = document.getElementById('f-jb-group').value.split('/');
+  const p = jbProjects.find(x => x.id === pid);
+  if (!p) return;
+  document.getElementById('f-jb-customer').value = p.customer_id || '';
+  const a = jbAssets.find(x => x.id === document.getElementById('f-jb-asset').value);
+  if (a && a.group_id !== gid) jbSetAsset('');   // 그룹 작업이면 장비는 비워도 됨
+  jbFillTickets(); jbFillGroups();
+}
+const jbGroupServers = j => j.group_id ? jbAssets.filter(a => a.project_id === j.project_id && a.group_id === j.group_id) : [];
+function jbGroupHtml(j) {
+  if (!j.group_id) return '';
+  const g = jbGroupOf(j.project_id, j.group_id), list = jbGroupServers(j), tel = String((g && g.phone) || '').replace(/[^0-9+]/g, '');
+  const done = list.filter(a => a.install && a.install.done_at).length;
+  return `<div class="jb-field"><div class="jb-field-row"><span>그룹</span><b>${FS.esc(g ? g.label : `${j.group_name || ''} (삭제됨)`)}</b></div>
+    ${g && (g.contact || tel) ? `<div class="jb-field-row"><span>담당</span><b>${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(g.phone)}</a>` : ''}</b></div>` : ''}
+    ${g && g.memo ? `<div class="jb-field-row"><span>메모</span><b style="white-space:pre-line;">${FS.esc(g.memo)}</b></div>` : ''}
+    <div class="jb-field-row"><span>서버</span><b>${list.length}대 · 설치 완료 ${done}</b></div>
+    ${g && list.length ? `<button class="btn" style="width:100%;margin-top:8px;" onclick="jbOpenGroup('${j.id}')">설치 체크 열기</button>` : ''}</div>`;
+}
+function jbOpenGroup(id) {
+  const j = jbJobs.find(x => x.id === id);
+  if (!j) return;
+  window.hwPageFilter = { page: 'customers', projectId: j.project_id, groupId: j.group_id, check: true };
+  loadPage('customers');
+}
 function jbMe() { return FS.getCurrentUser()?.displayName || ''; }
 
 // ── 목록 ──
@@ -611,6 +655,7 @@ function jbRenderDetail() {
     </div>
     <h3 style="font-size:16px;font-weight:700;margin-bottom:12px;line-height:1.4;">${FS.esc(j.title || '(제목 없음)')}</h3>
     ${metaHtml}
+    ${jbGroupHtml(j)}
     ${jbFieldHtml(j)}
     ${field ? '' : actHtml + restHtml}`;
   document.getElementById('jb-extra').innerHTML = field ? restHtml : '';
@@ -719,8 +764,10 @@ function jbOpenPr(jobId, mode = 'result') {
   // 덜 된 준비 항목은 막지 않고 알려만 줌
   const undone = complete ? jbItems(j).filter(i => !i.done) : [];
   const prep = document.getElementById('jb-pr-prep');
-  prep.style.display = undone.length ? '' : 'none';
+  const notInstalled = complete ? jbGroupServers(j).filter(a => !(a.install && a.install.done_at)).length : 0;
+  prep.style.display = undone.length || notInstalled ? '' : 'none';
   prep.textContent = undone.length ? `체크하지 않은 준비 항목 ${undone.length}개: ${undone.slice(0, 4).map(i => i.text).join(', ')}${undone.length > 4 ? ' 외' : ''}` : '';
+  if (notInstalled) prep.textContent += `${undone.length ? ' / ' : ''}설치 완료로 표시하지 않은 서버 ${notInstalled}대 (작업을 완료해도 서버별 체크는 그대로 남습니다)`;
   // 펌웨어: 장비가 연결돼 있으면 완료할 때 늘, 나중 입력 때는 아직 기록이 없을 때만
   const a = jbAssets.find(x => x.id === j.asset_id);
   const fw = a && (complete || !j.fw_changes);
@@ -1080,9 +1127,10 @@ function jbPickAsset(id) {
   if (a && a.customer_id && document.getElementById('f-jb-customer').value !== a.customer_id)
     document.getElementById('f-jb-customer').value = a.customer_id;   // 장비를 먼저 고르면 고객사 자동
   jbFillTickets();
+  jbFillGroups();
   if (!id) document.getElementById('f-jb-asset-q').focus();
 }
-function jbCustomerChanged() { jbFillAssets(); jbFillTickets(); }
+function jbCustomerChanged() { jbFillAssets(); jbFillTickets(); jbFillGroups(); }
 function jbFillTickets(selected) {
   const cid = document.getElementById('f-jb-customer').value;
   const aid = document.getElementById('f-jb-asset').value;
@@ -1107,6 +1155,7 @@ function jbTicketPicked() {
   if (t.customer_id) document.getElementById('f-jb-customer').value = t.customer_id;
   jbFillAssets(t.asset_id || '');
   jbFillTickets(t.id);
+  jbFillGroups();
 }
 function jbTypeHint() {
   const hint = document.getElementById('jb-type-hint');
@@ -1135,13 +1184,14 @@ function jbOpenModal(id, prefill) {
   document.getElementById('f-jb-customer').value = src.customer_id || '';
   jbFillAssets(src.asset_id || '');
   jbFillTickets(src.ticket_id || '');
+  jbFillGroups(src.group_id ? `${src.project_id}/${src.group_id}` : '');
   document.getElementById('f-jb-title').value = j ? (j.title || '') : '';
   document.getElementById('f-jb-assignee').value = j ? (j.assignee || '') : (prefill?.assignee || jbMe());
   document.getElementById('f-jb-memo').value = src.memo || '';
   jbTypeHint();
   jbFormBase = jbFormSnap();
 }
-const JB_FORM_IDS = ['f-jb-ticket', 'f-jb-asset', 'f-jb-asset-q', 'f-jb-customer', 'f-jb-date', 'f-jb-time', 'f-jb-type', 'f-jb-title', 'f-jb-assignee', 'f-jb-memo'];
+const JB_FORM_IDS = ['f-jb-group', 'f-jb-ticket', 'f-jb-asset', 'f-jb-asset-q', 'f-jb-customer', 'f-jb-date', 'f-jb-time', 'f-jb-type', 'f-jb-title', 'f-jb-assignee', 'f-jb-memo'];
 let jbFormBase = '';
 const jbFormSnap = () => JSON.stringify(JB_FORM_IDS.map(i => document.getElementById(i).value));
 function jbFormDirty() { return document.getElementById('jb-modal')?.style.display === 'flex' && jbFormSnap() !== jbFormBase; }
@@ -1169,17 +1219,25 @@ function jbSave() {
   const custId = document.getElementById('f-jb-customer').value;
   if (a && custId && a.customer_id && a.customer_id !== custId) { Toast.error('장비와 고객사가 맞지 않습니다'); return; }
   const host = a ? (a.hostname || a.serial || '') : (old?.asset_id === assetId ? old.asset_host || '' : '');   // 삭제된 장비는 저장된 이름 유지
+  const [projId = '', groupId = ''] = document.getElementById('f-jb-group').value.split('/');
+  const grp = groupId ? jbGroupOf(projId, groupId) : null;
+  const sameGroup = !!groupId && old?.group_id === groupId;
+  if (groupId && !grp && !sameGroup) { Toast.error('고른 설치 그룹이 삭제되었습니다 — 다시 고르세요'); return; }
+  if (grp && (jbProjects.find(p => p.id === projId)?.customer_id || '') !== document.getElementById('f-jb-customer').value) { Toast.error('고객사와 설치 그룹이 맞지 않습니다'); return; }
+  if (grp && a && a.group_id !== groupId) { Toast.error('고른 장비가 이 설치 그룹의 서버가 아닙니다'); return; }
+  const groupName = grp ? grp.label : sameGroup ? old.group_name || '' : '';
   const autoTitle = (h, ty, tk) => [h, ty || (tk ? tk.title : '')].filter(Boolean).join(' ');
   let title = document.getElementById('f-jb-title').value.trim();
   // 자동으로 붙은 제목을 그대로 둔 채 장비·종류를 바꾸면 제목도 새로
-  if (old && title === old.title && title === autoTitle(old.asset_host, old.type, jbTickets.find(x => x.id === old.ticket_id))) title = '';
-  if (!title) title = autoTitle(host, type, t);
+  if (old && title === old.title && title === autoTitle(old.asset_host || old.group_name, old.type, jbTickets.find(x => x.id === old.ticket_id))) title = '';
+  if (!title) title = autoTitle(host || groupName, type, t);
   if (!title) { Toast.error('제목을 입력하거나 장비·작업 종류를 고르세요'); return; }
   const data = {
     title, type, date,
     time: document.getElementById('f-jb-time').value,
     customer_id: custId,
     asset_id: assetId, asset_host: host,   // 장비가 삭제돼도 남도록
+    project_id: projId, group_id: groupId, group_name: groupName,
     ticket_id: ticketId, ticket_title: t ? (t.title || '') : (old?.ticket_id === ticketId ? old.ticket_title || '' : ''),
     assignee: document.getElementById('f-jb-assignee').value.trim(),
     memo: document.getElementById('f-jb-memo').value.trim(),

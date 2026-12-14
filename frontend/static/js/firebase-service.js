@@ -196,11 +196,63 @@ window.FS = {
         role:        'user',
         created_at:  firebase.firestore.FieldValue.serverTimestamp(),
       });
+    } else if (snap.data().name_custom) {
+      // 앱에서 이름을 직접 정했으면 Google 이름으로 덮어쓰지 않고, 로그인 프로필을 그 이름으로 맞춤
+      await FS.syncMyName(snap.data());
     } else if (user.displayName && snap.data().displayName !== user.displayName) {
       // Google 이름이 처음 로그인 때 비어 있었거나 바뀐 경우 (담당자 목록 등에 사용)
       await ref.update({ displayName: user.displayName, photoURL: user.photoURL || '' }).catch(() => {});
     }
     localStorage.setItem('hw-last-active', Date.now());
+  },
+
+  // ── 앱에서 쓸 이름 ──
+  // Google 이름이 'KIM'처럼 성만 있거나 영문이면 홈 인사·담당자·기록 작성자에 그대로 쓰이므로 직접 고칠 수 있게 함.
+  // 이름은 로그인 프로필(user.displayName — 화면 곳곳이 읽음)과 users 문서(담당자 목록) 두 곳에 두고,
+  // name_custom: true면 로그인 때 Google 이름으로 되돌리지 않음. 온라인 전용(프로필 변경은 서버가 필요)
+  MY_NAME_MAX: 20,
+  async setMyName(name) {
+    const u = _auth.currentUser;
+    name = String(name || '').replace(/\s+/g, ' ').trim();
+    if (!u || !name || name.length > FS.MY_NAME_MAX) throw Object.assign(new Error('bad name'), { code: 'app/bad-name' });
+    await u.updateProfile({ displayName: name });   // 먼저: 오프라인이면 여기서 실패해 아무것도 바뀌지 않음
+    await FS.update('users', u.uid, { displayName: name, name_custom: true });
+    window.dispatchEvent(new Event('hw-name'));
+    return name;
+  },
+  // 이름을 바꾼 뒤: 예전 이름으로 담당된 미완료 장애·예정 작업 (홈 '내 작업'은 담당자 이름으로 고르므로).
+  // 같은 이름(예: 'KIM')을 쓰는 다른 사람 것이 섞일 수 있어 자동으로 바꾸지 않고 목록을 보여 준 뒤 확인받아 바꿈
+  async findAssigned(name) {
+    if (!name) return [];
+    const [tickets, jobs] = await Promise.all([
+      FS.getAll('tickets', [['assignee', '==', name]]),
+      FS.getAll('jobs', [['assignee', '==', name]]),
+    ]);
+    return [
+      ...tickets.filter(t => (t.status || '접수') !== '완료')
+        .map(t => ({ col: 'tickets', entity: '티켓', id: t.id, label: t.title || '(제목 없음)' })),
+      ...jobs.filter(j => (j.status || '예정') === '예정')
+        .map(j => ({ col: 'jobs', entity: '작업', id: j.id, label: j.title || '(제목 없음)', date: j.date || '' })),
+    ];
+  },
+  reassign(items, from, to) {
+    for (const it of items) {
+      FS.updateNow(it.col, it.id, { assignee: to });
+      FS.audit('수정', it.entity, it.id, it.label, `담당 ${from} → ${to} (이름 변경)`);
+    }
+  },
+  // 다른 기기에서 바꾼 이름(users 문서)을 이 기기의 로그인 프로필에 맞춤. 바뀌었으면 true. 실패해도 조용히(다음 로그인 때 다시)
+  async syncMyName(userDoc) {
+    const u = _auth.currentUser;
+    const name = userDoc && userDoc.name_custom && String(userDoc.displayName || '').trim();
+    if (!u || !name || u.displayName === name) return false;
+    try {
+      // 약한 신호에서 앱 시작이 멈추지 않도록 3초까지만 기다림
+      await Promise.race([u.updateProfile({ displayName: name }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]);
+    } catch (e) { return false; }
+    window.dispatchEvent(new Event('hw-name'));
+    return true;
   },
 
   async getAll(collection, conditions = []) {

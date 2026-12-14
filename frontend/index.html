@@ -86,10 +86,10 @@
 
       <div class="sidebar-footer">
         <div class="user-avatar" id="user-avatar">?</div>
-        <div class="user-info">
-          <div class="user-name" id="user-name"></div>
-          <div class="user-role" id="user-role"></div>
-        </div>
+        <button type="button" class="user-info" id="btn-my-name" title="앱에서 쓸 이름 바꾸기">
+          <span class="user-name"><span id="user-name"></span><i data-icon="edit" data-size="12"></i></span>
+          <span class="user-role" id="user-role"></span>
+        </button>
         <button class="theme-toggle" id="theme-toggle" title="다크 모드 전환" aria-label="다크 모드 전환"></button>
         <button class="theme-toggle" id="btn-logout" title="로그아웃" aria-label="로그아웃"><i data-icon="logout"></i></button>
       </div>
@@ -1266,8 +1266,104 @@
           });
           overlay.querySelector('#_dlg-ok').focus();
         });
+      },
+      // 한 줄 입력 창. 확인 → 입력값(앞뒤 공백 제거), 취소 → null. 버튼 id가 confirm과 같아 뒤로가기·단축키 처리도 같음
+      prompt(msg, value = '', { maxLength = 100, placeholder = '' } = {}) {
+        return new Promise(resolve => {
+          const overlay = document.createElement('div');
+          overlay.className = 'modal-overlay';
+          overlay.style.zIndex = '4000';
+          overlay.innerHTML = `
+            <div class="modal" style="max-width:360px;" role="dialog" aria-labelledby="_dlg-msg">
+              <div class="modal-body" style="padding:24px 24px 16px;">
+                <p id="_dlg-msg" style="font-size:13px;line-height:1.7;color:var(--text);white-space:pre-line;margin-bottom:10px;"></p>
+                <input class="form-input" id="_dlg-input" type="text" autocomplete="off" maxlength="${Number(maxLength) || 100}">
+              </div>
+              <div class="modal-footer">
+                <button class="btn" id="_dlg-cancel">취소</button>
+                <button class="btn btn-primary" id="_dlg-ok">확인</button>
+              </div>
+            </div>`;
+          overlay.querySelector('#_dlg-msg').textContent = msg;
+          const input = overlay.querySelector('#_dlg-input');
+          input.value = value;
+          input.placeholder = placeholder;
+          document.body.appendChild(overlay);
+          const done = v => { overlay.remove(); resolve(v); };
+          overlay.querySelector('#_dlg-cancel').onclick = () => done(null);
+          overlay.querySelector('#_dlg-ok').onclick     = () => done(input.value.trim());
+          overlay.addEventListener('keydown', e => {
+            if (e.key === 'Escape') done(null);
+            // 한글 조합 중 Enter는 글자 확정용이라 무시
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+              e.preventDefault();
+              done(e.target.id === '_dlg-cancel' ? null : input.value.trim());
+            }
+          });
+          input.focus();
+          input.select();
+        });
       }
     };
+
+    // ── 앱에서 쓸 이름 (사이드바·더보기 아래 이름을 누름) ──
+    function _showMyName() {
+      const u = FS.getCurrentUser();
+      if (!u) return;
+      const name = u.displayName || u.email || '';
+      document.getElementById('user-avatar').textContent = name.charAt(0).toUpperCase() || '?';
+      document.getElementById('user-name').textContent = name;
+      document.getElementById('user-role').textContent = u.email || '';
+    }
+    window.addEventListener('hw-name', () => {
+      _showMyName();
+      // 홈 인사('OOO님')·내 작업은 이름으로 그리므로 홈이면 다시 그림
+      // (검색어·스크롤 유지, 입력 창이 열려 있으면 다음 갱신 때 반영)
+      if (currentPage !== 'overview' || [...document.querySelectorAll('.modal-overlay')].some(_visible)) return;
+      const v = _viewState();
+      window.hwPageFilter = v.filter ? { ...v.filter, page: currentPage } : null;
+      loadPage(currentPage, { force: true, fromHistory: true, scroll: v.scroll });
+    });
+    document.getElementById('btn-my-name').addEventListener('click', async () => {
+      const u = FS.getCurrentUser();
+      if (!u) return;
+      const name = await Dialog.prompt(
+        '앱에서 쓸 이름\n홈 인사, 담당자, 진행 기록 작성자에 쓰입니다.\n(Google 계정 이름은 바뀌지 않습니다)',
+        u.displayName || '', { maxLength: FS.MY_NAME_MAX, placeholder: '예: 홍길동' });
+      if (name === null) return;
+      if (!name) { Toast.warn('이름을 입력해 주세요'); return; }
+      if (name === u.displayName) return;
+      if (!navigator.onLine) { Toast.warn('이름은 인터넷에 연결된 곳에서 바꿀 수 있습니다'); return; }
+      const old = u.displayName || '';
+      try {
+        await FS.setMyName(name);
+      } catch (e) {
+        console.error('이름 변경 실패', e);
+        Toast.error(e.code === 'auth/network-request-failed'
+          ? '인터넷 연결을 확인한 뒤 다시 시도해 주세요' : '이름을 바꾸지 못했습니다');
+        return;
+      }
+      Toast.success(`이름을 '${name}'(으)로 바꿨습니다`);
+      _offerReassign(old, name);
+    });
+
+    // 예전 이름으로 담당된 미완료 장애·예정 작업도 새 이름으로 (목록을 보여 주고 확인 — 같은 이름의 다른 사람 것이 섞일 수 있음).
+    // 이름 변경의 일부라 폰에서도 허용 (담당자 칸만 바꿈)
+    async function _offerReassign(from, to) {
+      if (!from || from === to) return;
+      let items;
+      try { items = await FS.findAssigned(from); }
+      catch (e) { console.warn('담당 목록 조회 실패', e); Toast.warn(`'${from}' 담당 건을 찾지 못했습니다. 필요하면 수정 창에서 담당자를 고쳐 주세요`, 5000); return; }
+      if (!items.length) return;
+      const MAX = 8;
+      const lines = items.slice(0, MAX).map(it => `· [${it.entity === '티켓' ? '장애' : '작업'}] ${it.label}${it.date ? ' (' + it.date + ')' : ''}`);
+      if (items.length > MAX) lines.push(`… 외 ${items.length - MAX}건`);
+      const ok = await Dialog.confirm(
+        `담당자가 '${from}'인 미완료 장애·예정 작업 ${items.length}건이 있습니다.\n담당자를 '${to}'(으)로 함께 바꿀까요?\n\n${lines.join('\n')}\n\n같은 이름을 쓰는 다른 사람의 것이 섞여 있으면 취소하고 수정 창에서 하나씩 고쳐 주세요.`);
+      if (!ok) return;
+      FS.reassign(items, from, to);
+      Toast.success(`담당자 ${items.length}건을 '${to}'(으)로 바꿨습니다`);
+    }
 
     // 뒤로가기 캐시(bfcache)에서 복원됐는데 로그아웃 상태면 화면을 보여 주지 않고 로그인으로
     window.addEventListener('pageshow', e => {
@@ -1298,15 +1394,12 @@
       }
 
       // 사용자 정보 표시
-      const displayName = user.displayName || user.email;
-      const initial = displayName.charAt(0).toUpperCase();
-      document.getElementById('user-avatar').textContent = initial;
-      document.getElementById('user-name').textContent = displayName;
-      document.getElementById('user-role').textContent = user.email;
+      _showMyName();
 
-      // admin 역할 확인
+      // admin 역할 확인 + 다른 기기에서 바꾼 '앱에서 쓸 이름' 맞추기 (홈을 그리기 전에)
       try {
         const userDoc = await FS.getOne('users', user.uid);
+        await FS.syncMyName(userDoc);
         if (userDoc && userDoc.role === 'admin') {
           document.getElementById('admin-section').style.display = '';
         }

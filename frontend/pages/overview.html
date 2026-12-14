@@ -431,7 +431,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       </div>
       <div class="ov-main" style="gap:4px;">
         <span class="ov-title">${FS.esc(j.title || '(제목 없음)')}</span>
-        <span class="ov-meta">${FS.esc([custMap[j.customer_id], a.hostname || j.asset_host, a.location, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
+        <span class="ov-meta">${FS.esc([custMap[j.customer_id], a.hostname || j.asset_host || j.group_name, a.location, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
         ${net ? `<span class="ov-net">${net}</span>` : ''}
         ${items.length ? `<span class="ov-next">준비 ${items.filter(it => it.done).length}/${items.length}${next ? ' · 다음: ' + FS.esc(next.text) : ' · 준비 완료'}</span>` : ''}
         ${notIn ? `<span class="ov-warn w-over">부품 ${notIn}건 아직 입고 안 됨 — 작업 전 확인</span>` : ''}
@@ -447,7 +447,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     const tag = d === 0 ? '<span class="ov-tag t-urgent">D-DAY</span>'
       : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>`
       : `<span class="ov-tag">D-${d}</span>`;
-    const host = (assets.find(a => a.id === j.asset_id) || {}).hostname || j.asset_host || '';
+    const host = (assets.find(a => a.id === j.asset_id) || {}).hostname || j.asset_host || j.group_name || '';
     const meta = [custMap[j.customer_id], host, j.assignee].filter(Boolean).join(' · ');
     const w = jobWarn(j);
     return `<div class="ov-job" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">

@@ -1,4 +1,4 @@
-const CACHE = 'hwm-v19';
+const CACHE = 'hwm-v25';
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
@@ -10,7 +10,7 @@ const PAGES = ['overview', 'tickets', 'jobs', 'parts', 'customers', 'warranty', 
   'kb', 'tech', 'users', 'audit'].map(p => `/pages/${p}.html`);
 // 화면 조각에서 기능별로 나눈 스크립트 (static/js/pages/ — 파일을 추가·삭제하면 여기도)
 const PAGE_JS = ['delivery-paste', 'delivery-print', 'delivery-bulk', 'tickets-draft', 'tickets-kb', 'tickets-export',
-  'customers-io', 'jobs-templates'].map(f => `/static/js/pages/${f}.js`);
+  'customers-io', 'customers-spec', 'customers-bom', 'customers-groups', 'customers-install', 'customers-servers', 'jobs-templates'].map(f => `/static/js/pages/${f}.js`);
 const SHELL = [
   '/',
   '/login',

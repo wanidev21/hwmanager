@@ -12,12 +12,14 @@ function exportAssetsXlsx() {
     (cust(a.customer_id).name || '').localeCompare(cust(b.customer_id).name || '') ||
     (proj(a.project_id).name || '').localeCompare(proj(b.project_id).name || '') ||
     (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }));
+  // 하드웨어 구성은 CSV 가져오기와 같은 열(SP_FLAT) — 내보낸 파일을 고쳐 다시 가져올 수 있게
   const assetRows = [['고객사', '프로젝트', 'Hostname', '장비유형', '모델명', 'M/T', 'S/N', 'IP', 'BMC IP', '위치', 'OS',
-                      'CPU', '메모리', 'GPU', '디스크', 'BIOS', 'BMC', 'RAID', '드라이버', '설치일', '워런티 만료', '벤더케이스', '메모'],
+                      ...SP_FLAT.map(([, l]) => l), 'BIOS', 'BMC', 'RAID', '드라이버', '설치일', '워런티 만료', '벤더케이스', '메모'],
     ...assets.map(a => {
       const p = proj(a.project_id);
+      const hw = spToFlat(a);
       return [cust(a.customer_id).name || '', p.name || '', a.hostname, a.device_type, a.model, a.machine_type, a.serial, a.ip_address, a.bmc_ip, a.location, a.os,
-              a.cpu, a.memory, a.gpu, a.disk, a.bios_version, a.bmc_version, a.raid_version, a.driver_version,
+              ...SP_FLAT.map(([k]) => hw[k]), a.bios_version, a.bmc_version, a.raid_version, a.driver_version,
               ymd(a.install_date), ymd(p.warranty_expire), a.vendor_case_no, a.memo].map(v => v ?? '');
     })];
   const custRows = [['고객사', '담당자', '연락처', '이메일', '주소', '프로젝트 수', '장비 수', '메모'],
@@ -27,22 +29,40 @@ function exportAssetsXlsx() {
 }
 
 // ── CSV 일괄 가져오기 ─────────────────────────────────────────────────────────
+// 하드웨어 구성 열(SP_FLAT: CPU·CPU 수량·메모리·…·전원 케이블)은 customers-spec.js — 저장할 때 assets.spec으로 바꿈
 const CSV_FIELDS = [
   'hostname','device_type','model','machine_type','serial','location','ip_address','bmc_ip','os',
-  'cpu','memory','gpu','disk','bmc_version','bios_version','raid_version','driver_version',
+  ...SP_FLAT.map(([k]) => k),'bmc_version','bios_version','raid_version','driver_version',
   'install_date','vendor_case_no','memo'
 ];
 const CSV_LABELS = [
   'Hostname(필수)','장비유형','모델명','M/T','S/N','위치','IP주소','BMC IP','OS',
-  'CPU','메모리','GPU','디스크','BMC버전','BIOS버전','RAID펌웨어','드라이버버전',
+  ...SP_FLAT.map(([, l]) => l),'BMC버전','BIOS버전','RAID펌웨어','드라이버버전',
   '설치일(YYYY-MM-DD)','벤더케이스번호','메모'
 ];
+const CSV_HW = SP_FLAT.map(([k]) => k);   // 하드웨어 구성 열 (spec으로 바꿔 저장)
+// 엑셀 내보내기의 머리글(IP·BIOS·BMC·RAID·드라이버·벤더케이스)도 알아봄 — 내보낸 파일을 그대로 가져올 수 있게
+const CSV_ALIASES = { 'ip': 'ip_address', 'bios': 'bios_version', 'bmc': 'bmc_version', 'raid': 'raid_version',
+  '드라이버': 'driver_version', '설치일': 'install_date', '벤더케이스': 'vendor_case_no', 'hostname': 'hostname' };
+// CSV 한 행(d) → 장비 문서에 쓸 값. 하드웨어 구성 열은 spec과 예전 글자 칸 요약으로 (base: 갱신할 기존 장비 — CSV에 값이 있는 부품만 씀)
+function csvAssetData(d, base, onlyFilled) {
+  const o = {};
+  CSV_FIELDS.forEach(f => {
+    if (CSV_HW.includes(f) || d[f] === undefined) return;
+    if (!onlyFilled || d[f]) o[f] = d[f];
+  });
+  const hw = spFromFlat(d, base);
+  return hw ? { ...o, ...spPatch(base, hw.spec, hw.keys) } : o;
+}
 
 function downloadCsvTemplate() {
   const sample = [
     'server-01','GPU서버','DGX H100','7X06','SN123456','Rack-A01','192.168.1.10',
-    '10.0.0.10','Ubuntu 22.04','Intel Xeon Gold 6338','512GB DDR4','NVIDIA H100 x8',
-    'NVMe 3.84TB x4','3.00.00','1.12.3','52.26.0-5179','550.107.02','2024-01-15','','샘플 장비'
+    '10.0.0.10','Ubuntu 22.04',
+    'Intel Xeon Gold 6338','2','64GB DDR4-3200 RDIMM','16','NVIDIA H100 80GB SXM5','8',
+    '[OS] M.2 (BOSS) · 480GB ×2 / [DATA] NVMe SSD · 3.84TB ×8',
+    'ConnectX-7 400G ×8 / Intel X710 10G ×1','PERC H755 ×1','3000W Titanium ×6','ReadyRails II ×1','C19-C20 2m ×6','[Fan Module] 고성능 팬 (P/N ABC1234) ×6',
+    '3.00.00','1.12.3','52.26.0-5179','550.107.02','2024-01-15','','샘플 장비'
   ];
   const rows = [
     CSV_LABELS.map(h => `"${h}"`).join(','),
@@ -91,6 +111,7 @@ async function importAssetCsv(input) {
   const headerLookup = {};
   CSV_LABELS.forEach((lbl, i) => { headerLookup[lbl.toLowerCase()] = CSV_FIELDS[i]; });
   CSV_FIELDS.forEach(f => { headerLookup[f.toLowerCase()] = f; });
+  Object.entries(CSV_ALIASES).forEach(([h, f]) => { if (!headerLookup[h]) headerLookup[h] = f; });
   const mapHeader = r => r.map(h => headerLookup[h.trim().toLowerCase()] || null);
 
   // 한국어 엑셀의 'CSV (쉼표로 분리)' 저장은 CP949 → UTF-8로 읽어 헤더가 안 맞으면 EUC-KR로 다시 읽기
@@ -112,6 +133,8 @@ async function importAssetCsv(input) {
     const obj = { _line: i + 1 };
     colMap.forEach((field, ci) => { if (field) obj[field] = (row[ci] || '').trim(); });
     if (!obj.hostname) { errors.push(`행 ${i + 1}: hostname 없음`); continue; }
+    const hwErr = spFlatError(obj);
+    if (hwErr) { errors.push(`행 ${i + 1}: ${hwErr}`); continue; }
     validRows.push(obj);
   }
   if (!validRows.length) { Toast.error(errors[0] || '추가할 장비가 없습니다'); return; }
@@ -158,7 +181,10 @@ function csvBuildPlan(rowsIn, projectId) {
     }
     if (claimed.has(match.id)) return dup;   // 앞 행이 이미 이 장비를 맡음
     claimed.add(match.id);
-    const changes = CSV_FIELDS.filter(f => d[f] && !same(f, d[f], match[f]));
+    const changes = CSV_FIELDS.filter(f => d[f] && !CSV_HW.includes(f) && !same(f, d[f], match[f]));
+    // 하드웨어 구성: 표기(x2·×2 등)가 아니라 나눈 결과(spec)로 비교
+    const hw = spFromFlat(d, match);
+    if (hw && JSON.stringify(hw.spec) !== JSON.stringify(spOf(match))) changes.push(...CSV_HW.filter(f => d[f]));
     const other = match.project_id !== projectId;
     return { d, match, kind: other ? 'other' : 'same', changes, action: !other && changes.length ? 'update' : 'skip' };
   });
@@ -215,7 +241,7 @@ async function applyCsvImport() {
   const lock = on => document.querySelectorAll('#csv-modal select, #csv-modal button').forEach(el => { el.disabled = on; });
   lock(true);
   document.getElementById('csv-apply-btn').textContent = '적용 중...';
-  const clean = d => { const o = {}; CSV_FIELDS.forEach(f => { if (d[f] !== undefined) o[f] = d[f]; }); return o; };
+  const clean = d => csvAssetData(d, null, false);
   const adds = csvPlan.filter(r => r.action === 'add');
   const upds = csvPlan.filter(r => r.action === 'update');
   let relinkFail = 0;
@@ -223,8 +249,8 @@ async function applyCsvImport() {
     const ids = await Promise.all(adds.map(r => FS.add('assets', {
       ...clean(r.d), customer_id: customerId, project_id: projectId, ...FS.creator() })));
     await Promise.all(upds.map(async r => {
-      const patch = {};
-      CSV_FIELDS.forEach(f => { if (r.d[f]) patch[f] = r.d[f]; });   // 빈 칸으로 기존 값을 지우지 않음
+      // 미리보기 뒤 다른 곳에서 고친 내용이 있으면 지금 문서 기준으로
+      const patch = csvAssetData(r.d, allAssets.find(a => a.id === r.match.id) || r.match, true);   // 빈 칸으로 기존 값을 지우지 않음 (부품도 값 있는 부품만 바꿈)
       await FS.update('assets', r.match.id, patch);
       if (patch.hostname && patch.hostname !== r.match.hostname) {
         // 연결 티켓·작업·부품의 장비 이름도 갱신. 실패는 끝에 따로 알림 (장비 저장은 이미 됨)

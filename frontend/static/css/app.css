@@ -199,19 +199,38 @@ body {
   flex-shrink: 0;
 }
 
+/* 이름을 누르면 '앱에서 쓸 이름' 바꾸기 (button) */
 .user-info {
   flex: 1;
   min-width: 0;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.user-info:hover { background: #22201C; }
+.user-info:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
 .user-info .user-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   font-weight: 600;
   color: #ECEAE4;
+}
+.user-info .user-name #user-name {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.user-info .user-name svg { flex-shrink: 0; color: #9C978B; }
 .user-info .user-role {
+  display: block;
   font-size: 11px;
   color: #9C978B;
   white-space: nowrap;
@@ -1107,6 +1126,7 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
     padding: 14px 12px;
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
+  .user-info { min-height: 44px; }
 
   /* flex-between 줄바꿈 허용 */
   .flex-between {

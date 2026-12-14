@@ -27,7 +27,7 @@ function icState(a) {
 function icBadge(a) {
   if (!icRelevant(a)) return '';
   const s = icState(a);
-  return s.done ? `설치 완료 ${s.done}` : `설치 체크 ${s.n}/${s.total}`;
+  return s.done ? `설치 완료 ${s.done}` : `설치 전 · 확인 ${s.n}/${s.total}`;
 }
 
 // ── 완료할 때의 구성 변화 ── { spec, before, after, need: 정해야 할 종류, text }
@@ -93,17 +93,19 @@ function icRender() {
   if (!list.length) { icClose(); return; }
   const doneN = list.filter(a => icState(a).done).length;
   document.getElementById('ic-sum').textContent = [g && igLabel(g), list.length > 1 && `설치 완료 ${doneN}/${list.length}대`].filter(Boolean).join(' · ');
+  document.getElementById('ic-job').style.display = icGroup && g ? '' : 'none';
   const box = document.getElementById('ic-list'), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ic : '';
   box.innerHTML = list.map(icServerHtml).join('');
   if (focus) box.querySelector(`[data-ic="${focus}"]`)?.focus();   // 다시 그려도 키보드 위치 유지
 }
 function icServerHtml(a) {
   const ins = a.install || {}, s = icState(a), mem = igMemCheck(a);
+  const odd = !!mem && mem.ok && icChoice(a).includes('memory') && icMode(a, 'memory') !== mem.mode;   // 용량 계산과 다른 선택
   const head = `<div class="ic-head"><b>${FS.esc(a.hostname || '-')}</b><span class="ic-sn">S/N ${FS.esc(a.serial || '-')}</span>${a.location ? `<span class="ic-sub">${FS.esc(a.location)}</span>` : ''}</div>`;
   if (s.done) return `<div class="ic-srv ic-done">${head}<div class="ic-foot"><span>설치 완료 ${FS.esc(s.done)}${ins.done_by ? ' · ' + FS.esc(ins.done_by) : ''}</span>
     <button class="btn btn-sm pc-only" onclick="icUndo('${a.id}')">완료 취소</button></div></div>`;
-  const parts = (a.consign || []).length ? `<div class="ic-parts"><b>컨사인먼트</b> ${FS.esc(a.consign.map(c => `${c.label} ×${c.qty}`).join(' · '))}${
-    mem ? `<div class="${mem.ok ? 'ic-sub' : 'sb-flag'}">${FS.esc(mem.text)}</div>` : ''}</div>` : '';
+  const parts = (a.consign || []).length ? `<div class="ic-parts"><b>컨사인먼트</b> ${a.consign.map(c => `<span class="ig-nb">${FS.esc(`${c.label} ×${c.qty}`)}</span>`).join(' · ')}${
+    mem ? `<div class="${mem.ok && !odd ? 'ic-sub' : 'sb-flag'}">${FS.esc(mem.text)}${odd ? ' — 아래에서 고른 것과 다릅니다' : ''}</div>` : ''}</div>` : '';
   const choice = icChoice(a).map(k => `<label class="ic-mode">기존 ${IC_KIND[k]} <select class="form-select" data-ic="${a.id}-m-${k}" onchange="icSetMode('${a.id}','${k}',this.value)">
     ${[['', '고르세요'], ['add', '유지하고 추가'], ['replace', '빼고 교체']].map(([v, l]) => `<option value="${v}"${icMode(a, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`).join('');
   return `<div class="ic-srv">${head}${parts}

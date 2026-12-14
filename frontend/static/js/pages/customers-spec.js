@@ -32,7 +32,7 @@ const SP_DISK_GUESS = [
   ['SAS HDD', /sas(\s*hdd)?/i], ['SATA HDD', /sata(\s*hdd)?/i], ['SSD', /\bssd\b/i], ['HDD', /\bhdd\b/i],
 ];
 const SP_CAP_RE = /(\d+(?:\.\d+)?)\s*(TB|GB)\b/i;
-const SP_SEP = ' / ';   // 여러 줄을 한 칸에 적을 때 (요약·엑셀·CSV)
+const SP_SEP = ' / ';   // 여러 줄을 한 칸에 적을 때 (요약·엑셀)
 
 // 1~9999 정수만 수량으로 인정 ('8'·'8개'·'8 EA'). 그 밖('1.5'·'-2'·'1e2')은 다른 숫자로 바꾸지 않고 null — 저장 전에 spFormError·spFlatError가 알림
 function spQty(v) { const m = String(v ?? '').trim().match(/^(\d{1,4})\s*(?:ea|개|pcs)?$/i); const n = m ? parseInt(m[1], 10) : 0; return n > 0 ? n : null; }
@@ -48,27 +48,15 @@ function spSplitQty(text) {
   if (m) return { model: m[2].trim(), qty: spQty(m[1]) };
   return { model: t, qty: null };
 }
-// 엑셀·CSV 한 칸에 적은 여러 줄을 나눔 (' / '와 줄바꿈만 — 'SFP+' 같은 모델명의 +를 자르지 않게)
-function spSplitList(text) {
-  return String(text ?? '').split(/\s+\/\s+|\n/).map(spTrim).filter(Boolean);
-}
 // 예전 자유 글자 칸: ' + '(양쪽 공백)·'x4+'(수량 바로 뒤)·';'도 나눔
 function spSplitLegacy(text) {
   return String(text ?? '').split(/\s+\/\s+|\s+\+\s+|(?<=\s[x×*]\s?\d{1,4})\+|\s*;\s*|\n/i).map(spTrim).filter(Boolean);
 }
 
-// 엑셀·CSV 한 칸에서 P/N은 모델 뒤 '(P/N 4X77A90965)'로 적음 → [남은 글자, pn]
+// 엑셀 한 칸에서 P/N은 모델 뒤 '(P/N 4X77A90965)'로 적음 → [남은 글자, pn]
 function spTakePn(text) {
   const i = text.toUpperCase().lastIndexOf('(P/N ');   // P/N 안의 괄호('ABC(01)')도 그대로
   return i >= 0 && text.endsWith(')') ? [text.slice(0, i).trim(), text.slice(i + 5, -1).trim()] : [text, ''];
-}
-// 디스크가 아닌 부품 한 줄: '[구분] 모델 (P/N …) ×2' ([구분]은 기타 부품만)
-function spParseRow(p, text) {
-  let t = spTrim(text), cat = '';
-  const cm = p.cat && t.match(/^\[([^\]]+)\]\s*/);
-  if (cm) { cat = cm[1]; t = t.slice(cm[0].length); }
-  const s = spSplitQty(t), [model, pn] = spTakePn(s.model);
-  return { ...(p.cat ? { cat } : {}), model, pn, qty: s.qty };
 }
 // 디스크 한 줄 글자 → { role, type, model, capacity, qty }. 우리 요약 형식('[OS] SATA SSD · 480GB · 모델 ×2')과 예전 자유 글자 모두
 function spParseDisk(text) {
@@ -105,7 +93,7 @@ function spParseDisk(text) {
   return row;
 }
 
-// 모델 글자 안의 ' / '·' · '는 엑셀·CSV 한 칸에서 구분자로 쓰므로 공백 없이 붙임 ('C13 / C14' → 'C13/C14')
+// 모델 글자 안의 ' / '·' · '는 엑셀 한 칸에서 구분자로 쓰므로 공백 없이 붙임 ('C13 / C14' → 'C13/C14')
 function spText(v) { return spTrim(v).replace(/\s+([/·])\s+/g, '$1'); }
 // 빈 줄 빼고 정리. 저장·비교 전에
 function spClean(spec) {
@@ -141,7 +129,7 @@ function spBody(p, r) {   // P/N·수량을 뺀 글자
   if (p.disk) return (r.role ? `[${r.role}] ` : '') + [r.type, r.capacity, r.model].filter(Boolean).join(' · ');
   return (p.cat ? `[${r.cat}] ` : '') + r.model;
 }
-// 엑셀·CSV용 한 줄. 다시 읽었을 때 달라지는 디스크 줄(직접 입력한 종류 등)은 '종류 · 용량 · 모델' 세 칸을 모두 적음
+// 엑셀용 한 줄. 다시 읽었을 때 달라지는 디스크 줄(직접 입력한 종류 등)은 '종류 · 용량 · 모델' 세 칸을 모두 적음
 function spFlatLine(p, r) {
   const pn = r.pn ? ` (P/N ${r.pn})` : '';
   const line = (spBody(p, r) + pn).trim() + spQ(r);
@@ -166,20 +154,14 @@ function spLegacyFields(spec) {
   return out;
 }
 
-// 장비 상세에 보일 [라벨, 글자] — 값 있는 부품만. 여러 줄은 줄바꿈. spec이 없는 예전 장비는 글자 칸 그대로
-function spDisplayPairs(a) {
-  if (!(a && a.spec)) {
-    return SP_PARTS.filter(p => p.legacy && a && a[p.legacy]).map(p => [p.label, a[p.legacy]]);
-  }
+// 장비 상세의 부품 표 줄 [{ label, text, pn, qty }] — 값 있는 부품만, 부품 하나에 한 줄. spec이 없는 예전 장비는 글자 칸 그대로
+function spTableRows(a) {
+  if (!(a && a.spec)) return SP_PARTS.filter(p => p.legacy && a && a[p.legacy]).map(p => ({ label: p.label, text: a[p.legacy], pn: '', qty: '' }));
   const spec = spClean(a.spec);
-  return SP_PARTS.filter(p => spec[p.key]).map(p => {
-    let text = spec[p.key].map(r => [spBody(p, r).trim(), r.pn && `P/N ${r.pn}`].filter(Boolean).join(' · ') + spQ(r)).join('\n');
-    if (p.key === 'memory') { const t = spMemTotal(spec.memory); if (t) text += `\n합계 ${t}`; }
-    return [p.label, text];
-  });
+  return SP_PARTS.flatMap(p => (spec[p.key] || []).map(r => ({ label: p.cat ? r.cat || p.label : p.label, text: p.cat ? r.model : spBody(p, r), pn: r.pn || '', qty: r.qty || '' })));
 }
 
-// ── 엑셀·CSV 열 (내보낸 파일을 고쳐 다시 가져올 수 있게 같은 모양) ──
+// ── 엑셀 내보내기 열 ──
 // CPU·메모리·GPU는 모델과 수량 열을 따로, 나머지는 '모델 ×수량' 한 칸(여러 줄은 ' / ')
 const SP_FLAT = [
   ['cpu', 'CPU'], ['cpu_qty', 'CPU 수량'], ['memory', '메모리'], ['memory_qty', '메모리 수량'],
@@ -200,52 +182,6 @@ function spToFlat(a) {
     }
   });
   return out;
-}
-// CSV 한 행의 하드웨어 칸에 잘못된 수량이 있으면 안내 글자, 없으면 ''
-function spFlatError(flat) {
-  for (const [col, label] of SP_FLAT) {
-    const text = String(flat[col] ?? '').trim();   // 칸 안 줄바꿈은 부품 구분이라 남김
-    if (!text) continue;
-    if (col.endsWith('_qty')) {
-      const qtys = text.split(/\s*[\/\n]\s*/);
-      if (qtys.some(q => q && !spQty(q))) return `${label} '${text}' — 1 이상의 정수가 아님`;
-      const models = spSplitList(flat[col.slice(0, -4)]);
-      if (models.length && qtys.length > models.length) return `${label} '${text}' — 모델보다 수량이 많음`;
-    } else if (spSplitList(text).some(x => /(\s[x×*]|[×*])\s*(-\d+(\.\d+)?|\d+\.\d+|0+|\d{5,})\s*(ea|개|pcs)?$/i.test(x))) return `${label} '${text}' — 수량이 1 이상의 정수가 아님`;
-  }
-  return '';
-}
-// CSV 한 행의 값 → 바꿀 부품만 spec에 반영 (빈 칸은 기존 값 유지). 반환: { spec(전체), keys(CSV에 값이 있는 부품) } 또는 없으면 null
-function spFromFlat(flat, base) {
-  const spec = spOf(base || null);
-  const keys = [];
-  SP_PARTS.forEach(p => {
-    const col = p.legacy || p.key;
-    const text = String(flat[col] ?? '').trim();   // 칸 안 줄바꿈은 부품 구분이라 남김
-    const qtyText = SP_SPLIT_QTY.includes(p.key) ? String(flat[col + '_qty'] ?? '').trim() : '';
-    if (!text && !qtyText) return;
-    keys.push(p.key);
-    const prev = spec[p.key] || [];
-    // P/N을 적지 않았으면 같은 모델의 기존 P/N 유지 (모델이 바뀌면 비움)
-    const twin = (r, i) => { const eq = o => o && o.model === spText(r.model) && (!r.pn || (o.pn || '') === spText(r.pn)) && (o.cat || '') === (r.cat || '') && (o.capacity || '') === (r.capacity || '');
-      return eq(prev[i]) ? prev[i] : prev.find(eq); };   // 같은 모델이 여러 줄이면 같은 순서의 줄 먼저
-    const keepPn = (r, i) => ({ ...r, pn: r.pn || (r.model && twin(r, i)?.pn) || '' });
-    if (p.disk) { spec[p.key] = spSplitList(text).map(spParseDisk).map(keepPn); return; }
-    const models = spSplitList(text);
-    const qtys = qtyText ? qtyText.split(/\s*[\/\n]\s*/) : [];
-    if (!models.length && qtys.length) {   // 수량만 바꿈 → 기존 모델 유지
-      spec[p.key] = (spec[p.key] || []).map((r, i) => ({ ...r, qty: spQty(qtys[i]) ?? r.qty }));
-      return;
-    }
-    // 수량 열이 따로인 부품은 수량이 비면 기존 수량 유지: 같은 모델의 수량, 없으면 줄 수가 같을 때 같은 순서의 수량
-    const old = SP_SPLIT_QTY.includes(p.key) ? prev : [];
-    spec[p.key] = models.map((m, i) => {
-      const s = keepPn(spParseRow(p, m), i);
-      const kept = (old.length && twin(s, i)) || (old.length === models.length ? old[i] : null);
-      return { ...s, qty: spQty(qtys[i]) ?? s.qty ?? kept?.qty ?? null };
-    });
-  });
-  return keys.length ? { spec: spClean(spec), keys } : null;
 }
 // 저장할 값. 이미 spec이 있는 장비는 바꾼 부품(keys)만 'spec.<부품>' 경로로 써서 다른 사람이 고친 부품을 되돌리지 않음.
 // spec이 없는 장비(새 장비·예전 글자 칸만)는 전체를 씀

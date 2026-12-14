@@ -26,14 +26,39 @@
 .av-label { font-size:10px; font-weight:600; color:var(--text-hint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
 .av-val { font-size:13px; color:var(--text); word-break:break-all; user-select:text; }
 .av-full { grid-column:1 / -1; }
-.av-sec { font-size:var(--fs-sm); font-weight:700; color:var(--text); padding:8px 0 4px; border-bottom:1px solid var(--border); margin-top:4px; }
-.av-sec:first-child { margin-top:0; padding-top:0; }
-.av-hw .av-val { white-space:pre-line; }
 /* 폰 장비 상세: 고객사›프로젝트 한 줄, 접힌 사양·펌웨어 */
 .av-where { font-size:12px; color:var(--text-sub); }
 .av-more { border:1px solid var(--border); }
 .av-more > summary { min-height:44px; display:flex; align-items:center; padding:0 12px; font-size:13px; font-weight:600; color:var(--text-sub); cursor:pointer; }
-.av-more > .av-grid { padding:4px 12px 12px; }
+.av-more-in { padding:4px 12px 12px; }
+#asset-view-modal .modal { max-width:1120px; }
+#asset-view-modal .modal-footer { position:sticky; bottom:0; background:var(--surface); }
+.av-cols { display:grid; grid-template-columns:290px minmax(0,1fr); gap:0 32px; align-items:start; }
+.av-block { margin-bottom:16px; }
+.av-block h4 { font-size:var(--fs-base); font-weight:700; padding-bottom:5px; border-bottom:1px solid var(--border); margin:0 0 4px; }
+.av-block h4 small { font-size:var(--fs-sm); font-weight:400; color:var(--text-sub); margin-left:10px; }
+.av-cols .av-where { margin-bottom:12px; }
+.av-line { display:grid; grid-template-columns:80px minmax(0,1fr); gap:8px; padding:3px 0; font-size:var(--fs-base); line-height:1.5; }
+.av-line > span { color:var(--text-sub); }
+.av-line > b { font-weight:500; white-space:pre-line; overflow-wrap:anywhere; user-select:text; }
+.av-parts { width:100%; border-collapse:collapse; font-size:var(--fs-base); line-height:1.45; user-select:text; }
+.av-parts th { text-align:left; font-size:var(--fs-sm); font-weight:500; color:var(--text-sub); padding:4px 12px 4px 0; }
+.av-parts td { padding:5px 12px 5px 0; border-top:1px solid var(--border); vertical-align:top; }
+.av-parts .av-p-cat { white-space:nowrap; color:var(--text-sub); }
+.av-parts .av-p-text { width:100%; word-break:keep-all; overflow-wrap:anywhere; }
+.av-parts .av-p-pn { white-space:nowrap; }
+.av-parts th:last-child, .av-parts .av-p-qty { text-align:right; white-space:nowrap; padding-right:0; }
+@media (max-width:960px) { .av-cols { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:768px) {   /* 폰: 구분·P/N은 설명 위아래 작은 글자로, 수량은 오른쪽 */
+  .av-parts, .av-parts tbody { display:block; }
+  .av-parts thead { display:none; }
+  .av-parts tr:first-child { border-top:0; }
+  .av-parts tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px; padding:8px 0; border-top:1px solid var(--border); }
+  .av-parts td { border:0; padding:0; }
+  .av-parts .av-p-cat, .av-parts .av-p-pn { grid-column:1; font-size:var(--fs-sm); color:var(--text-sub); }
+  .av-parts .av-p-qty { grid-column:2; grid-row:1 / 4; align-self:center; font-size:var(--fs-md); font-weight:600; }
+  .av-parts .av-p-qty:not(:empty)::before { content:'×'; }
+}
 @media (max-width:768px) { .av-hist { order:1; } .av-bom { order:2; } }
 /* 워런티 기간 편집 */
 .wp-row { display:grid; grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) 36px; gap:6px; align-items:center; margin-bottom:6px; }
@@ -59,6 +84,9 @@
 .sb-note { font-size:var(--fs-sm); color:var(--text-sub); margin:8px 0; }
 .sb-warn { font-size:var(--fs-sm); color:var(--danger); margin:4px 0; }
 .sb-opts { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0; font-size:var(--fs-sm); }
+.sb-opts { align-items:center; }
+.sb-take { display:flex; align-items:center; gap:6px; font-weight:600; }
+.sb-note:empty { display:none; }
 .sb-opts label { display:flex; align-items:center; gap:6px; }
 .sb-opts .form-select { width:auto; max-width:320px; }
 .sb-wrap { max-height:46vh; overflow:auto; border:1px solid var(--border); }
@@ -84,7 +112,6 @@
 #ig-box { border-bottom:1px solid var(--border); }
 .ig-head { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 14px; font-size:var(--fs-base); }
 .ig-sum { color:var(--text-sub); font-size:var(--fs-sm); }
-.ig-btns { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; }
 .ig-row { display:flex; align-items:center; gap:12px; padding:0 14px; border-top:1px solid var(--border); }
 .ig-row.on { background:var(--selected-bg); color:var(--selected-text); }
 .ig-row.on .ig-meta, .ig-row.on .ig-contact, .ig-row.on .ig-contact a { color:inherit; }
@@ -93,11 +120,26 @@
 .ig-meta { display:block; font-size:var(--fs-sm); color:var(--text-sub); }
 .ig-contact { font-size:var(--fs-sm); color:var(--text-sub); }
 .ig-contact a { color:var(--primary-text); white-space:nowrap; }
-.ig-count { font-size:var(--fs-sm); white-space:nowrap; }
-.ig-act { display:flex; align-items:center; gap:4px; }
-.ig-row.on .ig-act .btn-ghost { color:inherit !important; }
+.ig-menu { position:fixed; z-index:1200; min-width:280px; max-width:360px; background:var(--surface); border:1px solid var(--ink); box-shadow:4px 4px 0 rgba(17,17,17,.2); padding:4px 0; }
+.ig-menu button { display:block; width:100%; text-align:left; background:none; border:0; padding:9px 14px; font:inherit; font-size:var(--fs-base); font-weight:600; color:var(--text); cursor:pointer; }
+.ig-menu button:hover, .ig-menu button:focus { background:var(--surface-2); outline:none; }
+.ig-menu button small { display:block; margin-top:2px; font-size:var(--fs-sm); font-weight:400; color:var(--text-sub); }
+.ig-menu button.danger { color:var(--danger); }
+.ig-menu hr { border:0; border-top:1px solid var(--border); margin:4px 0; }
 .ig-row.on .ig-check { background:var(--surface); color:var(--text); }
-/* 설치 체크 */
+/* 그룹 나누기 표 */
+.gt-wrap { overflow-x:auto; }
+.gt-table { border-collapse:collapse; width:100%; }
+.gt-table th { text-align:left; font-size:var(--fs-sm); font-weight:500; color:var(--text-sub); padding:4px 6px 4px 0; }
+.gt-table td { padding:3px 6px 3px 0; vertical-align:middle; }
+.gt-n { font-size:var(--fs-sm); white-space:nowrap; }
+.gt-n .btn { margin-left:8px; }
+.gt-n .sb-flag { display:inline; margin-left:6px; }
+.gt-off td { background:var(--surface-2); font-size:var(--fs-base); padding:8px; }
+.gt-off .form-select { display:inline-block; width:auto; }
+.gt-foot { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.gt-sum { margin-left:auto; font-size:var(--fs-sm); color:var(--text-sub); }
+/* 설치 확인 */
 .ic-srv { border:1px solid var(--border); padding:12px 14px; margin-bottom:10px; }
 .ic-srv.ic-done { background:var(--surface-2); }
 .ic-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:var(--fs-md); }
@@ -155,6 +197,8 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 .breadcrumb { display:flex; align-items:center; gap:6px; font-size:13px; overflow:hidden; flex:1; min-width:0; }
 .bc-link { color:var(--primary-text); cursor:pointer; font-weight:500; white-space:nowrap; flex-shrink:0; }
 .bc-link:hover { text-decoration:underline; }
+@media (max-width:768px) { .bc-link { display:inline-flex; align-items:center; min-height:44px; } }
+.ig-nb { white-space:nowrap; }
 .bc-cur { font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bc-sep { color:var(--text-hint); flex-shrink:0; }
 .bc-count { flex-shrink:0; color:var(--text-sub); font-family:var(--font-mono); font-size:12px; }
@@ -196,18 +240,6 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
   .av-bom-qty { font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .av-bom-qty small { display:block; font-size:11px; color:var(--text-hint); }
   @media (max-width:768px) { .av-tl { padding:11px 0; } .av-tl-kind span { display:none; } }
-/* CSV 가져오기 미리보기 */
-.csv-guide { font-size:12px; color:var(--text-sub); margin:0 0 10px; }
-.csv-table-wrap { max-height:55vh; overflow:auto; border:1px solid var(--border); }
-.csv-table { margin:0; }
-.csv-table td { font-size:12px; vertical-align:middle; }
-.csv-table td.mono { font-family:var(--font-mono); white-space:nowrap; }
-.csv-table select { height:32px; font:inherit; font-size:12px; border:1px solid var(--border); background:var(--surface); }
-.csv-st { font-size:12px; color:var(--text-sub); }
-.csv-st b { font-weight:600; color:var(--text); }
-.csv-st.warn b { color:var(--primary-text); }
-.csv-summary { margin-right:auto; font-size:12px; color:var(--text-sub); }
-.csv-err { font-size:12px; color:var(--danger); margin-bottom:8px; }
 </style>
 
 <div class="flex-between mb-3">
@@ -282,11 +314,9 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
             <span id="bc-asset-count" class="bc-count"></span>
           </div>
           <div class="flex gap-1" style="flex-wrap:wrap;">
-            <!-- 폰: 뒤로는 상단 '‹ 프로젝트' 버튼, CSV 일괄 등록은 PC 관리 작업 -->
-            <button class="btn btn-sm pc-only" onclick="backToProjects()">← 프로젝트</button>
-            <button class="btn btn-sm pc-only" onclick="downloadCsvTemplate()">↓ 템플릿</button>
-            <button class="btn btn-sm pc-only" onclick="document.getElementById('csv-import-input').click()">CSV 일괄 추가</button>
-            <button class="btn btn-primary btn-sm pc-only" onclick="openAssetModal()">+ 장비 추가</button>
+            <button class="btn btn-sm pc-only" onclick="gtOpen()">그룹 나누기</button>
+            <button class="btn btn-sm pc-only" onclick="sbOpen('groups')">엑셀로 등록</button>
+            <button class="btn btn-sm pc-only" onclick="openAssetModal()">+ 서버 추가</button>
           </div>
         </div>
         <div id="ig-box" style="display:none;"></div>
@@ -303,7 +333,6 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
                 <th class="th-sort" onclick="sortAssets('bios_version')">BIOS<i class="sort-ind" data-k="bios_version"></i></th>
                 <th class="th-sort" onclick="sortAssets('bmc_version')">BMC<i class="sort-ind" data-k="bmc_version"></i></th>
                 <th class="th-sort" onclick="sortAssets('raid_version')">RAID<i class="sort-ind" data-k="raid_version"></i></th>
-                <th class="pc-only" style="width:90px;"></th>
               </tr>
             </thead>
             <tbody id="asset-tbody"></tbody>
@@ -316,30 +345,10 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
     </div>
   </div>
 </div>
-<input type="file" id="csv-import-input" accept=".csv" style="display:none;" onchange="importAssetCsv(this)">
-<!-- CSV 가져오기 미리보기: 기존 장비와 비교해 행마다 등록·갱신·건너뛰기 선택 -->
-<div class="modal-overlay" id="csv-modal" style="display:none;" onclick="if(event.target===this)closeCsvModal()">
-  <div class="modal" style="max-width:920px;">
-    <div class="modal-header">
-      <h3>CSV 가져오기 확인</h3>
-      <button class="modal-close" onclick="closeCsvModal()">×</button>
-    </div>
-    <div class="modal-body">
-      <p class="csv-guide">S/N이 같으면 전체 장비에서, S/N이 없으면 이 프로젝트 안에서 호스트명으로 같은 장비를 찾습니다. 갱신은 CSV에 값이 있는 칸만 바꿉니다.</p>
-      <div id="csv-errors"></div>
-      <div class="csv-table-wrap"><table class="table csv-table"><thead><tr><th>행</th><th>Hostname</th><th>S/N</th><th>IP</th><th>비교 결과</th><th>처리</th></tr></thead><tbody id="csv-rows"></tbody></table></div>
-    </div>
-    <div class="modal-footer">
-      <span id="csv-summary" class="csv-summary"></span>
-      <button class="btn" onclick="closeCsvModal()">취소</button>
-      <button class="btn btn-primary" id="csv-apply-btn" onclick="applyCsvImport()">적용</button>
-    </div>
-  </div>
-</div>
 
 <!-- 고객사 모달 -->
 <div class="modal-overlay" id="cust-modal" style="display:none;" onclick="if(event.target===this)closeCustModal()">
-  <div class="modal">
+  <div class="modal" id="cust-box">
     <div class="modal-header">
       <h3 id="cust-modal-title">고객사 등록</h3>
       <button class="modal-close" onclick="closeCustModal()">×</button>
@@ -356,6 +365,11 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
       </div>
       <div class="form-group"><label class="form-label">주소</label><input type="text" class="form-input" id="f-cust-address"></div>
       <div class="form-group"><label class="form-label">메모</label><textarea class="form-textarea" id="f-cust-memo" rows="2"></textarea></div>
+      <div id="cust-first">
+        <div class="as-sec">첫 설치 건 <span class="as-sec-hint">선택 — 지역·업무를 미리 나눠 두면 거기에 맞춘 엑셀 양식이 나옵니다</span></div>
+        <div class="form-group"><label class="form-label" for="f-cust-proj">프로젝트명</label><input type="text" class="form-input" id="f-cust-proj" placeholder="예: 2027년 서버 설치"></div>
+        <div id="gt-host-cust"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeCustModal()">취소</button>
@@ -366,7 +380,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 
 <!-- 프로젝트 모달 -->
 <div class="modal-overlay" id="proj-modal" style="display:none;" onclick="if(event.target===this)closeProjModal()">
-  <div class="modal" style="max-width:560px;">
+  <div class="modal" id="proj-box" style="max-width:560px;">
     <div class="modal-header">
       <h3 id="proj-modal-title">프로젝트 추가</h3>
       <button class="modal-close" onclick="closeProjModal()">×</button>
@@ -414,6 +428,10 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
         <label class="form-label">메모</label>
         <textarea class="form-textarea" id="f-proj-memo" rows="2"></textarea>
       </div>
+      <div id="proj-groups">
+        <div class="as-sec">그룹 나누기 <span class="as-sec-hint">선택 — 지역·업무별로 서버를 나눌 때</span></div>
+        <div id="gt-host-proj"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeProjModal()">취소</button>
@@ -424,15 +442,15 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 
 <!-- 장비 상세 (읽기 전용) -->
 <div class="modal-overlay" id="asset-view-modal" data-view-layer style="display:none;" onclick="if(event.target===this)closeAssetView()">
-  <div class="modal" style="max-width:560px;">
+  <div class="modal">
     <div class="modal-header">
       <h3 id="av-title">장비 정보</h3>
       <button class="modal-close" onclick="closeAssetView()">×</button>
     </div>
     <div class="modal-body"><div class="av-grid" id="av-body"></div></div>
     <div class="modal-footer">
-      <button class="btn" onclick="closeAssetView()">닫기</button>
-      <button class="btn" id="av-install" style="display:none;">설치 체크</button>
+      <button class="btn btn-ghost pc-only" id="av-del" style="color:var(--danger);margin-right:auto;">삭제</button>
+      <button class="btn" id="av-install" style="display:none;">설치 확인</button>
       <button class="btn pc-only" id="av-ticket">장애 등록</button>
       <button class="btn pc-only btn-primary" id="av-edit">수정</button>
       <button class="btn btn-primary field-only" id="av-note">현장 메모</button>
@@ -476,7 +494,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
       </div>
 
       <div class="as-sec">하드웨어 구성 <span class="as-sec-hint">서버 1대 기준 수량 · 모델이 다르면 '+ 추가'로 줄을 나눔</span>
-        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">스펙 표 붙여넣기</button></div>
+        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">메일·엑셀 표로 채우기</button></div>
       <div id="as-spec-host"><div id="sp-form"></div></div>
 
       <div class="as-sec">소프트웨어·펌웨어</div>
@@ -510,9 +528,18 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 <!-- 설치 체크 (그룹의 서버들 또는 서버 하나) -->
 <div class="modal-overlay" id="ic-modal" data-view-layer style="display:none;" onclick="if(event.target===this)icClose()">
   <div class="modal" style="max-width:820px;">
-    <div class="modal-header"><h3>설치 체크</h3><button class="modal-close" onclick="icClose()" aria-label="닫기">×</button></div>
+    <div class="modal-header"><h3>서버별 설치 확인</h3><button class="modal-close" onclick="icClose()" aria-label="닫기">×</button></div>
     <div class="modal-body"><div class="sb-note" id="ic-sum" style="margin-top:0;"></div><div id="ic-list"></div></div>
-    <div class="modal-footer"><button class="btn" onclick="icClose()">닫기</button></div>
+    <div class="modal-footer"><button class="btn pc-only" id="ic-job" style="margin-right:auto;" onclick="igJob(icGroup)">작업 일정 잡기</button><button class="btn" onclick="icClose()">닫기</button></div>
+  </div>
+</div>
+
+<!-- 그룹 나누기 -->
+<div class="modal-overlay" id="gt-modal" style="display:none;" onclick="if(event.target===this)gtClose()">
+  <div class="modal" style="max-width:1040px;">
+    <div class="modal-header"><h3>그룹 나누기</h3><button class="modal-close" onclick="gtClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body"><div class="sb-note" style="margin-top:0;">지역만 적어도 되고, 업무별로 더 나눠도 됩니다. 대수를 모르면 비워 두세요.</div><div id="gt-host"></div></div>
+    <div class="modal-footer"><button class="btn" onclick="gtClose()">취소</button><button class="btn btn-primary" onclick="gtSave()">저장</button></div>
   </div>
 </div>
 
@@ -521,7 +548,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
   <div class="modal" style="max-width:900px;">
     <div class="modal-header"><h3 id="ig-title">설치 그룹 추가</h3><button class="modal-close" onclick="igClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
-      <div class="form-group"><label class="form-label" for="f-ig-name">그룹 이름 (업무명) *</label><input type="text" class="form-input" id="f-ig-name"></div>
+      <div class="form-group"><label class="form-label" for="f-ig-name">업무</label><input type="text" class="form-input" id="f-ig-name"></div>
       <div class="form-row col-3">
         <div class="form-group"><label class="form-label" for="f-ig-batch">차수</label><input type="text" class="form-input" id="f-ig-batch" list="ig-batches" placeholder="1차" autocomplete="off"><datalist id="ig-batches"></datalist></div>
         <div class="form-group"><label class="form-label" for="f-ig-site">지역·지점</label><input type="text" class="form-input" id="f-ig-site" list="ig-sites" autocomplete="off"><datalist id="ig-sites"></datalist></div>
@@ -536,7 +563,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
         <select class="form-select" id="f-ig-swap_place"><option value="">해당 없음·미정</option><option value="사무실">사무실 (장착 후 재포장)</option><option value="현장">현장</option></select></div>
       <div class="form-group"><label class="form-label" for="f-ig-memo">메모</label><textarea class="form-textarea" id="f-ig-memo" rows="2" placeholder="특이사항, 제거한 부품 처리 등"></textarea></div>
       <div class="as-sec">출고 스펙 <span class="as-sec-hint">서버 1대 기준 수량</span>
-        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">스펙 표 붙여넣기</button></div>
+        <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">메일·엑셀 표로 채우기</button></div>
       <div id="ig-spec-host"></div>
     </div>
     <div class="modal-footer"><button class="btn" onclick="igClose()">취소</button><button class="btn btn-primary" onclick="igSave()">저장</button></div>
@@ -546,7 +573,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 <!-- 서버 목록 붙여넣기 -->
 <div class="modal-overlay" id="sl-modal" style="display:none;" onclick="if(event.target===this)slClose()">
   <div class="modal" style="max-width:1240px;">
-    <div class="modal-header"><h3>서버 목록 붙여넣기</h3><button class="modal-close" onclick="slClose()" aria-label="닫기">×</button></div>
+    <div class="modal-header"><h3>서버 목록 확인</h3><button class="modal-close" onclick="slClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
       <textarea class="form-textarea" id="sl-text" rows="3" aria-label="서버 목록 표" placeholder="엑셀·메일에서 서버 목록 표(S/N·업무명·위치 등, 컨사인먼트 수량은 있는 경우만)를 머리글까지 복사해 붙여 넣으세요 (Ctrl+V)" oninput="slParse()" spellcheck="false"></textarea>
       <div class="sb-opts" id="sl-opts"></div>
@@ -563,8 +590,15 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
   <div class="modal" style="max-width:980px;">
     <div class="modal-header"><h3 id="sb-title">스펙 표 붙여넣기</h3><button class="modal-close" onclick="sbClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
+      <div class="sb-opts" id="sb-file" style="display:none;">
+        <button type="button" class="btn btn-sm" onclick="ixDownload()">1. 양식 받기</button>
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('sb-xlsx').click()">2. 작성한 엑셀 올리기</button>
+        <input type="file" id="sb-xlsx" accept=".xlsx" hidden onchange="ixPick(this)">
+        <span class="text-hint" id="sb-hint"></span>
+      </div>
       <textarea class="form-textarea" id="sb-text" rows="4" aria-label="스펙 표" placeholder="엑셀·메일에서 스펙 표(파트·설명·수량)를 복사해 여기에 붙여 넣으세요 (Ctrl+V)" oninput="sbParse()" spellcheck="false"></textarea>
       <div class="sb-opts" id="sb-opts"></div>
+      <div class="sb-note" id="sb-info" style="color:var(--text);"></div>
       <div class="sb-note" id="sb-note" role="status"></div>
       <div class="sb-warn" id="sb-warn"></div>
       <div class="sb-wrap" id="sb-preview"></div>
@@ -580,8 +614,10 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
 <script src="/static/js/pages/customers-spec.js"></script>
 <script src="/static/js/pages/customers-bom.js"></script>
 <script src="/static/js/pages/customers-groups.js"></script>
+<script src="/static/js/pages/customers-split.js"></script>
 <script src="/static/js/pages/customers-install.js"></script>
 <script src="/static/js/pages/customers-servers.js"></script>
+<script src="/static/js/pages/customers-excel.js"></script>
 <script src="/static/js/pages/customers-io.js"></script>
 <script>
 FS.requireAuth();
@@ -858,23 +894,17 @@ function renderAssets() {
     el.textContent = el.dataset.k === assetSort.key ? (assetSort.dir > 0 ? '▲' : '▼') : '';
   });
   document.getElementById('asset-empty').style.display = assets.length ? 'none' : '';
+  // 값이 하나도 없는 열은 숨김 (OS·펌웨어를 아직 모르는 설치 건에서 '-'만 늘어서지 않게)
+  const show = k => assets.some(a => a[k]);
+  const OPT = ['ip_address', 'bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
+  OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) ? '' : 'none'; });
+  const td = (a, k) => show(k) ? `<td${k === 'os' ? '' : ' class="mono-cell"'}>${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
       <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}${a.work_name && a.work_name !== a.hostname ? `<span class="as-work">${escHtml(a.work_name)}</span>` : ''}${icBadge(a) ? `<span class="as-work">${escHtml(icBadge(a))}</span>` : ''}</td>
       <td class="mono-cell">${escHtml(a.serial || '-')}</td>
-      <td class="mono-cell">${escHtml(a.ip_address || '-')}</td>
-      <td class="mono-cell">${escHtml(a.bmc_ip || '-')}</td>
-      <td>${escHtml(a.os || '-')}</td>
-      <td class="mono-cell">${escHtml(a.bios_version || '-')}</td>
-      <td class="mono-cell">${escHtml(a.bmc_version || '-')}</td>
-      <td class="mono-cell">${escHtml(a.raid_version || '-')}</td>
-      <td class="pc-only" onclick="event.stopPropagation()">   <!-- 폰: 줄을 누르면 상세 → 수정 (현장 오터치로 삭제되지 않도록 줄 버튼 없음) -->
-        <div class="flex gap-1">
-          <button class="btn btn-ghost btn-sm" onclick="openAssetModal('${a.id}')" aria-label="수정">${FS.icon('edit', 16)}</button>
-          <button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteAsset('${a.id}')" aria-label="삭제">${FS.icon('trash', 16)}</button>
-        </div>
-      </td>
+      ${OPT.map(k => td(a, k)).join('')}
     </tr>`;
   }).join('');
 }
@@ -886,6 +916,7 @@ function viewAsset(id) {
   avAssetId = id;
   document.getElementById('av-body').innerHTML = `<div id="av-info" style="display:contents;">${avInfoHtml(a)}</div>`;
   document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
+  document.getElementById('av-del').onclick = () => deleteAsset(id);
   const ic = document.getElementById('av-install');
   ic.style.display = icRelevant(a) ? '' : 'none';
   ic.onclick = () => icOpen(null, id);
@@ -907,39 +938,31 @@ function avInfoHtml(a) {
   const c = allCustomers.find(x => x.id === a.customer_id);
   const p = allProjects.find(x => x.id === a.project_id);
   document.getElementById('av-title').textContent = a.hostname || '장비 정보';
-  // 성격별 구역 (등록 창과 같은 순서). 하드웨어 구성은 값 있는 부품만 (여러 줄은 줄바꿈)
-  const hw = spDisplayPairs(a);
+  // 왼쪽 = 값이 있는 정보만 '이름 값' 한 줄씩, 오른쪽 = 부품 표(부품 하나에 한 줄). 폰은 위아래로
+  const hw = spTableRows(a), mem = a.spec && spMemTotal(spClean(a.spec).memory);
+  const inst = igDetailPairs(a).filter(([l, v]) => !(l === '업무명' && v === a.hostname));
   const sections = [
-    ['기본 정보', [['고객사', c?.name], ['프로젝트', p?.name], ['장비유형', a.device_type], ['모델명', a.model],
-                  ['M/T', a.machine_type], ['S/N', a.serial], ['설치일', a.install_date]]],
-    ['위치·접속', [['위치', a.location], ['IP', a.ip_address], ['BMC IP', a.bmc_ip]]],
-    ...(igDetailPairs(a).length ? [['설치', igDetailPairs(a)]] : []),
-    ['하드웨어 구성', hw],
-    ['소프트웨어·펌웨어', [['OS', a.os], ['BIOS', a.bios_version], ['BMC', a.bmc_version], ['RAID', a.raid_version],
-                  ['드라이버', a.driver_version]]],
-    ['기타', [['벤더케이스', a.vendor_case_no], ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')]]],
-  ];
-  const fields = sections.flatMap(([, f]) => f);
+    ['위치·접속', [['위치', a.location], ['S/N', a.serial], ['IP', a.ip_address], ['BMC IP', a.bmc_ip]]],
+    ['장비', [['모델명', a.model], ['M/T', a.machine_type], ['유형', a.device_type], ['설치일', a.install_date]]],
+    ['설치', inst],
+    ['소프트웨어·펌웨어', [['OS', a.os], ['BIOS', a.bios_version], ['BMC', a.bmc_version], ['RAID', a.raid_version], ['드라이버', a.driver_version]]],
+    ['기타', [['벤더케이스', a.vendor_case_no], ['메모', a.memo], ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')]]],
+  ].map(([t, f]) => [t, f.filter(x => x[1])]).filter(([, f]) => f.length);
   const AV_COPY = ['S/N', 'IP', 'BMC IP'];   // 현장에서 터미널·BMC 웹으로 옮겨 쓰는 값은 복사 버튼
-  const HW = [...hw.map(f => f[0]), '컨사인먼트 부품', '그룹 메모'];   // 여러 줄로 보일 칸
-  // 디스크는 줄이 길어(용도·종류·용량·모델) 한 줄 전체 폭
-  const item = ([l, v]) => `<div class="av-item${HW.includes(l) ? ' av-hw' : ''}${['디스크', '기타 부품'].includes(l) && HW.includes(l) ? ' av-full' : ''}"><div class="av-label">${FS.esc(l)}</div><div class="av-val">${FS.esc(v || '-')}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</div></div>`;
-  const sec = t => `<div class="av-item av-full av-sec">${FS.esc(t)}</div>`;
-  const memoHtml = a.memo ? `<div class="av-item av-full"><div class="av-label">메모</div><div class="av-val" style="white-space:pre-wrap;">${FS.esc(a.memo)}</div></div>` : '';
+  const line = ([l, v]) => `<div class="av-line"><span>${FS.esc(l)}</span><b>${FS.esc(v)}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</b></div>`;
+  const block = ([t, f]) => `<section class="av-block"><h4>${FS.esc(t)}</h4>${f.map(line).join('')}</section>`;
+  const where = `<div class="av-where">${FS.esc([c?.name, p?.name].filter(Boolean).join(' › '))}</div>`;
+  const parts = `<section class="av-block"><h4>하드웨어 구성${mem ? `<small>메모리 합계 ${FS.esc(mem)}</small>` : ''}</h4>${hw.length ? `<table class="av-parts">
+    <thead><tr><th>구분</th><th>설명</th><th>P/N</th><th>수량</th></tr></thead><tbody>${hw.map(r => `<tr><td class="av-p-cat">${FS.esc(r.label)}</td><td class="av-p-text">${FS.esc(r.text)}</td><td class="av-p-pn">${FS.esc(r.pn)}</td><td class="av-p-qty">${FS.esc(r.qty)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="av-where">입력된 부품이 없습니다</div>'}</section>`;
   if (FS.isField()) {
-    // 폰(현장): 랙에서 찾고 접속하는 정보만 위에. 나머지는 값이 있는 것만 구역별로 접어 둠
-    const TOP = ['위치', 'IP', 'BMC IP', 'S/N'];
-    const where = [c?.name, p?.name].filter(Boolean).join(' › ');
-    const top = TOP.map(l => fields.find(f => f[0] === l)).filter(f => f && f[1]);
-    const skip = l => TOP.includes(l) || ['고객사', '프로젝트'].includes(l);
-    const restSecs = sections.map(([t, f]) => [t, f.filter(x => x[1] && !skip(x[0]))]).filter(([, f]) => f.length);
-    const n = restSecs.reduce((s, [, f]) => s + f.length, 0);
-    return (where ? `<div class="av-item av-full av-where">${FS.esc(where)}</div>` : '') +
-      (top.length ? top.map(item).join('') : '<div class="av-item av-full av-where">위치·IP·S/N 정보가 없습니다</div>') + memoHtml +
-      (n ? `<details class="av-item av-full av-more"><summary>사양·펌웨어 ${n}개</summary><div class="av-grid">${restSecs.map(([t, f]) => sec(t) + f.map(item).join('')).join('')}</div></details>` : '');
+    // 폰(현장): 랙에서 찾고 접속하는 정보와 메모만 위에, 나머지는 접어 둠
+    const top = sections.filter(([t]) => t === '위치·접속'), memo = a.memo ? [['메모', a.memo]] : [];
+    const rest = sections.filter(([t]) => t !== '위치·접속').map(([t, f]) => [t, f.filter(([l]) => l !== '메모')]).filter(([, f]) => f.length);
+    return `<div class="av-item av-full">${where}${[...(top.length ? top[0][1] : []), ...memo].map(line).join('') || '<div class="av-where">위치·IP·S/N 정보가 없습니다</div>'}</div>
+      <details class="av-item av-full av-more"><summary>부품 구성·상세 정보</summary><div class="av-more-in">${hw.length ? parts : ''}${rest.map(block).join('')}</div></details>`;
   }
-  return sections.map(([t, f]) => sec(t) + (f.length ? f.map(item).join('')
-      : '<div class="av-item av-full av-val" style="color:var(--text-hint);">입력된 부품이 없습니다</div>')).join('') + memoHtml;
+  return `<div class="av-item av-full av-cols"><div>${where}${sections.map(block).join('')}</div><div>${parts}</div></div>`;
 }
 
 // 이 장비의 이력 타임라인: 납품·장애 티켓·작업 일정·부품 교체·변경 이력을 시간순으로 (1회 조회, 최근 것이 위)
@@ -1093,10 +1116,18 @@ function openCustModal(id) {
   } else {
     ['f-cust-name','f-cust-contact','f-cust-phone','f-cust-email','f-cust-address','f-cust-memo']
       .forEach(i => document.getElementById(i).value = '');
+    document.getElementById('f-cust-proj').value = '';
+    gtStart('gt-host-cust');
   }
+  document.getElementById('cust-first').style.display = id ? 'none' : '';
+  document.getElementById('cust-box').style.maxWidth = id ? '' : '860px';
   document.getElementById('cust-modal').style.display = 'flex';
 }
-function closeCustModal() { document.getElementById('cust-modal').style.display = 'none'; }
+async function closeCustModal() {
+  if (gtHost === 'gt-host-cust' && gtDirty() && !await Dialog.confirm('나눠 둔 그룹이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
+  if (gtHost === 'gt-host-cust') gtEnd();
+  document.getElementById('cust-modal').style.display = 'none';
+}
 
 async function saveCustomer() {
   if (FS.pcOnly('고객사 저장')) return;
@@ -1111,6 +1142,11 @@ async function saveCustomer() {
     memo:    document.getElementById('f-cust-memo').value.trim(),
   };
   const id = document.getElementById('f-cust-id').value;
+  // 새 고객사: 첫 프로젝트와 그룹까지 (그룹을 나눴으면 프로젝트명이 필요)
+  const projName = document.getElementById('f-cust-proj').value.trim(), groups = id ? [] : gtCheck();
+  if (!groups) return;
+  if (!id && groups.length && !projName) { Toast.error('그룹을 넣을 프로젝트명을 입력하세요'); document.getElementById('f-cust-proj').focus(); return; }
+  let opened = false;
   // 서버 응답을 기다리지 않음 — 오프라인(전산실)에서도 창이 닫히고, 다시 눌러 중복 등록되지 않도록
   if (id) {
     FS.updateNow('customers', id, data);
@@ -1122,11 +1158,21 @@ async function saveCustomer() {
     FS.audit('등록', '고객사', newId, data.name);
     if (!allCustomers.some(x => x.id === newId)) allCustomers.push({ id: newId, ...data });
     allCustomers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    if (projName) {
+      const proj = { customer_id: newId, name: projName, vendor: '', device_type: '', quantity: groups.reduce((s, r) => s + (gtQty(r.count) || 0), 0), install_date: '', memo: '',
+        warranty_periods: [], warranty_expire: '', warranty_start: '', groups: gtMap(groups) };
+      const pid = FS.addNow('projects', { ...proj, ...FS.creator() });
+      FS.audit('등록', '프로젝트', pid, projName, name);
+      if (!allProjects.some(x => x.id === pid)) allProjects.push({ id: pid, ...proj });
+      selectedCustomerId = newId; opened = true;
+      selectProject(pid);   // 바로 다음 단계(엑셀로 등록)로
+    }
   }
+  if (gtHost === 'gt-host-cust') gtEnd();
   closeCustModal();
   renderCustomers();
   if (selectedCustomerId) renderProjects();
-  Toast.success(id ? '수정되었습니다' : '고객사가 등록되었습니다');
+  Toast.success(id ? '수정되었습니다' : opened ? "고객사와 프로젝트를 등록했습니다 — 이어서 '엑셀로 등록'에서 양식을 받으세요" : '고객사가 등록되었습니다', opened ? 5000 : undefined);
 }
 
 async function deleteCustomer(id) {
@@ -1192,9 +1238,16 @@ function openProjModal(id) {
   }
   if (!wpRows.length) wpRows = [{ type: '기본', start: '', end: '', memo: '' }];
   wpRender();
+  document.getElementById('proj-groups').style.display = id ? 'none' : '';
+  document.getElementById('proj-box').style.maxWidth = id ? '560px' : '860px';
+  if (!id) gtStart('gt-host-proj');
   document.getElementById('proj-modal').style.display = 'flex';
 }
-function closeProjModal() { document.getElementById('proj-modal').style.display = 'none'; }
+async function closeProjModal() {
+  if (gtHost === 'gt-host-proj' && gtDirty() && !await Dialog.confirm('나눠 둔 그룹이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
+  if (gtHost === 'gt-host-proj') gtEnd();
+  document.getElementById('proj-modal').style.display = 'none';
+}
 
 // ── 워런티 기간 편집 (기본 → 연장 → 연장 ...) ──
 let wpRows = [];
@@ -1271,6 +1324,8 @@ async function saveProject() {
     if (cur.start <= prev.end) issues.push(`겹침: ${FS.formatDate(cur.start)} ~ ${FS.formatDate(prev.end)}`);
   }
   if (issues.length && !await Dialog.confirm(`워런티 기간을 확인하세요.\n${issues.join('\n')}\n그대로 저장할까요?`)) return;
+  const groups = document.getElementById('f-proj-id').value ? [] : gtCheck();
+  if (!groups) return;
   data.warranty_periods = periods;
   data.warranty_expire  = periods.length ? periods.map(r => r.end).sort().pop() : '';
   data.warranty_start   = periods.find(r => r.start)?.start || '';
@@ -1281,10 +1336,12 @@ async function saveProject() {
     const idx = allProjects.findIndex(x => x.id === id);
     if (idx >= 0) allProjects[idx] = { ...allProjects[idx], ...data };
   } else {
+    if (groups.length) { data.groups = gtMap(groups); if (!data.quantity) data.quantity = groups.reduce((s, r) => s + (gtQty(r.count) || 0), 0); }
     const newId = FS.addNow('projects', { ...data, ...FS.creator() });
     FS.audit('등록', '프로젝트', newId, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
     if (!allProjects.some(x => x.id === newId)) allProjects.push({ id: newId, ...data });
   }
+  if (gtHost === 'gt-host-proj') gtEnd();
   closeProjModal();
   renderProjects();
   renderCustomers();
@@ -1437,6 +1494,7 @@ async function deleteAsset(id) {
   catch (e) { Toast.error('삭제 실패: ' + (e.code || e.message)); return; }
   FS.audit('삭제', '장비', id, a?.hostname, [a?.serial ? 'S/N ' + a.serial : '', a?.ip_address].filter(Boolean).join(' · '));
   allAssets = allAssets.filter(x => x.id !== id);
+  if (avAssetId === id) closeAssetView();
   renderAssets();
   renderCustomers();
   Toast.success('삭제되었습니다');

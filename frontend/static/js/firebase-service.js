@@ -509,16 +509,22 @@ window.FS = {
     return (base ? `기본${years}` : '') + (ext ? `${base ? ' + ' : ''}연장 ${ext}회` : '');
   },
 
+  // 엑셀 라이브러리(SheetJS): 쓸 때만 불러옴. 0.20.2 미만은 파일을 읽을 때 취약점이 있어 저장소에 둔 0.20.3을 씀 (cdnjs에는 0.18.5까지만 있음)
+  async loadXlsx() {
+    if (window.XLSX) return;
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/static/vendor/xlsx-0.20.3.mini.min.js';
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  },
+
   // 엑셀 내보내기 (PC). sheets: [{ name, rows: [[머리글...], [값...], ...] }]
   // SheetJS는 누를 때만 불러옴. 못 불러오면(오프라인 등) 첫 시트를 엑셀에서 열리는 CSV(UTF-8 BOM)로 저장
   async exportXlsx(filename, sheets) {
     try {
-      if (!window.XLSX) await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-        s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
+      await this.loadXlsx();
       const wb = XLSX.utils.book_new();
       sheets.forEach(({ name, rows, filter = true }) => {
         const ws = XLSX.utils.aoa_to_sheet(rows);

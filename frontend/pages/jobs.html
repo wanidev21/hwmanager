@@ -490,7 +490,7 @@ function jbGroupHtml(j) {
     ${g && (g.contact || tel) ? `<div class="jb-field-row"><span>담당</span><b>${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(g.phone)}</a>` : ''}</b></div>` : ''}
     ${g && g.memo ? `<div class="jb-field-row"><span>메모</span><b style="white-space:pre-line;">${FS.esc(g.memo)}</b></div>` : ''}
     <div class="jb-field-row"><span>서버</span><b>${list.length}대 · 설치 완료 ${done}</b></div>
-    ${g && list.length ? `<button class="btn" style="width:100%;margin-top:8px;" onclick="jbOpenGroup('${j.id}')">설치 체크 열기</button>` : ''}</div>`;
+    ${g && list.length ? `<button class="btn" style="width:100%;margin-top:8px;" onclick="jbOpenGroup('${j.id}')">서버별 설치 확인 열기</button>` : ''}</div>`;
 }
 function jbOpenGroup(id) {
   const j = jbJobs.find(x => x.id === id);

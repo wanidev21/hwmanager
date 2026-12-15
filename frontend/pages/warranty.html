@@ -60,7 +60,7 @@
   <select class="form-select" id="sort-by" style="width:160px;" onchange="renderTable()">
     <option value="expire">만료일순</option>
     <option value="customer">고객사순</option>
-    <option value="project">프로젝트명순</option>
+    <option value="project">제목순</option>
   </select>
 </div>
 
@@ -71,7 +71,7 @@
       <thead>
         <tr>
           <th>만료일</th><th>잔여기간</th><th>워런티 시작 · 이력</th><th>고객사</th>
-          <th>프로젝트명</th><th>벤더</th><th>장비유형</th><th>등록장비</th><th>메모</th>
+          <th>제목 · PJT</th><th>벤더</th><th>장비유형</th><th>등록장비</th><th>메모</th>
         </tr>
       </thead>
       <tbody id="w-tbody"><tr class="loading-row"><td colspan="9"><span class="list-loading" role="status">불러오는 중…</span></td></tr></tbody>
@@ -240,7 +240,7 @@ function renderTable() {
     if (cFilter && p.customer_id !== cFilter) return false;
     if (vFilter && p.vendor !== vFilter) return false;
     if (wCardFilter && wStatus(daysLeft(p.warranty_expire)) !== wCardFilter) return false;
-    if (q && !(has(wCustomers[p.customer_id]) || has(p.name) || has(p.vendor) || has(p.device_type) || has(p.memo))) return false;
+    if (q && !(has(wCustomers[p.customer_id]) || has(p.name) || has(p.pjt) || has(p.vendor) || has(p.device_type) || has(p.memo))) return false;
     return true;
   });
 
@@ -262,7 +262,7 @@ function renderTable() {
       <td>${(() => { const ps = FS.warrantyPeriods(p); const st = ps.find(x => x.start)?.start;
         return `${st ? FS.formatDate(st) : '-'}<br><span class="w-hist">${FS.esc(FS.warrantySummary(ps))}</span>`; })()}</td>
       <td>${escHtml(wCustomers[p.customer_id] || p.customer_id || '-')}</td>
-      <td style="font-weight:500;">${escHtml(p.name || '-')}</td>
+      <td style="font-weight:500;">${escHtml(p.name || '-')}${p.pjt ? `<br><span class="w-hist">${escHtml(p.pjt)}</span>` : ''}</td>
       <td>${escHtml(p.vendor || '-')}</td>
       <td>${escHtml(p.device_type || '-')}</td>
       <td>${wAssets.filter(a => a.project_id === p.id).length}대</td>

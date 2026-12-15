@@ -567,6 +567,13 @@
     }
     // 대기 중에 화면을 누르거나(창·메뉴를 열면 뒤로가기가 그것부터 닫아야 함) 앱을 다녀오면 바로 해제
     document.addEventListener('click', () => { if (history.state && history.state.guard) _rearmBack(); }, true);
+    // 입력 칸이 있는 창은 바깥을 눌러도 닫지 않는다 — 잘못 누르거나 글자를 고르며 끌다 창 밖에서 놓으면 입력이 다 사라지므로.
+    // 닫기는 ×·취소 버튼(입력이 있으면 확인)으로. 보기 전용 창과 전체 검색은 그대로 바깥을 눌러 닫힘
+    document.addEventListener('click', e => {
+      const o = e.target;
+      if (!(o instanceof Element) || !o.classList.contains('modal-overlay') || o.classList.contains('gs-overlay')) return;
+      if (o.querySelector('input:not([type=hidden]):not([readonly]):not([type=checkbox]), textarea, select')) e.stopPropagation();
+    }, true);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && history.state && history.state.guard) _rearmBack();
     });
@@ -1011,7 +1018,7 @@
         meta: join([c.contact, `프로젝트 ${gsData.projects.filter(p => p.customer_id === c.id).length}`, `장비 ${gsData.assets.filter(a => a.customer_id === c.id).length}대`]),
       }));
       add('프로젝트', gsData.projects, p => ({
-        score: score(p.name),
+        score: score(p.name, p.pjt),   // PJT로도
         page: 'customers', filter: { projectId: p.id },
         title: p.name || '(이름 없음)',
         meta: join([cust(p.customer_id), p.warranty_expire ? '워런티 ' + FS.formatDate(p.warranty_expire) : '']),

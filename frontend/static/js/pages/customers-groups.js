@@ -1,4 +1,4 @@
-// 장비·고객사 — 설치 그룹 (한 프로젝트를 차수·지역·업무별로 나눔)
+// 장비·고객사 — 설치 그룹 (한 프로젝트를 지역별로 나눔. 업무명은 서버마다 — 예전 그룹 이름(name)은 그대로 보임)
 // 선언만 하는 파일 (CLAUDE.md §7.1). 접두어 ig
 //
 // 데이터: projects.groups = { <id>: { name, batch, site, contact, phone, count, install_date, swap_place, memo, order, spec } }
@@ -8,7 +8,7 @@
 const IG_FIELDS = ['name', 'batch', 'site', 'contact', 'phone', 'install_date', 'swap_place', 'memo'];
 let igFilter = '';       // 장비 목록에 보일 그룹 ('' = 전체, 'none' = 그룹 없음)
 let igEditId = null;     // 수정 중인 그룹 (null = 새 그룹)
-let igEditPid = null, igBase = null;
+let igEditPid = null, igBase = null, igSnap = '';
 
 const igProject = () => allProjects.find(p => p.id === selectedProjectId);
 function igList(p) {
@@ -31,20 +31,21 @@ function igRender() {
   const none = servers.filter(a => !igOf(a)).length;
   if (igFilter === 'none' ? (!none || !list.length) : !list.some(g => g.id === igFilter)) igFilter = '';
   const plan = list.reduce((s, g) => s + (g.count || 0), 0);
-  box.style.display = list.length ? '' : 'none';   // 그룹을 쓰지 않는 프로젝트에는 보이지 않음 (추가는 '그룹 나누기')
+  box.style.display = list.length ? '' : 'none';   // 지역을 쓰지 않는 프로젝트에는 보이지 않음 (추가는 '지역' 버튼)
   const row = (id, main, rest) => `<div class="ig-row${igFilter === id ? ' on' : ''}">
     <button type="button" class="ig-main" aria-pressed="${igFilter === id}" onclick="igPick('${id}')">${main}</button>${rest}</div>`;
-  box.innerHTML = `<div class="ig-head"><b>설치 그룹 ${list.length}개</b>
-      <span class="ig-sum">${[plan && `계획 ${plan}대${p.quantity ? ` / 프로젝트 ${Number(p.quantity) || 0}대` : ''}`, igFilter ? '다시 누르면 전체 서버가 보입니다' : '누르면 그 그룹의 서버만 보입니다'].filter(Boolean).join(' · ')}</span></div>` +
+  box.innerHTML = `<div class="ig-head"><b>지역 ${list.length}개</b>
+      <span class="ig-sum">${[plan && `계획 ${plan}대${p.quantity ? ` / 프로젝트 ${Number(p.quantity) || 0}대` : ''}`, igFilter ? '다시 누르면 전체 서버가 보입니다' : '누르면 그 지역의 서버만 보입니다'].filter(Boolean).join(' · ')}</span></div>` +
     list.map(g => {
       const mine = servers.filter(a => a.group_id === g.id), n = mine.length, doneN = mine.filter(a => icState(a).done).length;
-      const meta = [g.batch, `서버 ${n}${g.count ? `/${Number(g.count) || 0}` : ''}대`, g.install_date && `설치 예정 ${FS.formatDate(g.install_date)}`, !igSpecRows(g) && '스펙 없음'].filter(Boolean).map(t => `<span class="ig-nb">${FS.esc(t)}</span>`).join(' · ');
+      const none = allAssets.filter(a => a.project_id === p.id && a.group_id === g.id && !Object.keys(spOf(a)).length).length;
+      const meta = [g.batch, `서버 ${n}${g.count ? `/${Number(g.count) || 0}` : ''}대`, g.install_date && `설치 예정 ${FS.formatDate(g.install_date)}`, none && `스펙 없는 서버 ${none}대`].filter(Boolean).map(t => `<span class="ig-nb">${FS.esc(t)}</span>`).join(' · ');
       const tel = String(g.phone || '').replace(/[^0-9+]/g, '');
       return row(g.id, `<span class="ig-name">${FS.esc([g.site, g.name].filter(Boolean).join(' · ') || '(이름 없음)')}</span><span class="ig-meta">${meta}</span>${g.memo ? `<span class="ig-meta">${FS.esc(g.memo)}</span>` : ''}`,
         `<span class="ig-contact">${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(g.phone)}</a>` : ''}</span>
         ${n ? `<button class="btn btn-sm ig-check" onclick="icOpen('${g.id}')">설치 확인 ${doneN}/${n}대</button>` : ''}`);
     }).join('') +
-    (list.length && none ? row('none', '<span class="ig-name">그룹 없음</span>', `<span class="ig-count">${none}대</span>`) : '');
+    (list.length && none ? row('none', '<span class="ig-name">지역 없음</span>', `<span class="ig-count">${none}대</span>`) : '');
 }
 // 이 그룹의 작업 일정 등록 (작업 화면의 등록 창을 채워서 엶)
 function igJob(id) {
@@ -100,39 +101,45 @@ function igFillSelect(sel, pid, value) {
 // ── 그룹 창 ── 하드웨어 구성 칸(#sp-form)은 장비 창과 하나를 옮겨 가며 같이 씀 (두 창은 동시에 열리지 않음)
 function igMountSpec(hostId) { document.getElementById(hostId).appendChild(document.getElementById('sp-form')); }
 function igOpen(id) {
-  if (FS.pcOnly('설치 그룹 등록·수정')) return;
+  if (FS.pcOnly('지역 등록·수정')) return;
   const p = igProject(), g = id ? (p.groups || {})[id] : null;
-  if (id && !g) { Toast.error('이미 삭제된 그룹입니다'); return; }
+  if (id && !g) { Toast.error('이미 삭제된 지역입니다'); return; }
   igEditId = id || null; igEditPid = p.id;
-  document.getElementById('ig-title').textContent = id ? '설치 그룹 수정' : '설치 그룹 추가';
+  document.getElementById('ig-title').textContent = id ? '지역 수정' : '지역 추가';
   igBase = { count: (g && g.count) || 0 };
   IG_FIELDS.forEach(f => { igBase[f] = (g && g[f]) || ''; document.getElementById('f-ig-' + f).value = igBase[f]; });
   document.getElementById('f-ig-count').value = igBase.count || '';
   const uniq = f => [...new Set(igList(p).map(x => x[f]).filter(Boolean))].map(v => `<option value="${FS.esc(v)}">`).join('');
   document.getElementById('ig-batches').innerHTML = uniq('batch');
   document.getElementById('ig-sites').innerHTML = uniq('site');
+  document.getElementById('f-ig-name').closest('.form-group').style.display = igBase.name ? '' : 'none';   // 예전 그룹 이름이 있을 때만
   igMountSpec('ig-spec-host');
   spFormLoad({ spec: (g && g.spec) || {} });
   document.getElementById('ig-modal').style.display = 'flex';
+  igSnap = igVals();
 }
-function igClose() { document.getElementById('ig-modal').style.display = 'none'; }
+const igVals = () => JSON.stringify([...IG_FIELDS, 'count'].map(f => document.getElementById('f-ig-' + f).value.trim()));
+async function igClose(saved) {   // saved: 저장한 뒤 닫기 — 묻지 않음
+  if (saved !== true && (igVals() !== igSnap || spFormDirty()) && !await Dialog.confirm('입력한 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
+  document.getElementById('ig-modal').style.display = 'none';
+}
 async function igSave() {
-  if (FS.pcOnly('설치 그룹 저장')) return;
+  if (FS.pcOnly('지역 저장')) return;
   const val = f => document.getElementById('f-ig-' + f).value.trim();
-  if (!val('name') && !val('site')) { Toast.error('지역이나 업무 중 하나는 입력하세요'); return; }
+  if (!val('name') && !val('site')) { Toast.error('지역을 입력하세요'); return; }
   const cEl = document.getElementById('f-ig-count');
   if (cEl.validity.badInput || (cEl.value.trim() && !spQty(cEl.value))) { cEl.focus(); Toast.error('계획 대수는 1 이상의 정수로 입력하세요'); return; }
   const qtyErr = spFormError();
   if (qtyErr) { Toast.error(qtyErr); return; }
   const pid = igEditPid, id = igEditId;
   const live = () => ((allProjects.find(p => p.id === pid) || {}).groups || {})[id];
-  const gone = () => { if (!id || live()) return false; Toast.error('다른 곳에서 삭제된 그룹입니다'); igClose(); return true; };
+  const gone = () => { if (!id || live()) return false; Toast.error('다른 곳에서 삭제된 지역입니다'); igClose(true); return true; };
   if (gone()) return;
   const specOf = () => spFormValue({ spec: (live() || {}).spec || {} });
   let hw = specOf();
   if (hw.conflicts.length) {
     if (!await Dialog.confirm(`이 창을 연 뒤 다른 곳에서 ${hw.conflicts.join(', ')} 구성이 바뀌었습니다.\n지금 입력한 내용으로 덮어쓸까요?`)) return;
-    if (FS.pcOnly('설치 그룹 저장') || gone()) return;
+    if (FS.pcOnly('지역 저장') || gone()) return;
     hw = specOf();
   }
   const now = { count: spQty(cEl.value) || 0 };
@@ -142,53 +149,19 @@ async function igSave() {
     Object.keys(now).forEach(k => { if (now[k] !== igBase[k]) patch[`groups.${gid}.${k}`] = now[k]; });
     Object.entries(hw.patch).forEach(([k, v]) => { if (k.startsWith('spec.')) patch[`groups.${gid}.${k}`] = v; });
   } else patch[`groups.${gid}`] = { ...now, spec: hw.spec, order: Date.now() };
-  igClose();
+  // 지금의 지역에 바꾼 칸만 얹음 (창을 연 사이 다른 곳에서 바꾼 대수 등을 예전 값으로 되돌리지 않게)
+  const pj = allProjects.find(p => p.id === pid), ch = id ? Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== igBase[k])) : now;
+  const merged = { ...((pj && (pj.groups || {})[gid]) || { order: Date.now() }), ...ch, spec: hw.spec };
+  const roll = pj ? igRollupPatch(pj, { ...(pj.groups || {}), [gid]: merged }) : {};
+  Object.assign(patch, roll);
+  igClose(true);
   if (!Object.keys(patch).length) return;
   FS.updateNow('projects', pid, patch);
-  FS.audit('수정', '프로젝트', pid, (allProjects.find(p => p.id === pid) || {}).name, `설치 그룹 ${id ? '수정' : '추가'}: ${igLabel(now)}`);
+  FS.audit('수정', '프로젝트', pid, (allProjects.find(p => p.id === pid) || {}).name, `지역 ${id ? '수정' : '추가'}: ${igLabel(now)}`);
   Toast.success('저장했습니다');
   const p = allProjects.find(x => x.id === pid);
-  if (p) p.groups = { ...(p.groups || {}), [gid]: { ...((p.groups || {})[gid] || { order: Date.now() }), ...now, spec: hw.spec } };
+  if (p) { p.groups = { ...(p.groups || {}), [gid]: merged }; Object.assign(p, roll); }
   if (id && Object.keys(patch).some(k => k.includes('.spec'))) await igOfferSpec([id]);
-}
-// 같은 그룹: 이름이 같고, 차수·지역을 적었으면 그것도 같을 때 (적지 않았으면 이름만)
-function igFind(list, g) { return igFindAll(list, g)[0] || null; }
-function igFindAll(list, g) {   // 전체 이름(차수·지역·업무)이 같은 그룹이 있으면 그것만
-  const eq = (a, b) => igKey(a) === igKey(b);
-  const hits = list.filter(x => (eq(x.name, g.name) || eq(igLabel(x), g.name) || eq([x.site, x.name].filter(Boolean).join(' · '), g.name)) && (!(g.batch || g.site) || (eq(x.batch, g.batch) && eq(x.site, g.site))));
-  const full = hits.filter(x => eq(igLabel(x), g.name));
-  return full.length ? full : hits;
-}
-function igCreateMany(list) {
-  const p = igProject(), have = igList(p), patch = {}, add = [];
-  const ids = list.map((g, i) => {   // 목록 순서대로 그룹 id (이미 있으면 그 그룹)
-    const old = igFind(have, g);
-    if (old) return old.id;
-    const id = igNewId(i), v = { count: g.count || 0, spec: g.spec, order: Date.now() + i };
-    IG_FIELDS.forEach(f => { v[f] = g[f] || ''; });
-    patch['groups.' + id] = v;
-    have.push({ id, ...v }); add.push(v);
-    p.groups = { ...(p.groups || {}), [id]: v };   // 이어서 서버를 연결할 수 있게 바로 반영 (구독이 곧 덮어씀)
-    return id;
-  });
-  if (add.length) {
-    FS.updateNow('projects', p.id, patch);
-    FS.audit('수정', '프로젝트', p.id, p.name, `설치 그룹 ${add.length}개 추가: ${add.map(g => g.name).join(', ')}`);
-    Toast.success(`그룹 ${add.length}개를 만들었습니다${add.some(g => !g.batch && !g.site && !g.contact) ? ' — 차수·지역·담당자는 그룹 수정에서 넣으세요' : ''}`);
-  }
-  if (add.length < list.length) Toast.warn(`이미 있는 그룹 ${list.length - add.length}개는 그대로 두었습니다`);
-  igRender();
-  return ids;
-}
-
-// 그룹 스펙 저장 [[id, spec]] (스펙 전체를 바꿈)
-function igSetSpecs(list) {
-  const p = igProject(), patch = {};
-  list.forEach(([id, spec]) => { patch[`groups.${id}.spec`] = spec; p.groups = { ...p.groups, [id]: { ...p.groups[id], spec } }; });
-  FS.updateNow('projects', p.id, patch);
-  FS.audit('수정', '프로젝트', p.id, p.name, `그룹 스펙 ${list.length}개: ${list.map(([id]) => igLabel(p.groups[id])).join(', ')}`);
-  Toast.success(`그룹 ${list.length}개의 스펙을 저장했습니다`);
-  igRender();
 }
 // 그룹 스펙이 바뀌었을 때 이미 등록된 서버에도 넣을지 물음. 스펙에 있는 종류만 바꾸고,
 // 설치를 완료한 서버는 컨사인먼트까지 반영된 실제 구성이라 건드리지 않음
@@ -206,18 +179,31 @@ async function igOfferSpec(ids) {
   if (!list.length) return;
   const over = list.filter(x => x.over).map(x => x.a.hostname || x.a.serial);
   if (!await Dialog.confirm(`이미 등록된 서버 ${list.length}대에도 바뀐 스펙을 넣을까요?` +
-    (over.length ? `\n\n다른 구성이 적힌 ${over.length}대는 그룹 스펙으로 바뀝니다:\n${over.slice(0, 5).join(', ')}${over.length > 5 ? ` 외 ${over.length - 5}대` : ''}` : ''))) return;
-  if (FS.pcOnly('그룹 스펙 넣기')) return;
+    (over.length ? `\n\n다른 구성이 적힌 ${over.length}대는 지역 스펙으로 바뀝니다:\n${over.slice(0, 5).join(', ')}${over.length > 5 ? ` 외 ${over.length - 5}대` : ''}` : ''))) return;
+  if (FS.pcOnly('지역 스펙 넣기')) return;
   list = plan();
   if (!list.length) return;
   list.forEach(({ a, spec, keys }) => FS.updateNow('assets', a.id, spPatch(a, spClean({ ...spOf(a), ...spec }), keys)));
-  FS.audit('수정', '장비', '', `그룹 스펙 적용 ${list.length}대`, list.map(x => x.a.hostname || x.a.serial).join(', '));
+  FS.audit('수정', '장비', '', `지역 스펙 적용 ${list.length}대`, list.map(x => x.a.hostname || x.a.serial).join(', '));
   Toast.success(`서버 ${list.length}대에 스펙을 넣었습니다`);
 }
 
 // ── 컨사인먼트(고객이 주는 부품) ── 선택 항목: 없는 설치 건이 많으므로 값이 있는 서버에만 표시하고, 없어도 경고하지 않음
-// assets.consign = [{ kind:'memory'|'disks'|'etc', label, qty }], mem_base_gb·mem_total_gb
-function igConsignText(a) { return (a.consign || []).map(c => `${c.label} ×${c.qty}`).join('\n'); }
+// assets.consign = [{ kind:'memory'|'disks'|'pcie'|'etc', label, qty, mode:'add'|'replace', replaces }] — 장비 창·서버 표에서 넣음, mem_base_gb·mem_total_gb
+function igConsignText(a) {
+  return (a.consign || []).map(c => `${c.label} ×${c.qty}${igCsHow(c)}`).join('\n');
+}
+const igCsFields = ['model', 'pn', 'capacity', 'role', 'type', 'cat'];   // replaces에 적는 출하 부품의 칸
+const igCsTarget = t => t ? t.all ? '출하 전체' : [t.role && `[${t.role}]`, t.type, t.capacity, t.model, t.pn && `P/N ${t.pn}`].filter(Boolean).join(' ') : '';
+const igCsHow = c => c.mode === 'replace' ? ` (교체: ${igCsTarget(c.replaces) || '?'})` : c.mode === 'add' ? ' (추가)' : '';
+// 저장·비교용으로 정리 (칸 순서를 맞춤). mode가 없는 예전 줄은 없는 채로 둠 — 설치 확인에서 고르는 방식(install.mode)이 바뀌지 않게
+function igCsNorm(list) {
+  return (list || []).map(c => {
+    const t = c.mode === 'replace' && c.replaces;
+    return { kind: c.kind, label: String(c.label || '').trim(), qty: spQty(c.qty), ...(c.mode ? { mode: c.mode === 'replace' ? 'replace' : 'add' } : {}),
+      ...(t ? { replaces: t.all ? { key: t.key, all: true } : { key: t.key, ...Object.fromEntries(igCsFields.filter(f => f in t).map(f => [f, t[f] || ''])) } } : {}) };
+  });
+}
 // 기본 장착 + 컨사인먼트 = 최종 용량인지. { text, ok } (계산할 값이 모자라면 null)
 function igMemCheck(a) {
   const mem = (a.consign || []).filter(c => c.kind === 'memory');
@@ -233,9 +219,43 @@ function igMemCheck(a) {
   if (add === total) return { ok: true, mode: 'replace', text: base ? `기본 ${base}GB 제거, 컨사인먼트 ${add}GB로 교체` : `컨사인먼트 ${add}GB` };
   return { ok: false, text: `용량 확인 필요: 기본 ${base}GB, 컨사인먼트 ${add}GB, 최종 ${total}GB` };
 }
+// 부품 이름으로 종류 추정 ('' = 모름)
+const igCsKind = t => /ddr|dimm|\bmem|메모리/i.test(t) ? 'memory' : /ssd|hdd|nvme|disk|디스크/i.test(t) ? 'disks' : /pci-?e|\bhba\b|\bnic\b|\bgpu\b|connectx/i.test(t) ? 'pcie'
+  : /gbic|sfp|transceiver|트랜시버|케이블|cable/i.test(t) ? 'etc' : '';
+// 메모리 합계: now = 지금 구성, after = 컨사인먼트의 추가·교체까지 반영한 설치 후 (설치 완료했거나 메모리 컨사인먼트가 없으면 '')
+// skip = 용량을 알 수 없어 합계에서 뺀 컨사인먼트 (종류를 잘못 고른 경우가 많음). need = 유지·교체를 아직 안 고른 예전 줄
+function igMemSum(a) {
+  const done = !!(a.install || {}).done_at, part = rows => { const l = spLive(rows), skip = l.filter(r => icHas([r]) && !SP_CAP_RE.test(r.model)); return { t: spMemTotal(l.filter(r => !skip.includes(r))), skip }; };
+  const now = part(spOf(a).memory), out = { now: now.t, after: '', skip: now.skip, need: false };
+  if (!done && (a.consign || []).some(c => c.kind === 'memory')) {
+    const pl = icPlan(a), p = part(pl.spec.memory);
+    out.need = pl.need.includes('memory'); out.skip = p.skip;
+    if (!out.need) out.after = p.t;
+  }
+  out.skip = out.skip.map(r => r.model.replace(` (${IC_MARK})`, ''));
+  return out;
+}
+const igMemText = m => m.after ? `${m.now || '0GB'} (컨사인먼트 포함 ${m.after})` : m.now;
+const igMemWarn = m => [m.need && '기존 메모리를 유지할지 교체할지 고르면 설치 후 합계가 계산됩니다', m.skip.length && `'${m.skip.join("', '")}'은(는) 메모리 용량을 알 수 없어 합계에서 뺐습니다 — 종류가 메모리가 맞는지 확인하세요`].filter(Boolean).join(' / ');
 // 장비 상세의 '설치' 구역 (값이 있을 때만)
 function igDetailPairs(a) {
   const g = igOf(a), mem = igMemCheck(a);
-  return [['설치 그룹', g && igLabel(g)], ['업무명', a.work_name], ['시설번호', a.facility_no], ['고객 담당', g && [g.contact, g.phone].filter(Boolean).join(' ')],
-    ['컨사인먼트', igConsignText(a)], ['메모리 구성', mem && mem.text], ['그룹 메모', g && g.memo]].filter(x => x[1]);
+  return [['지역', g && igLabel(g)], ['업무명', a.work_name], ['담당자', [a.contact || (g && g.contact), a.contact_phone || (!a.contact && g && g.phone) || ''].filter(Boolean).join(' ')],
+    ['컨사인먼트', igConsignText(a)], ['메모리 구성', mem && mem.text], ['지역 메모', g && g.memo]].filter(x => x[1]);
+}
+
+// 지역의 대수 합·가장 이른 설치 예정일 → 프로젝트의 대수·설치일 (값이 있을 때만, 바뀐 것만 — 지역에 값이 없던 예전 프로젝트는 그대로)
+function igRollup(groups) {
+  const list = Object.values(groups || {}).filter(Boolean), out = {};
+  const qty = list.reduce((s, g) => s + (Number(g.count) || 0), 0);
+  const dates = list.map(g => g.install_date).filter(Boolean).sort();
+  if (qty) out.quantity = qty;
+  if (dates.length) out.install_date = dates[0];
+  return out;
+}
+function igRollupPatch(p, groups) {
+  const r = igRollup(groups), out = {};
+  Object.entries(r).forEach(([k, v]) => { if (p[k] !== v) out[k] = v; });
+  Object.keys(igRollup(p.groups)).forEach(k => { if (!(k in r)) out[k] = k === 'quantity' ? 0 : ''; });   // 지역에 있던 값이 없어짐 → 프로젝트도 비움
+  return out;
 }

@@ -4,7 +4,8 @@
 // 함수 이름은 다른 화면과 겹치지 않게(페이지 접두어) — 화면을 다시 열 때 복원 대상(_pageGlobals)이 아님
 //
 // 데이터: assets.spec = { cpu:[{model,qty}], memory:[…], gpu:[…], disks:[{role,type,model,capacity,qty}],
-//                         nic:[…], raid_ctrl:[…], psu:[…], rail:[…], power_cable:[…], etc:[{cat,model,qty}] }
+//                         nic:[…], raid_ctrl:[…], hba:[…], psu:[…], rail:[…], power_cable:[…], etc:[{cat,model,qty}] }
+//   removed: true = 컨사인먼트로 교체된 출하 부품 (지우지 않고 남김 — 화면은 빨간 취소선, 요약·합계·엑셀에서는 뺌)
 //   모든 줄에 선택 항목 pn(파트넘버). etc = 위 종류에 없는 부품(섀시·라이저 등), cat은 자유 글자. 수량은 서버 1대 기준
 //   모델과 수량은 따로 (qty: 정수 또는 null). 같은 부품도 모델이 다르면 여러 줄 (예: NIC 25G ×2 + 1G ×1)
 // 예전 글자 칸 cpu·memory·gpu·disk는 저장할 때 spec의 요약(예: 'Intel Xeon Gold 6338 ×2')으로 함께 씀
@@ -18,6 +19,7 @@ const SP_PARTS = [
   { key: 'disks',       label: '디스크',       legacy: 'disk',   disk: true },
   { key: 'nic',         label: 'NIC',          ph: 'Mellanox ConnectX-7 400G' },
   { key: 'raid_ctrl',   label: 'RAID 컨트롤러', ph: 'PERC H755' },
+  { key: 'hba',         label: 'HBA',          ph: 'Broadcom HBA 9500-16i' },
   { key: 'psu',         label: 'PSU',          ph: '2400W Platinum' },
   { key: 'rail',        label: '레일 킷',       ph: 'ReadyRails II' },
   { key: 'power_cable', label: '전원 케이블',   ph: 'C13-C14 2m' },
@@ -98,7 +100,7 @@ function spText(v) { return spTrim(v).replace(/\s+([/·])\s+/g, '$1'); }
 // 빈 줄 빼고 정리. 저장·비교 전에
 function spClean(spec) {
   const out = {};
-  const pnOf = r => { const pn = spText(r.pn); return pn ? { pn } : {}; };   // 없으면 칸을 만들지 않음
+  const pnOf = r => { const pn = spText(r.pn); return { ...(pn ? { pn } : {}), ...(r.removed ? { removed: true } : {}) }; };   // 없으면 칸을 만들지 않음
   SP_PARTS.forEach(p => {
     const rows = (spec && Array.isArray(spec[p.key]) ? spec[p.key] : []).map(r => p.disk
       ? { role: spText(r.role), type: spText(r.type), model: spText(r.model), capacity: spText(r.capacity), ...pnOf(r), qty: spQty(r.qty) }
@@ -109,6 +111,7 @@ function spClean(spec) {
   return out;
 }
 
+const spLive = rows => (rows || []).filter(r => !r.removed);   // 교체된 출하 부품을 뺀 지금의 구성
 // 장비 → spec. 저장된 spec이 있으면 그것, 없으면 예전 글자 칸을 나눈 것(화면 미리 채우기용)
 function spOf(a) {
   if (a && a.spec && typeof a.spec === 'object') return spClean(a.spec);
@@ -126,7 +129,7 @@ function spLine(p, r) {
 }
 const spQ = r => r.qty ? ` ×${r.qty}` : '';
 function spBody(p, r) {   // P/N·수량을 뺀 글자
-  if (p.disk) return (r.role ? `[${r.role}] ` : '') + [r.type, r.capacity, r.model].filter(Boolean).join(' · ');
+  if (p.disk) return (r.role ? `[${r.role}] ` : '') + [r.type, r.capacity, r.model].filter(Boolean).join(' · ').replace(/ · (?=\(컨사인먼트\)$)/, ' ');
   return (p.cat ? `[${r.cat}] ` : '') + r.model;
 }
 // 엑셀용 한 줄. 다시 읽었을 때 달라지는 디스크 줄(직접 입력한 종류 등)은 '종류 · 용량 · 모델' 세 칸을 모두 적음
@@ -150,7 +153,7 @@ function spMemTotal(rows) {
 // 예전 글자 칸(cpu·memory·gpu·disk)에 함께 쓸 요약
 function spLegacyFields(spec) {
   const out = {};
-  SP_PARTS.filter(p => p.legacy).forEach(p => { out[p.legacy] = (spec[p.key] || []).map(r => spLine(p, r)).join(SP_SEP); });
+  SP_PARTS.filter(p => p.legacy).forEach(p => { out[p.legacy] = spLive(spec[p.key]).map(r => spLine(p, r)).join(SP_SEP); });
   return out;
 }
 
@@ -158,7 +161,7 @@ function spLegacyFields(spec) {
 function spTableRows(a) {
   if (!(a && a.spec)) return SP_PARTS.filter(p => p.legacy && a && a[p.legacy]).map(p => ({ label: p.label, text: a[p.legacy], pn: '', qty: '' }));
   const spec = spClean(a.spec);
-  return SP_PARTS.flatMap(p => (spec[p.key] || []).map(r => ({ label: p.cat ? r.cat || p.label : p.label, text: p.cat ? r.model : spBody(p, r), pn: r.pn || '', qty: r.qty || '' })));
+  return SP_PARTS.flatMap(p => (spec[p.key] || []).map(r => ({ label: p.cat ? r.cat || p.label : p.label, text: p.cat ? r.model : spBody(p, r), pn: r.pn || '', qty: r.qty || '', off: !!r.removed })));
 }
 
 // ── 엑셀 내보내기 열 ──
@@ -166,13 +169,13 @@ function spTableRows(a) {
 const SP_FLAT = [
   ['cpu', 'CPU'], ['cpu_qty', 'CPU 수량'], ['memory', '메모리'], ['memory_qty', '메모리 수량'],
   ['gpu', 'GPU'], ['gpu_qty', 'GPU 수량'], ['disk', '디스크'],
-  ['nic', 'NIC'], ['raid_ctrl', 'RAID 컨트롤러'], ['psu', 'PSU'], ['rail', '레일 킷'], ['power_cable', '전원 케이블'], ['etc', '기타 부품'],
+  ['nic', 'NIC'], ['raid_ctrl', 'RAID 컨트롤러'], ['hba', 'HBA'], ['psu', 'PSU'], ['rail', '레일 킷'], ['power_cable', '전원 케이블'], ['etc', '기타 부품'],
 ];
 const SP_SPLIT_QTY = ['cpu', 'memory', 'gpu'];   // 모델·수량 열이 따로인 부품
 function spToFlat(a) {
   const spec = spOf(a), out = {};
   SP_PARTS.forEach(p => {
-    const rows = spec[p.key] || [];
+    const rows = spLive(spec[p.key]);
     const col = p.legacy || p.key;
     if (SP_SPLIT_QTY.includes(p.key)) {
       out[col] = rows.map(r => spFlatLine(p, { ...r, qty: null })).join(SP_SEP);
@@ -211,11 +214,13 @@ function spFormRender() {
   const box = document.getElementById('sp-form');
   if (!box) return;
   box.innerHTML = SP_PARTS.map(p => {
-    const rows = spForm[p.key].length ? spForm[p.key] : [spBlank(p)];
+    const live = spLive(spForm[p.key]), off = spForm[p.key].filter(r => r.removed);
+    const rows = live.length ? live : [spBlank(p)];
     return `<div class="sp-group" data-key="${p.key}">
       <div class="sp-head"><span class="sp-name">${p.label}</span>
         ${p.key === 'memory' ? '<span class="sp-total" id="sp-mem-total"></span>' : ''}
         <button type="button" class="sp-add" onclick="spAdd('${p.key}')" aria-label="${p.label} 줄 추가">+ 추가</button></div>
+      ${off.map(r => `<div class="sp-row-off" title="컨사인먼트로 교체된 출하 부품 (기록으로 남김)"><s>${FS.esc(spLine(p, r))}${r.pn && !spBody(p, r) ? '' : r.pn ? ` · P/N ${FS.esc(r.pn)}` : ''}</s> <span>교체됨</span></div>`).join('')}
       ${rows.map((r, i) => spRowHtml(p, r, i)).join('')}
     </div>`;
   }).join('') + `<datalist id="sp-disk-types">${SP_DISK_TYPES.map(t => `<option value="${t}">`).join('')}</datalist><datalist id="sp-cats">${SP_CATS.map(t => `<option value="${t}">`).join('')}</datalist>`;
@@ -245,18 +250,18 @@ function spRowHtml(p, r, i) {
 // 화면의 입력값 → spForm
 function spFormSync() {
   document.querySelectorAll('#sp-form .sp-group').forEach(g => {
-    const p = SP_PARTS.find(x => x.key === g.dataset.key);
-    spForm[p.key] = [...g.querySelectorAll('.sp-row')].map(row => p.disk ? {
+    const p = SP_PARTS.find(x => x.key === g.dataset.key), off = (spForm[p.key] || []).filter(r => r.removed);
+    spForm[p.key] = [...off, ...[...g.querySelectorAll('.sp-row')].map(row => p.disk ? {
       role: row.querySelector('.sp-role').value, type: row.querySelector('.sp-type').value,
       model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, capacity: row.querySelector('.sp-cap').value,
       qty: row.querySelector('.sp-qty').value,
-    } : { ...(p.cat ? { cat: row.querySelector('.sp-cat').value } : {}), model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, qty: row.querySelector('.sp-qty').value });
+    } : { ...(p.cat ? { cat: row.querySelector('.sp-cat').value } : {}), model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, qty: row.querySelector('.sp-qty').value })];
   });
 }
 function spAdd(key) {
   spFormSync();
   const p = SP_PARTS.find(x => x.key === key);
-  if (!spForm[key].length) spForm[key].push(spBlank(p));   // 화면에 보이던 빈 줄
+  if (!spLive(spForm[key]).length) spForm[key].push(spBlank(p));   // 화면에 보이던 빈 줄
   spForm[key].push(spBlank(p));
   spFormRender();
   const rows = document.querySelectorAll(`#sp-form .sp-group[data-key="${key}"] .sp-row`);
@@ -264,7 +269,9 @@ function spAdd(key) {
 }
 function spRemove(key, i) {
   spFormSync();
-  spForm[key].splice(i, 1);   // 마지막 한 줄을 지우면 빈 줄로 보임
+  const off = spForm[key].filter(r => r.removed), live = spLive(spForm[key]);
+  live.splice(i, 1);   // 마지막 한 줄을 지우면 빈 줄로 보임 (교체된 출하 부품은 지우지 않음)
+  spForm[key] = [...off, ...live];
   spFormRender();
 }
 function spMemTotalShow() {
@@ -273,9 +280,19 @@ function spMemTotalShow() {
   const rows = [...document.querySelectorAll('#sp-form .sp-group[data-key="memory"] .sp-row')]
     .map(row => ({ model: row.querySelector('.sp-model').value, qty: spQty(row.querySelector('.sp-qty').value) }))
     .filter(r => spTrim(r.model));
-  const t = spMemTotal(rows);
+  let t = spMemTotal(rows);
+  // 장비 창이면 아래 컨사인먼트까지 반영한 설치 후 합계도
+  const note = document.getElementById('as-cs-mem');
+  if (el.closest('#asset-modal') && note) {
+    const a = allAssets.find(x => x.id === document.getElementById('f-asset-id').value) || {};
+    const off = (spForm.memory || []).filter(r => r.removed);
+    const m = igMemSum({ spec: spClean({ ...spForm, memory: [...off, ...rows] }), consign: igCsNorm(asCs).filter(c => c.label && c.qty), install: a.install });
+    t = igMemText(m);
+    note.innerHTML = [m.after && `<div><b>메모리 합계</b> ${FS.esc(t)}</div>`, igMemWarn(m) && `<div class="sb-flag">${FS.esc(igMemWarn(m))}</div>`].filter(Boolean).join('');
+  }
   el.textContent = t ? `합계 ${t}` : '';
 }
+function spFormDirty() { spFormSync(); return JSON.stringify(spClean(spForm)) !== JSON.stringify(spFormBase); }   // 창을 연 뒤 고쳤는지
 // 잘못 적은 수량이 있으면 그 칸으로 이동하고 안내 글자를 돌려줌, 없으면 ''
 function spFormError() {
   const bad = [...document.querySelectorAll('#sp-form .sp-qty')].find(el => el.validity.badInput || (el.value.trim() && !spQty(el.value)));

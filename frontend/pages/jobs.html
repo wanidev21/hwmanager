@@ -203,7 +203,7 @@
       <div class="form-group"><label class="form-label">연결할 장애 티켓</label>
         <select class="form-select" id="f-jb-ticket" onchange="jbTicketPicked()"><option value="">선택 안 함</option></select>
       </div>
-      <div class="form-group" id="f-jb-group-wrap"><label class="form-label" for="f-jb-group">설치 그룹</label>
+      <div class="form-group" id="f-jb-group-wrap"><label class="form-label" for="f-jb-group">지역</label>
         <select class="form-select" id="f-jb-group" onchange="jbGroupPicked()"><option value="">선택 안 함</option></select>
       </div>
       <div class="form-row">
@@ -467,7 +467,7 @@ function jbFillGroups(selected) {
   const list = jbProjects.flatMap(p => Object.keys(p.groups || {}).map(gid => ({ value: `${p.id}/${gid}`, p, label: `${p.name || ''} › ${jbGroupOf(p.id, gid).label}` })))
     .filter(o => !cid || o.p.customer_id === cid || o.value === selected).sort((a, b) => a.label.localeCompare(b.label, 'ko', { numeric: true }));
   const old = jbJobs.find(x => x.id === document.getElementById('jb-edit-id').value);
-  if (keep && !list.some(o => o.value === keep) && old && old.group_id && `${old.project_id}/${old.group_id}` === keep && !jbGroupOf(old.project_id, old.group_id)) list.push({ value: keep, label: `${old.group_name || '그룹'} (삭제됨)` });
+  if (keep && !list.some(o => o.value === keep) && old && old.group_id && `${old.project_id}/${old.group_id}` === keep && !jbGroupOf(old.project_id, old.group_id)) list.push({ value: keep, label: `${old.group_name || '지역'} (삭제됨)` });
   FS.setOptions(sel, list.map(({ value, label }) => ({ value, label })));
   sel.value = list.some(o => o.value === keep) ? keep : '';
   document.getElementById('f-jb-group-wrap').style.display = list.length ? '' : 'none';
@@ -486,7 +486,7 @@ function jbGroupHtml(j) {
   if (!j.group_id) return '';
   const g = jbGroupOf(j.project_id, j.group_id), list = jbGroupServers(j), tel = String((g && g.phone) || '').replace(/[^0-9+]/g, '');
   const done = list.filter(a => a.install && a.install.done_at).length;
-  return `<div class="jb-field"><div class="jb-field-row"><span>그룹</span><b>${FS.esc(g ? g.label : `${j.group_name || ''} (삭제됨)`)}</b></div>
+  return `<div class="jb-field"><div class="jb-field-row"><span>지역</span><b>${FS.esc(g ? g.label : `${j.group_name || ''} (삭제됨)`)}</b></div>
     ${g && (g.contact || tel) ? `<div class="jb-field-row"><span>담당</span><b>${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(g.phone)}</a>` : ''}</b></div>` : ''}
     ${g && g.memo ? `<div class="jb-field-row"><span>메모</span><b style="white-space:pre-line;">${FS.esc(g.memo)}</b></div>` : ''}
     <div class="jb-field-row"><span>서버</span><b>${list.length}대 · 설치 완료 ${done}</b></div>
@@ -1222,9 +1222,9 @@ function jbSave() {
   const [projId = '', groupId = ''] = document.getElementById('f-jb-group').value.split('/');
   const grp = groupId ? jbGroupOf(projId, groupId) : null;
   const sameGroup = !!groupId && old?.group_id === groupId;
-  if (groupId && !grp && !sameGroup) { Toast.error('고른 설치 그룹이 삭제되었습니다 — 다시 고르세요'); return; }
-  if (grp && (jbProjects.find(p => p.id === projId)?.customer_id || '') !== document.getElementById('f-jb-customer').value) { Toast.error('고객사와 설치 그룹이 맞지 않습니다'); return; }
-  if (grp && a && a.group_id !== groupId) { Toast.error('고른 장비가 이 설치 그룹의 서버가 아닙니다'); return; }
+  if (groupId && !grp && !sameGroup) { Toast.error('고른 지역이 삭제되었습니다 — 다시 고르세요'); return; }
+  if (grp && (jbProjects.find(p => p.id === projId)?.customer_id || '') !== document.getElementById('f-jb-customer').value) { Toast.error('고객사와 지역이 맞지 않습니다'); return; }
+  if (grp && a && a.group_id !== groupId) { Toast.error('고른 장비가 이 지역의 서버가 아닙니다'); return; }
   const groupName = grp ? grp.label : sameGroup ? old.group_name || '' : '';
   const autoTitle = (h, ty, tk) => [h, ty || (tk ? tk.title : '')].filter(Boolean).join(' ');
   let title = document.getElementById('f-jb-title').value.trim();

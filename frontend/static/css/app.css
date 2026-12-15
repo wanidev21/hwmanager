@@ -1263,7 +1263,7 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
     -webkit-tap-highlight-color:transparent;
   }
   body[data-page="overview"] .fab:active, body[data-page="customers"] .fab:active, body[data-page="tickets"] .fab:active, body[data-page="jobs"] .fab:active { transform:translate(2px,2px); box-shadow:none; }
-  .content { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* 마지막 목록이 하단 탭·버튼에 가리지 않도록 */
+  .content { padding-bottom: calc(142px + env(safe-area-inset-bottom)); }   /* 마지막 목록이 하단 탭·버튼(위 끝 128px)에 가리지 않도록 */
 }
 .qi-panel { display:flex; flex-direction:column; max-width:560px; }
 .qi-bar { display:flex; align-items:center; gap:10px; height:56px; padding:0 14px; border-bottom:1px solid var(--ink); flex-shrink:0; }
@@ -1285,6 +1285,14 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
   body[data-page="tickets"]:has(.ticket-layout.detail-open) .fab { display:none; }
   body[data-page="jobs"]:has(.jb-layout.detail-open) .fab { display:none; }   /* 작업 상세의 '작업 완료' 버튼을 가리지 않도록 */
 }
+
+/* 접기 칸(장애·장비 상세): 펼칠 수 있다는 표시. summary가 flex라 기본 세모가 나오지 않음 */
+.td-more > summary::after, .av-more > summary::after { content:''; flex:none; width:8px; height:8px; margin:-4px 4px 0 auto; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.td-more[open] > summary::after, .av-more[open] > summary::after { margin-top:4px; transform:rotate(225deg); }
+
+/* 영문 상태로 친 한글 이름을 바꿀지 묻는 단추 (ime.js) */
+.ime-tip { position:fixed; z-index:10000; display:none; max-width:calc(100vw - 16px); padding:8px 12px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font:600 var(--fs-base) var(--font-body); text-align:left; cursor:pointer; box-shadow:3px 3px 0 rgba(17,17,17,.2); }
+.ime-tip:hover { background:var(--surface-2); }
 
 /* 값 옆 복사 버튼 (FS.copyBtn) — IP·BMC IP·S/N. 아이콘은 작게, 누르는 영역은 넉넉하게 */
 .copy-btn {

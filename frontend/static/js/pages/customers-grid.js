@@ -20,6 +20,7 @@ const GR_COLS = [   // [장비 문서의 칸, 이름, 폭, 머리글 패턴(띄�
   ['raid_version', 'RAID 버전', 90, /^raid(버전|펌웨어|version)?$/i, 1],
   ['memo', '메모', 180, /^(비고|메모|note|remarks?)$/i, 1],
 ];
+const GR_IME = { work_name: 'ko', location: 'ko', contact: 'ko', serial: 'sn', machine_type: 'sn', ip_address: 'en', bmc_ip: 'en', contact_phone: 'tel' };   // 칸에 맞춘 입력 (ime.js)
 const GR_BAND = /컨사인|consign|사급|지급\s*부품/i;
 const GR_NONAME = '이름 미정';   // 업무명·S/N도 모르는 서버의 Hostname (표에서는 빈 칸으로 보임)
 const GR_MAX = 500;
@@ -110,11 +111,11 @@ function grRender() {
     const at = `data-ce="${i}-${c}" aria-label="${i + 1}번째 줄 ${t === 'g' ? '지역' : t === 'v' ? GR_COLS.find(x => x[0] === k)[1] : FS.esc(k)}"`;
     if (t === 'g') return `<td><select class="form-select" ${at} onchange="grSet(this,${i},${c})"><option value="">없음</option>${groups.map(g => `<option value="${g.id}"${g.id === r.g ? ' selected' : ''}>${FS.esc(igLabel(g))}</option>`).join('')}</select></td>`;
     const v = r[t][k] || '', lock = t === 'c' && r.lock[k];
-    return `<td><input type="text" class="form-input${v !== (r.base[t][k] || '') ? ' gr-new' : ''}" ${at} value="${FS.esc(v)}"${lock ? ` readonly title="${lock}"` : ''}${t === 'c' ? ' inputmode="numeric"' : ''} autocomplete="off" spellcheck="false" oninput="grSet(this,${i},${c})"></td>`;
+    return `<td${k === 'work_name' ? ' class="gr-key"' : ''}><input type="text" class="form-input${v !== (r.base[t][k] || '') ? ' gr-new' : ''}" ${at} value="${FS.esc(v)}"${lock ? ` readonly title="${lock}"` : ''}${t === 'c' ? ' inputmode="numeric"' : GR_IME[k] ? ` data-ime="${GR_IME[k]}"` : ''} autocomplete="off" spellcheck="false" oninput="grSet(this,${i},${c})"></td>`;
   };
   const head = ([t, k]) => {
     if (t === 'g') return '<th style="min-width:96px">지역</th>';
-    if (t === 'v') { const c = GR_COLS.find(x => x[0] === k); return `<th style="min-width:${c[2]}px">${c[1]}</th>`; }
+    if (t === 'v') { const c = GR_COLS.find(x => x[0] === k); return `<th${k === 'work_name' ? ' class="gr-key"' : ''} style="min-width:${c[2]}px">${c[1]}</th>`; }
     const i = grCs.findIndex(x => x.label === k), x = grCs[i];
     const how = x.mixed ? '서버마다 다름 · 새로 적으면 추가' : x.like ? FS.esc(igCsHow(x.like).replace(/^ \(|\)$/g, '') || '컨사인먼트')
       : `${['memory', 'disks'].includes(x.kind) ? `<select aria-label="${FS.esc(k)} 방식" onchange="grE.keep();grCs[${i}].mode=this.value"><option value="add">추가</option><option value="all"${x.mode === 'all' ? ' selected' : ''}>출하 전체 교체</option></select>` : '추가'} <button type="button" onclick="grCsDrop(${i})" aria-label="${FS.esc(k)} 열 빼기">빼기</button>`;
@@ -123,6 +124,9 @@ function grRender() {
   let no = 0;   // 등록된 서버만 셈
   document.getElementById('gr-table').innerHTML = `<thead><tr><th></th>${cols.map(head).join('')}</tr></thead><tbody>${
     grRows.map((r, i) => `<tr><td class="gr-no">${r.id ? ++no : '새'}</td>${cols.map((c, n) => cell(r, i, c, n)).join('')}</tr>`).join('')}</tbody>`;
+  const th = document.querySelectorAll('#gr-table th'), key = document.querySelector('#gr-table th.gr-key'), wrap = document.getElementById('gr-wrap');   // 고정된 줄 번호·업무명 열의 폭
+  wrap.style.setProperty('--gr-no', th[0].offsetWidth + 'px');
+  wrap.style.setProperty('--gr-key', key.offsetWidth + 'px');
   document.getElementById('gr-more').textContent = grMore ? '칸 줄이기' : '칸 더 보기 (모델·담당자·OS·펌웨어·메모)';
   grSum();
 }

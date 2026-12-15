@@ -38,7 +38,7 @@ function gtRender(focus) {
         <td><button type="button" class="btn btn-ghost btn-sm" onclick="gtUndo(${i})">되돌리기</button></td></tr>`;
     }
     const over = n - (gtQty(r.count) || Infinity);
-    return `<tr>${GT_COLS.map(([f, l]) => `<td><input class="form-input" type="${f === 'install_date' ? 'date' : 'text'}"${f === 'count' ? ' inputmode="numeric" placeholder="미정"' : ''}${f === 'site' ? ' autocomplete="off"' : ''} data-gt="${i}-${f}" value="${FS.esc(r[f])}" aria-label="${i + 1}번째 줄 ${l}" oninput="gtSet(${i},'${f}',this.value)" onkeydown="gtKey(event,${i})"></td>`).join('')}${
+    return `<tr>${GT_COLS.map(([f, l]) => `<td><input class="form-input" type="${f === 'install_date' ? 'date' : 'text'}"${f === 'count' ? ' inputmode="numeric" placeholder="미정"' : ''}${f === 'site' ? ' autocomplete="off"' : ''}${{ site: ' data-ime="ko"', contact: ' data-ime="ko"', phone: ' data-ime="tel" inputmode="tel"' }[f] || ''} data-gt="${i}-${f}" value="${FS.esc(r[f])}" aria-label="${i + 1}번째 줄 ${l}" oninput="gtSet(${i},'${f}',this.value)" onkeydown="gtKey(event,${i})"></td>`).join('')}${
       edit ? `<td class="gt-n">${r.isNew ? '<span class="text-hint">저장 후 입력</span>' : `${n}대${over > 0 ? `<div class="sb-flag">${over}대 초과</div>` : ''}<button type="button" class="btn btn-sm" onclick="gtSpec(${i})">${r.specN ? '스펙 보기' : '스펙 넣기'}</button>`}</td>` : ''}
       <td><button type="button" class="btn btn-ghost btn-sm" onclick="gtRemove(${i})" aria-label="${i + 1}번째 줄 빼기">빼기</button></td></tr>`;
   }).join('');

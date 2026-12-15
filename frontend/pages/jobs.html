@@ -72,7 +72,8 @@
   .jb-field { border:1px solid var(--border); margin-bottom:12px; }
   .jb-field-row { display:flex; align-items:center; gap:8px; padding:4px 4px 4px 10px; font-size:13px; min-height:40px; }
   .jb-field-row + .jb-field-row { border-top:1px solid var(--border); }
-  .jb-field-row > span { width:40px; flex-shrink:0; font-size:12px; color:var(--text-sub); }
+  @media (max-width:768px) { .jb-field-row { min-height:44px; } }   /* 위아래 복사 버튼의 누르는 영역이 겹치지 않도록 */
+  .jb-field-row > span { width:48px; flex-shrink:0; font-size:12px; color:var(--text-sub); }
   .jb-field-row > b { flex:1; min-width:0; font-weight:400; overflow-wrap:anywhere; }
   .jb-act { display:flex; gap:8px; margin-bottom:12px; }
   .jb-meta-line { font-size:13px; color:var(--text-sub); margin:-4px 0 12px; line-height:1.6; }
@@ -80,7 +81,7 @@
   /* 폰: 완료 버튼을 상세 맨 아래에 두고 스크롤해도 화면 아래에 붙어 있게 (체크 후 다시 올라가지 않도록) */
   @media (max-width:768px) {
     #jb-actbar { position:sticky; bottom:0; z-index:5; }
-    #jb-actbar .jb-act { margin:12px 0 0; padding:10px 0; background:var(--bg); }
+    #jb-actbar .jb-act { margin:12px 0 0; padding:10px 0; background:var(--surface); }
   }
   .jb-act-main { flex:1; min-height:48px; font-size:15px; justify-content:center; }
   .jb-act-sub { min-height:48px; }
@@ -232,7 +233,7 @@
         <input type="text" class="form-input" id="f-jb-title" placeholder="비워 두면 '장비 + 작업 종류'로 자동">
       </div>
       <div class="form-group"><label class="form-label">담당자</label>
-        <input type="text" class="form-input" id="f-jb-assignee" list="jb-people" placeholder="담당자 이름">
+        <input type="text" class="form-input" id="f-jb-assignee" data-ime="ko" list="jb-people" placeholder="담당자 이름">
         <datalist id="jb-people"></datalist>
       </div>
       <div class="form-group"><label class="form-label">메모</label>
@@ -709,7 +710,7 @@ function jbFieldHtml(j) {
   const planHtml = plan ? `<div class="jb-plan"><b>조치 계획</b> (장애 티켓)<div>${FS.esc(plan)}</div></div>` : '';
   if (!a || !(a.location || a.ip_address || a.bmc_ip || a.serial)) return planHtml;
   const row = (l, v, copy) => v ? `<div class="jb-field-row"><span>${l}</span><b class="mono">${FS.esc(v)}</b>${copy ? FS.copyBtn(v, copy) : ''}</div>` : '';
-  return `<div class="jb-field">${row('위치', a.location)}${row('IP', a.ip_address, 'IP')}${row('BMC', a.bmc_ip, 'BMC IP')}${row('S/N', a.serial, 'S/N')}</div>${planHtml}`;
+  return `<div class="jb-field">${row('위치', a.location)}${row('IP', a.ip_address, 'IP')}${row('BMC IP', a.bmc_ip, 'BMC IP')}${row('S/N', a.serial, 'S/N')}</div>${planHtml}`;
 }
 // 지난 예정 작업: 날짜만 다시 잡기 (수정 창을 날짜 칸에 맞춰 엶)
 function jbReschedule(id) {
@@ -793,8 +794,8 @@ function jbOpenPr(jobId, mode = 'result') {
         <button type="button" data-v="doa" onclick="jbPrPick(this)">DOA</button>
       </div>
       <div class="jb-pr-sn" style="display:none;">
-        <label><span class="jb-pr-new-l">새 부품 S/N</span><input type="text" class="form-input mono" data-f="new_sn" value="${FS.esc(p.new_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <label class="jb-pr-old"><span>떼어낸 불량 부품 S/N</span><input type="text" class="form-input mono" data-f="old_sn" value="${FS.esc(p.old_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label><span class="jb-pr-new-l">새 부품 S/N</span><input type="text" class="form-input mono" data-f="new_sn" data-ime="sn" value="${FS.esc(p.new_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="jb-pr-old"><span>떼어낸 불량 부품 S/N</span><input type="text" class="form-input mono" data-f="old_sn" data-ime="sn" value="${FS.esc(p.old_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       </div>
     </div>`).join('');
   document.getElementById('jb-pr-modal').style.display = 'flex';

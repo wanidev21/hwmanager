@@ -253,16 +253,16 @@ window.Parts = (() => {
           <div id="pt-m-ro" class="pt-m-ro" style="display:none;">보기 전용 — 부품 등록·수정·단계 진행은 PC에서 합니다 (현장의 교체·미사용·DOA 결과는 작업 완료 창에서)</div>
           <div class="form-group"><label class="form-label">부품 *</label><input type="text" class="form-input" id="pt-name" placeholder="예: 3.84TB NVMe SSD, PSU 2400W" autocomplete="off"></div>
           <div class="form-row">
-            <div class="form-group"><label class="form-label">P/N</label><input type="text" class="form-input pt-mono" id="pt-pn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-            <div class="form-group"><label class="form-label">FRU</label><input type="text" class="form-input pt-mono" id="pt-fru" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="form-group"><label class="form-label">P/N</label><input type="text" class="form-input pt-mono" id="pt-pn" data-ime="sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="form-group"><label class="form-label">FRU</label><input type="text" class="form-input pt-mono" id="pt-fru" data-ime="sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
           </div>
           <div class="form-row">
             <div class="form-group"><label class="form-label">벤더 RMA 케이스번호</label><input type="text" class="form-input pt-mono" id="pt-case" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
             <div class="form-group"><label class="form-label">수량</label><input type="number" class="form-input" id="pt-qty" min="1" value="1" inputmode="numeric"></div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label class="form-label">새 부품 S/N</label><input type="text" class="form-input pt-mono" id="pt-new-sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-            <div class="form-group"><label class="form-label">불량 부품 S/N</label><input type="text" class="form-input pt-mono" id="pt-old-sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="form-group"><label class="form-label">새 부품 S/N</label><input type="text" class="form-input pt-mono" id="pt-new-sn" data-ime="sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+            <div class="form-group"><label class="form-label">불량 부품 S/N</label><input type="text" class="form-input pt-mono" id="pt-old-sn" data-ime="sn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
           </div>
           <div class="form-row">
             <div class="form-group">

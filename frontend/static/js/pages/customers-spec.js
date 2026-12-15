@@ -228,7 +228,7 @@ function spFormRender() {
 }
 function spRowHtml(p, r, i) {
   const qty = `<input type="number" class="form-input sp-qty" min="1" step="1" inputmode="numeric" value="${r.qty || ''}" placeholder="수량" aria-label="${p.label} 수량"${p.key === 'memory' ? ' oninput="spMemTotalShow()"' : ''}>`;
-  const pn = `<input type="text" class="form-input mono sp-pn" value="${FS.esc(r.pn || '')}" placeholder="P/N" aria-label="${p.label} P/N" autocomplete="off" spellcheck="false">`;
+  const pn = `<input type="text" class="form-input mono sp-pn" value="${FS.esc(r.pn || '')}" placeholder="P/N" data-ime="sn" aria-label="${p.label} P/N" autocomplete="off" spellcheck="false">`;
   const del = `<button type="button" class="wp-del" onclick="spRemove('${p.key}', ${i})" aria-label="${p.label} 줄 삭제">${FS.icon('close', 14)}</button>`;
   if (p.disk) {
     const roles = ['', ...SP_DISK_ROLES, ...(r.role && !SP_DISK_ROLES.includes(r.role) ? [r.role] : [])];

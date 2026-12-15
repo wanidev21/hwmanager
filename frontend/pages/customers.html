@@ -30,6 +30,7 @@
 .av-where { font-size:12px; color:var(--text-sub); }
 .av-more { border:1px solid var(--border); }
 .av-more > summary { min-height:44px; display:flex; align-items:center; padding:0 12px; font-size:13px; font-weight:600; color:var(--text-sub); cursor:pointer; }
+.av-more > summary small { margin-left:8px; font-size:var(--fs-sm); font-weight:400; }
 .av-more-in { padding:4px 12px 12px; }
 #asset-view-modal .modal { max-width:1120px; }
 #asset-view-modal .modal-footer { position:sticky; bottom:0; background:var(--surface); }
@@ -50,6 +51,9 @@
 .av-parts th:last-child, .av-parts .av-p-qty { text-align:right; white-space:nowrap; padding-right:0; }
 @media (max-width:960px) { .av-cols { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:768px) {   /* 폰: 구분·P/N은 설명 위아래 작은 글자로, 수량은 오른쪽 */
+  .av-top .av-line { align-items:center; min-height:45px; padding:0; border-bottom:1px solid var(--border); }
+  .av-top .av-line > b { display:flex; align-items:center; justify-content:space-between; }
+  .av-top .copy-btn { margin:0 -4px 0 8px; }   /* 오른쪽 끝에 한 줄로, 위아래 누르는 영역이 겹치지 않게 */
   .av-parts, .av-parts tbody { display:block; }
   .av-parts thead { display:none; }
   .av-parts tr:first-child { border-top:0; }
@@ -111,8 +115,13 @@
 .gr-table .gr-new { font-weight:700; background-color:var(--surface-2); }
 .gr-table th:first-child { left:0; z-index:2; }
 .gr-table .gr-no { position:sticky; left:0; z-index:1; background:var(--surface-2); min-width:34px; width:34px; text-align:center; color:var(--text-hint); font-size:var(--fs-xs); }
-.gr-table td.gr-on { background:color-mix(in srgb, var(--text) 14%, transparent); }
+.gr-table td.gr-on { background:color-mix(in srgb, var(--text) 22%, transparent); }
+.gr-wrap { scroll-padding-left:calc(var(--gr-no, 34px) + var(--gr-key, 0px)); }
+.gr-table .gr-key { position:sticky; left:var(--gr-no, 34px); z-index:1; background:var(--surface); box-shadow:inset -1px 0 0 var(--text-hint), inset 0 -1px 0 var(--border); }   /* 고정된 열은 표의 선이 따라오지 않아 안쪽에 그림. 옆으로 밀어도 어느 서버 줄인지 보이게 */
+.gr-table th.gr-key { z-index:2; background:var(--surface-2); }
+.gr-table td.gr-key.gr-on { background:linear-gradient(color-mix(in srgb, var(--text) 22%, transparent), color-mix(in srgb, var(--text) 22%, transparent)), var(--surface); }
 .gr-table .gr-on .gr-new { background-color:transparent; }
+.gr-table tr:focus-within .gr-no, .gr-table tr:has(.gr-on) .gr-no { background:var(--selected-bg); color:var(--selected-text); font-weight:700; }   /* 옆으로 밀어도 지금 줄을 알아보게 */
 .gr-table .gr-no, .gr-table th { cursor:pointer; user-select:none; }
 .gr-drag, .gr-drag * { user-select:none; cursor:cell; }
 #ss-wrap { height:50vh; }
@@ -152,6 +161,7 @@
 .ig-menu button small { display:block; margin-top:2px; font-size:var(--fs-sm); font-weight:400; color:var(--text-sub); }
 .ig-menu button.danger { color:var(--danger); }
 .ig-menu hr { border:0; border-top:1px solid var(--border); margin:4px 0; }
+.ig-check { min-width:112px; }
 .ig-row.on .ig-check { background:var(--surface); color:var(--text); }
 .av-off td, .av-off s, .sp-row-off s { color:var(--text-hint); text-decoration-color:var(--danger); text-decoration-thickness:2px; }
 .av-off-tag, .sp-row-off span { font-size:var(--fs-xs); color:var(--danger); border:1px solid var(--danger); padding:0 4px; margin-left:4px; white-space:nowrap; }
@@ -246,13 +256,14 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 /* 장비 표: 순번 + 머리 눌러 정렬 */
 .th-num, .td-num { width:34px; text-align:right; padding-left:12px !important; padding-right:8px !important; }
 /* 펌웨어 값이 채워지면 표가 넓어져 가로 스크롤이 생김 — 수정·삭제는 늘 오른쪽에 붙여 둔다 */
-#asset-table th:last-child, #asset-table td:last-child {
-  position:sticky; right:0; box-shadow:-6px 0 8px -8px rgba(0,0,0,.35);
+/* 폰: BMC IP는 IP 아래 작은 글자로, OS·펌웨어 열은 상세에서 */
+#asset-table .as-bmc { display:none; }
+@media (max-width:768px) {
+  #asset-table .as-wide { display:none !important; }
+  #asset-table .as-bmc { display:block; }
+  #asset-table td { overflow-wrap:anywhere; white-space:normal; }
+  #asset-table .as-ip { white-space:nowrap; }
 }
-#asset-table th:last-child { background:var(--surface-2); z-index:2; }
-#asset-table td:last-child { background:var(--surface); }
-#asset-table tbody tr:hover td:last-child { background:#FFF3EC; }
-html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#2A2520; }   /* 표 줄 hover(app.css)와 같은 색 */
 .td-num { color:var(--text-hint); font-family:var(--font-mono); font-size:12px; }
 .th-sort { cursor:pointer; user-select:none; white-space:nowrap; }
 .th-sort:hover { color:var(--primary-text); }
@@ -396,19 +407,19 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
     <div class="modal-body">
       <input type="hidden" id="f-cust-id">
       <div class="form-row">
-        <div class="form-group"><label class="form-label">고객사명 *</label><input type="text" class="form-input" id="f-cust-name" placeholder="(주)예시회사"></div>
-        <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-input" id="f-cust-contact" placeholder="홍길동"></div>
+        <div class="form-group"><label class="form-label">고객사명 *</label><input type="text" class="form-input" id="f-cust-name" data-ime="ko" placeholder="(주)예시회사"></div>
+        <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-input" id="f-cust-contact" data-ime="ko" placeholder="홍길동"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label class="form-label">연락처</label><input type="text" class="form-input" id="f-cust-phone" placeholder="010-0000-0000"></div>
-        <div class="form-group"><label class="form-label">이메일</label><input type="email" class="form-input" id="f-cust-email" placeholder="contact@company.com"></div>
+        <div class="form-group"><label class="form-label">연락처</label><input type="text" class="form-input" id="f-cust-phone" data-ime="tel" inputmode="tel" placeholder="010-0000-0000"></div>
+        <div class="form-group"><label class="form-label">이메일</label><input type="email" class="form-input" id="f-cust-email" data-ime="en" inputmode="email" placeholder="contact@company.com"></div>
       </div>
-      <div class="form-group"><label class="form-label">주소</label><input type="text" class="form-input" id="f-cust-address"></div>
+      <div class="form-group"><label class="form-label">주소</label><input type="text" class="form-input" id="f-cust-address" data-ime="ko"></div>
       <div class="form-group"><label class="form-label">메모</label><textarea class="form-textarea" id="f-cust-memo" rows="2"></textarea></div>
       <div id="cust-first">
         <div class="as-sec">프로젝트 <span class="as-sec-hint">선택</span></div>
         <div class="form-row">
-          <div class="form-group"><label class="form-label" for="f-cust-proj">제목</label><input type="text" class="form-input" id="f-cust-proj" placeholder="예: 2027년 서버 설치"></div>
+          <div class="form-group"><label class="form-label" for="f-cust-proj">제목</label><input type="text" class="form-input" id="f-cust-proj" data-ime="ko" placeholder="예: 2027년 서버 설치"></div>
           <div class="form-group"><label class="form-label" for="f-cust-pjt">PJT <span class="wp-sub">선택 · 참고용</span></label><input type="text" class="form-input" id="f-cust-pjt"></div>
         </div>
         <div class="as-sec">지역 <span class="as-sec-hint">선택 — 지역마다 한 줄</span></div>
@@ -434,7 +445,7 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" for="f-proj-name">제목 *</label>
-          <input type="text" class="form-input" id="f-proj-name" placeholder="DGX H100 도입 프로젝트">
+          <input type="text" class="form-input" id="f-proj-name" data-ime="ko" placeholder="DGX H100 도입 프로젝트">
         </div>
         <div class="form-group">
           <label class="form-label" for="f-proj-pjt">PJT <span class="wp-sub">선택 · 참고용</span></label>
@@ -531,21 +542,21 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
       </div>
       <div class="form-row col-3">
         <div class="form-group"><label class="form-label" for="f-asset-model">모델명</label><input type="text" class="form-input" id="f-asset-model" placeholder="PowerEdge R750"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-machine-type">M/T (머신타입)</label><input type="text" class="form-input" id="f-asset-machine-type" placeholder="7X06 · 8869AC1"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-serial">S/N</label><input type="text" class="form-input" id="f-asset-serial" placeholder="시리얼번호"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-machine-type">M/T (머신타입)</label><input type="text" class="form-input" id="f-asset-machine-type" data-ime="sn" placeholder="7X06 · 8869AC1"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-serial">S/N</label><input type="text" class="form-input" id="f-asset-serial" data-ime="sn" placeholder="시리얼번호"></div>
       </div>
       <div class="form-group" id="as-group-row"><label class="form-label" for="f-asset-group">지역</label><select class="form-select" id="f-asset-group" onchange="asContactHint()"></select></div>
       <div class="form-row col-3">
-        <div class="form-group"><label class="form-label" for="f-asset-work">업무명</label><input type="text" class="form-input" id="f-asset-work"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-contact">담당자</label><input type="text" class="form-input" id="f-asset-contact"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-contact-phone">담당자 연락처</label><input type="text" class="form-input" id="f-asset-contact-phone" inputmode="tel"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-work">업무명</label><input type="text" class="form-input" id="f-asset-work" data-ime="ko"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-contact">담당자</label><input type="text" class="form-input" id="f-asset-contact" data-ime="ko"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-contact-phone">담당자 연락처</label><input type="text" class="form-input" id="f-asset-contact-phone" data-ime="tel" inputmode="tel"></div>
       </div>
 
       <div class="as-sec">위치·접속</div>
       <div class="form-row col-3">
-        <div class="form-group"><label class="form-label" for="f-asset-location">위치</label><input type="text" class="form-input" id="f-asset-location" placeholder="서버실 Rack-A01"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-ip">IP 주소</label><input type="text" class="form-input" id="f-asset-ip" placeholder="192.168.1.10" inputmode="decimal"></div>
-        <div class="form-group"><label class="form-label" for="f-asset-bmc-ip">BMC IP</label><input type="text" class="form-input" id="f-asset-bmc-ip" placeholder="10.0.0.10 (iDRAC·iLO·XCC)" inputmode="decimal"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-location">위치</label><input type="text" class="form-input" id="f-asset-location" data-ime="ko" placeholder="서버실 Rack-A01"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-ip">IP 주소</label><input type="text" class="form-input" id="f-asset-ip" data-ime="en" placeholder="192.168.1.10" inputmode="decimal"></div>
+        <div class="form-group"><label class="form-label" for="f-asset-bmc-ip">BMC IP</label><input type="text" class="form-input" id="f-asset-bmc-ip" data-ime="en" placeholder="10.0.0.10 (iDRAC·iLO·XCC)" inputmode="decimal"></div>
       </div>
 
       <div class="as-sec">하드웨어 구성 <span class="as-sec-hint">서버 1대 기준 수량 · 모델이 다르면 '+ 추가'로 줄을 나눔</span>
@@ -620,12 +631,12 @@ html[data-theme="dark"] #asset-table tbody tr:hover td:last-child { background:#
       <div class="form-group"><label class="form-label" for="f-ig-name">예전 이름</label><input type="text" class="form-input" id="f-ig-name"></div>
       <div class="form-row col-3">
         <div class="form-group"><label class="form-label" for="f-ig-batch">차수</label><input type="text" class="form-input" id="f-ig-batch" list="ig-batches" placeholder="1차" autocomplete="off"><datalist id="ig-batches"></datalist></div>
-        <div class="form-group"><label class="form-label" for="f-ig-site">지역·지점</label><input type="text" class="form-input" id="f-ig-site" list="ig-sites" autocomplete="off"><datalist id="ig-sites"></datalist></div>
+        <div class="form-group"><label class="form-label" for="f-ig-site">지역·지점</label><input type="text" class="form-input" id="f-ig-site" data-ime="ko" list="ig-sites" autocomplete="off"><datalist id="ig-sites"></datalist></div>
         <div class="form-group"><label class="form-label" for="f-ig-count">계획 대수</label><input type="number" class="form-input" id="f-ig-count" min="1" step="1"></div>
       </div>
       <div class="form-row col-3">
-        <div class="form-group"><label class="form-label" for="f-ig-contact">고객 담당자</label><input type="text" class="form-input" id="f-ig-contact"></div>
-        <div class="form-group"><label class="form-label" for="f-ig-phone">연락처</label><input type="text" class="form-input" id="f-ig-phone" inputmode="tel"></div>
+        <div class="form-group"><label class="form-label" for="f-ig-contact">고객 담당자</label><input type="text" class="form-input" id="f-ig-contact" data-ime="ko"></div>
+        <div class="form-group"><label class="form-label" for="f-ig-phone">연락처</label><input type="text" class="form-input" id="f-ig-phone" data-ime="tel" inputmode="tel"></div>
         <div class="form-group"><label class="form-label" for="f-ig-install_date">설치 예정일</label><input type="date" class="form-input" id="f-ig-install_date"></div>
       </div>
       <div class="form-group"><label class="form-label" for="f-ig-swap_place">컨사인먼트 장착 장소 <span class="text-hint" style="font-weight:400;">(컨사인먼트가 있는 건만)</span></label>
@@ -977,14 +988,16 @@ function renderAssets() {
   const assets = allAssets.filter(a => a.project_id === selectedProjectId && igShown(a)).sort(assetCmp);
   document.getElementById('bc-asset-count').textContent = assets.length ? `${assets.length}대` : '';
   document.querySelectorAll('#asset-panel .sort-ind').forEach(el => {
+    if (el.closest('#asset-table')) el.closest('th').classList.toggle('as-wide', !['hostname', 'serial', 'ip_address'].includes(el.dataset.k));
     el.textContent = el.dataset.k === assetSort.key ? (assetSort.dir > 0 ? '▲' : '▼') : '';
   });
   document.getElementById('asset-empty').style.display = assets.length ? 'none' : '';
   // 값이 하나도 없는 열은 숨김 (OS·펌웨어를 아직 모르는 설치 건에서 '-'만 늘어서지 않게)
   const show = k => assets.some(a => a[k]);
   const OPT = ['ip_address', 'bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
-  OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) ? '' : 'none'; });
-  const td = (a, k) => show(k) ? `<td${k === 'os' ? '' : ' class="mono-cell"'}>${escHtml(a[k] || '-')}</td>` : '';
+  OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) || (k === 'ip_address' && show('bmc_ip')) ? '' : 'none'; });
+  const td = (a, k) => k === 'ip_address' ? (show(k) || show('bmc_ip') ? `<td class="mono-cell as-ip">${escHtml(a[k] || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>` : '')
+    : show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}">${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
@@ -1046,8 +1059,9 @@ function avInfoHtml(a) {
     // 폰(현장): 랙에서 찾고 접속하는 정보와 메모만 위에, 나머지는 접어 둠
     const top = sections.filter(([t]) => t === '위치·접속'), memo = a.memo ? [['메모', a.memo]] : [];
     const rest = sections.filter(([t]) => t !== '위치·접속').map(([t, f]) => [t, f.filter(([l]) => l !== '메모')]).filter(([, f]) => f.length);
-    return `<div class="av-item av-full">${where}${[...(top.length ? top[0][1] : []), ...memo].map(line).join('') || '<div class="av-where">위치·IP·S/N 정보가 없습니다</div>'}</div>
-      <details class="av-item av-full av-more"><summary>부품 구성·상세 정보</summary><div class="av-more-in">${hw.length ? parts : ''}${rest.map(block).join('')}</div></details>`;
+    const order = ['위치', 'IP', 'BMC IP', 'S/N'];   // 작업 상세와 같은 순서
+    return `<div class="av-item av-full av-top">${where}${[...(top.length ? [...top[0][1]].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])) : []), ...memo].map(line).join('') || '<div class="av-where">위치·IP·S/N 정보가 없습니다</div>'}</div>
+      <details class="av-item av-full av-more"><summary>부품 구성·상세 정보${hw.length ? `<small>부품 ${hw.filter(r => !r.off).length}줄</small>` : ''}</summary><div class="av-more-in">${hw.length ? parts : ''}${rest.map(block).join('')}</div></details>`;
   }
   return `<div class="av-item av-full av-cols"><div>${where}${sections.map(block).join('')}</div><div>${parts}</div></div>`;
 }

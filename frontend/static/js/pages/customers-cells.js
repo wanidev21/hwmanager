@@ -27,8 +27,11 @@ function ceGrid(o) {
     const end = cell(b[0], b[1]), w = box().getBoundingClientRect();
     if (!end) return;
     const x = end.getBoundingClientRect(), top = w.top + table().tHead.offsetHeight, right = w.left + box().clientWidth + 2, low = w.top + box().clientHeight + 2;
+    // 왼쪽에 고정된 열(줄 번호, 있으면 .gr-key) 밑에 가리지 않게
+    const ths = table().tHead.rows[0].cells, key = [...ths].findIndex(h => h.classList.contains('gr-key'));
+    const left = w.left + ths[0].offsetWidth + (key > 0 && b[1] + 1 > key ? ths[key].offsetWidth : 0);
     if (x.bottom > low) box().scrollTop += x.bottom - low; else if (x.top < top) box().scrollTop -= top - x.top;
-    if (x.right > right) box().scrollLeft += x.right - right; else if (x.left < w.left + 34) box().scrollLeft -= w.left + 34 - x.left;   // 34 = 고정된 줄 번호 열
+    if (x.right > right) box().scrollLeft += x.right - right; else if (x.left < left) box().scrollLeft -= left - x.left;
   }
   function focus(i, c) { const el = cell(i, c); if (el) { el.focus(); if (el.select) el.select(); } }
   // 되돌리기: 칸 하나를 고치기 시작할 때, 붙여넣기·지우기·줄과 열 추가 전에 그때의 표를 담아 둠

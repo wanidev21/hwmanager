@@ -1,4 +1,4 @@
-const CACHE = 'hwm-v42';
+const CACHE = 'hwm-v44';
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
@@ -18,6 +18,7 @@ const SHELL = [
   '/static/css/app.css',
   '/static/js/firebase-service.js',
   '/static/js/parts.js',
+  '/static/js/ime.js',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
   ...PAGES,

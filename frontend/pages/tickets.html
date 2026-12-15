@@ -173,7 +173,7 @@
   @media (max-width:768px) { .td-quick .btn { min-height:44px; } }
   /* 폰: 진행 기록 머리의 '+ 메모'는 위 '진행 기록' 줄과 같은 기능이라 숨김. 접힌 케이스·분석 */
   @media (max-width:768px) { #tl-memo-btn { display:none; } }
-  .td-more { border:1px solid var(--border); background:var(--surface); margin-bottom:12px; }
+  .td-more { border:1px solid var(--ink); background:var(--surface); margin-bottom:12px; }
   .td-more > summary { min-height:44px; display:flex; align-items:center; padding:0 12px; font-size:13px; font-weight:600; color:var(--text-sub); cursor:pointer; }
   .td-more > .td-sec { border-left:none; border-right:none; border-bottom:none; margin:0; }
   .td-form-foot { display:flex; justify-content:flex-end; gap:6px; }
@@ -286,7 +286,7 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label class="form-label">담당자</label>
-          <input type="text" class="form-input" id="f-assignee" placeholder="담당자 이름">
+          <input type="text" class="form-input" id="f-assignee" data-ime="ko" placeholder="담당자 이름">
         </div>
         <div class="form-group"><label class="form-label">우선순위</label>
           <select class="form-select" id="f-priority">
@@ -596,8 +596,8 @@ function showDetail(id, scroll) {
       <div class="tl-compose" id="tl-compose" style="display:none;">
         <div class="tl-types" id="tl-types"></div>
         <div class="tl-parts" id="tl-parts" style="display:none;">
-          <input type="text" class="form-input" id="tl-pn" placeholder="P/N" autocomplete="off">
-          <input type="text" class="form-input" id="tl-fru" placeholder="FRU" autocomplete="off">
+          <input type="text" class="form-input" id="tl-pn" data-ime="sn" placeholder="P/N" autocomplete="off">
+          <input type="text" class="form-input" id="tl-fru" data-ime="sn" placeholder="FRU" autocomplete="off">
         </div>
         <textarea class="form-textarea" id="tl-text" rows="2" placeholder="예: HDD fail 확인 (Slot 3)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')tlAdd()"></textarea>
         <div class="tl-compose-foot">
@@ -1140,8 +1140,8 @@ function tlRenderTimeline() {
             <input type="datetime-local" class="form-input tl-when" id="tl-e-at" value="${tlLocalInput(tlDate(l.at) || new Date())}">
           </div>
           <div class="tl-parts">
-            <input type="text" class="form-input" id="tl-e-pn" placeholder="P/N" value="${FS.esc(l.pn || '')}">
-            <input type="text" class="form-input" id="tl-e-fru" placeholder="FRU" value="${FS.esc(l.fru || '')}">
+            <input type="text" class="form-input" id="tl-e-pn" data-ime="sn" placeholder="P/N" value="${FS.esc(l.pn || '')}">
+            <input type="text" class="form-input" id="tl-e-fru" data-ime="sn" placeholder="FRU" value="${FS.esc(l.fru || '')}">
           </div>
           <textarea class="form-textarea" id="tl-e-text" rows="2">${FS.esc(l.text || '')}</textarea>
           <div class="flex gap-1" style="justify-content:flex-end;">

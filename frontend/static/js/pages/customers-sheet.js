@@ -119,7 +119,7 @@ function ssRender() {
   document.getElementById('ss-head').innerHTML = `<b>${FS.esc(ssName(a))}</b> ${FS.esc([a.work_name, a.hostname !== a.work_name && a.hostname].filter(Boolean).join(' · '))}${lock ? `<span class="sb-flag">${lock}</span>` : ''}`;
   document.getElementById('ss-table').innerHTML = `<thead><tr><th></th>${SS_COLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('')}</tr></thead><tbody>${ssRows.map((r, i) =>
     `<tr${r.off ? ' class="ss-off"' : ''}><td class="gr-no">${i + 1}</td>${SS_COLS.map(([k, l], c) => `<td><input type="text" class="form-input${r.src && r[k] !== (k === 'qty' ? String(r.src.row.qty || '') : r.src[k]) || (!r.src && r[k]) ? ' gr-new' : ''}" data-ce="${i}-${c}" aria-label="${i + 1}번째 줄 ${l}" value="${FS.esc(r[k])}"${
-      k === 'cat' ? ` list="ss-cats" placeholder="${FS.esc(ssHint(r))}"` : k === 'qty' ? ' inputmode="numeric"' : ''}${lock ? ' readonly' : ''} autocomplete="off" spellcheck="false" oninput="ssSet(this,${i},${c})"></td>`).join('')}</tr>`).join('')}</tbody>`;
+      k === 'cat' ? ` list="ss-cats" placeholder="${FS.esc(ssHint(r))}"` : k === 'qty' ? ' inputmode="numeric"' : k === 'pn' ? ' data-ime="sn"' : ''}${lock ? ' readonly' : ''} autocomplete="off" spellcheck="false" oninput="ssSet(this,${i},${c})"></td>`).join('')}</tr>`).join('')}</tbody>`;
   document.getElementById('ss-add').style.display = lock ? 'none' : '';
   ssMem(); ssList();
 }

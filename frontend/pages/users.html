@@ -12,7 +12,7 @@
   <div style="padding:10px 14px;background:#111;color:#ECEAE4;font-weight:700;font-size:13px;">로그인 허용 계정</div>
   <div id="acc-list"></div>
   <div class="acc-add">
-    <input type="email" class="form-input" id="acc-email" placeholder="someone@gmail.com" autocomplete="off"
+    <input type="email" class="form-input" id="acc-email" data-ime="en" inputmode="email" placeholder="someone@gmail.com" autocomplete="off"
       onkeydown="if(event.key==='Enter')addAccess()">
     <button class="btn btn-primary" onclick="addAccess()">추가</button>
   </div>

@@ -61,7 +61,7 @@ function cpCount(el) {
 }
 function cpRender() {
   document.getElementById('cp-rows').innerHTML = `<table class="gt-table"><thead><tr><th style="width:32px"></th><th>S/N</th><th>Hostname</th></tr></thead><tbody>${cpRows.map((r, i) => `<tr><td class="text-hint">${i + 1}</td>
-    <td><input class="form-input" data-cp="${i}-sn" value="${FS.esc(r.sn)}" aria-label="${i + 1}번째 서버 S/N" autocomplete="off" spellcheck="false" oninput="cpRows[${i}].sn=this.value" onpaste="cpPaste(event,${i},'sn')" onkeydown="cpKey(event,${i},'sn')"></td>
+    <td><input class="form-input" data-cp="${i}-sn" data-ime="sn" value="${FS.esc(r.sn)}" aria-label="${i + 1}번째 서버 S/N" autocomplete="off" spellcheck="false" oninput="cpRows[${i}].sn=this.value" onpaste="cpPaste(event,${i},'sn')" onkeydown="cpKey(event,${i},'sn')"></td>
     <td><input class="form-input" data-cp="${i}-host" value="${FS.esc(r.host)}" placeholder="비우면 S/N으로" aria-label="${i + 1}번째 서버 Hostname" autocomplete="off" spellcheck="false" oninput="cpRows[${i}].host=this.value;cpRows[${i}].auto=false" onpaste="cpPaste(event,${i},'host')" onkeydown="cpKey(event,${i},'host')"></td></tr>`).join('')}</tbody></table>`;
   document.getElementById('cp-save').textContent = `${cpRows.length}대 추가`;
 }

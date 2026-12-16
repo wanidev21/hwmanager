@@ -145,7 +145,7 @@ function gtSave() {
   if (!Object.keys(patch).length) return true;
   FS.updateNow('projects', pid, patch);
   ['quantity', 'install_date'].forEach(k => { if (k in patch) p[k] = patch[k]; });
-  p.groups = local;   // 이어서 여는 창이 바로 볼 수 있게 (구독이 곧 덮어씀)
+  p.groups = local; ijSync(pid, live);   // 이어서 여는 창이 바로 볼 수 있게 (구독이 곧 덮어씀)
   moves.forEach(([id, to]) => FS.updateNow('assets', id, { group_id: to }));
   FS.audit('수정', '프로젝트', pid, p.name, `지역: ${log.join(', ')}${moves.length ? ` · 서버 ${moves.length}대 옮김` : ''}`);
   Toast.success('저장했습니다');

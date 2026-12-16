@@ -316,6 +316,7 @@
   </div>
 </div>
 
+<script src="/static/js/pages/install-jobs.js"></script>
 <script src="/static/js/pages/jobs-templates.js"></script>
 <script>
 FS.requireAuth();
@@ -332,21 +333,6 @@ let _jbSaving = false;
 
 // 준비 기한: 작업일 기준 며칠 전까지 (null = 기한 없음)
 const JB_DUES = [[null, '기한 없음'], [0, '당일'], [1, '1일 전'], [2, '2일 전'], [3, '3일 전'], [5, '5일 전'], [7, '1주 전'], [14, '2주 전']];
-// 처음 쓸 때의 기본 템플릿 (준비 템플릿에서 고치면 팀 공용으로 저장됨)
-const JB_DEFAULT_TEMPLATES = [
-  { name: '부품 교체', items: [
-    ['출입 신청', 3], ['교체 부품 수령 · P/N 확인', 2], ['작업계획서 · 작업 승인', 2],
-    ['고객 담당자 일정 · 작업 시간 확인', 1], ['공구 · 정전기 방지 밴드', 0] ] },
-  { name: '펌웨어 업데이트', items: [
-    ['대상 버전 · 릴리스 노트 확인', 5], ['출입 신청', 3], ['작업계획서 · 롤백 계획', 2],
-    ['서비스 중단 시간 고객 확인', 2], ['펌웨어 파일 USB 준비', 1] ] },
-  { name: '신규 설치', items: [
-    ['반입 장비 · 수량 확인', 3], ['출입 · 장비 반입 신청', 3], ['랙 위치 · 전원 · 케이블 확인', 2],
-    ['IP · hostname 정보 받기', 2], ['납품확인서 준비', 1] ] },
-  { name: '정기 점검', items: [
-    ['출입 신청', 3], ['이전 점검 이슈 확인', 1], ['점검표 준비', 1] ] },
-].map((t, i) => ({ id: null, idx: i, name: t.name, order: i, items: t.items.map(([text, due_days]) => ({ text, due_days })) }));
-
 function init() {
   jbLoaded = false;
   jbSelectedId = null; jbDetailFor = null; jbTplCur = null;
@@ -446,15 +432,6 @@ function jbWarning(j) {
   const it = urgent[0], d = jbDays(jbItemDue(j, it));
   const more = urgent.length > 1 ? ` 외 ${urgent.length - 1}건` : '';
   return { cls: d < 0 ? 'w-over' : 'w-today', text: `${it.text} — ${d < 0 ? `${-d}일 지남` : '오늘까지'}${more}` };
-}
-function jbNewItemId() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function jbItemsFromTemplate(tpl) {
-  const out = {};
-  (tpl?.items || []).forEach((it, i) => {
-    if (!String(it.text || '').trim()) return;
-    out[jbNewItemId() + i] = { text: it.text.trim(), due_days: it.due_days ?? null, done: false, order: i };
-  });
-  return out;
 }
 
 // ── 이름 ──
@@ -1053,7 +1030,7 @@ function jbFwSummary(j, st, assetOk) {
 
 // ── 등록·수정 ──
 function jbTemplates() {
-  const list = jbTemplatesDb.length ? jbTemplatesDb : JB_DEFAULT_TEMPLATES;
+  const list = jbTemplatesDb.length ? jbTemplatesDb : IJ_TEMPLATES;
   return [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.name || '').localeCompare(b.name || ''));
 }
 
@@ -1250,8 +1227,9 @@ function jbSave() {
     const j = jbJobs.find(x => x.id === id);
     if (j && jbWhen(j) !== jbWhen(data)) jbLogTicket(data.ticket_id, `작업 일정 변경: ${title} — ${jbWhen(j)} → ${jbWhen(data)}`);
     else if (j && !j.ticket_id && data.ticket_id) jbLogTicket(data.ticket_id, `작업 일정 연결: ${title} (${jbWhen(data)})`);
+    const back = !!j && ijBack(j, data, jbJobs, jbProjects);
     if (j) Object.assign(j, data);
-    Toast.success('작업이 수정되었습니다');
+    Toast.success(back ? `작업이 수정되었습니다 — 지역의 설치 예정일도 ${FS.formatDate(date)}(으)로 바꿨습니다` : '작업이 수정되었습니다', back ? 5000 : undefined);
     jbCloseModal(true);
     jbRenderList(); jbRenderDetail();
     return;

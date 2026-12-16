@@ -214,7 +214,7 @@ Hosting은 `firebase.json`의 rewrite(`/login` → `/login.html`)와 `no-cache` 
   - 파일은 **선언만** 한다(함수·상수·상태 변수, 이벤트 등록 정도). 조각 쪽 변수는 함수 안에서만 쓴다(불러오는 순간엔 아직 없음)
   - 함수 이름은 다른 화면과 겹치지 않게 페이지 접두어를 붙인다. 외부 파일 함수는 화면 재방문 때 복원하는 `_pageGlobals` 대상이 아니라서, 겹치면 다른 화면 함수로 바뀐 채 남는다
   - 파일을 추가·삭제하면 `sw.js` `PAGE_JS`도 고친다(오프라인 미리 저장)
-  - 현재: delivery(paste·print·bulk), tickets(draft·kb·export), customers(io·spec·bom·groups·split·install·copy·cells·grid·sheet·lenovo — spec을 io보다, cells를 grid·sheet보다 먼저 부름), jobs(templates)
+  - 현재: delivery(paste·print·bulk), tickets(draft·kb·export), customers(io·spec·bom·groups·split·install·copy·cells·grid·sheet·lenovo — spec을 io보다, cells를 grid·sheet보다 먼저 부름), jobs(templates), 공용 install-jobs(customers·jobs 두 화면, 맨 먼저 부름)
 - 페이지 스크립트는 **전역(window) 스코프**에서 실행된다. 함수·변수 이름에 페이지 접두어(예: `td`, `au`)를 붙여 충돌을 피한다
 - PC 전용 화면은 `index.html`의 `PC_ONLY_PAGES`(현재 `delivery`, `calendar`, `users`, `audit`)에 등록한다. 폰(768px 이하)에서 열면 홈으로 보낸다. 메뉴·버튼에는 `.pc-only` 클래스를, 폰에만 보일 버튼에는 `.field-only`를 붙인다(§3 폰 쓰기 정책)
 - **목록의 첫 로딩**: 목록 자리에 `<span class="list-loading" role="status">불러오는 중…</span>`(표는 `tr.loading-row`)을 두고, 렌더 함수는 이번 방문의 첫 스냅샷 전에는 그리지 않는다(`ppLoaded`·`jbLoaded`·`tkAssetsLoaded`·`wLoaded`, `init()`에서 false). 검색·필터 입력이 먼저 와도 '없습니다'나 이전 방문 데이터가 보이지 않게
@@ -312,6 +312,7 @@ customers ─┬─ projects (customer_id)        ← 워런티는 프로젝트 
 | `tickets` (+`logs`) | 공용 | §9.3 |
 | `parts` | 공용 | §9.4 |
 | `jobs` | 공용 | date·time·customer/asset/ticket 연결·설치 그룹 연결(`project_id`·`group_id`·`group_name`)·status(예정/완료/취소), 완료 시 `completed_at`·`completed_ts`·`result_parts`(§9.4)·`result_note`, `items` 맵 `{id:{text,due_days,done,order}}` — 체크는 `items.<id>.done` 필드 단위 갱신, 완료 시 `fw_changes` 기록 |
+| ↳ 설치 예정일 연동 | | (2026-12-16, `install-jobs.js`) 지역의 `install_date`를 저장하면(고객사 등록·프로젝트 추가·지역 창·지역 수정) 그 지역의 '신규 설치' 작업을 하나 만든다(id `install-<지역>-<번호>`, `FS.addOnce`, 오프라인이면 `addNow`. 제목 = 프로젝트 제목, 담당자는 비움). 날짜를 바꾸면 예정 작업도 옮기고, 작업 일정에서 날짜를 바꾸면 설치 예정일도 바뀐다(둘이 같았을 때만). 날짜·지역이 없어지면 취소할지 묻고, 프로젝트·고객사 삭제 때는 함께 취소. 이미 잡은 지역 작업이 있으면 그것을 쓰고, 여러 건이면 옮기지 않고 알림. 장비·티켓을 고른 작업, 완료·취소한 작업, 지난 날짜·설치가 끝난 지역은 건드리거나 만들지 않음. 지역이 없는 예전 프로젝트의 설치일은 대상이 아님 |
 | `job_templates` | 공용 | name, items[{text, due_days}]. 비어 있으면 jobs.html 기본 템플릿 사용, 첫 저장 시 함께 저장 |
 | `delivery_notes` | 공용 | asset_ids·asset_items: 연결 장비 색인 (장비 이력에서 array-contains 조회). `rev`(수정 번호): 편집을 연 뒤 다른 곳에서 저장되면(rev 또는 품목 id 구성 변경) 저장 시 덮어쓸지 확인. 품목을 다 불러오기 전·불러오기 실패 시 저장 차단 |
 | `delivery_items` | 공용 | description(품목명=모델명)·pn(P/N, 화면 전용 — 인쇄 양식에는 없음)·model(실제로는 분류: SSD·Memory 등)·qty·unit·note, asset_ids·asset_hosts(품목이 들어간 장비) |
@@ -454,3 +455,4 @@ PC는 사이드바 220px 고정, 768px 이하는 하단 탭 바 + 더보기 시�
 | 2026-12-14 | Claude·Codex·agy 역할·한도 대비·채점 기준(§1.3), `AGENTS.md` 추가. 첫 적용(엑셀 등록): Codex가 저장 로직 12건, agy가 화면 8건 지적 → S/N을 잘못 적으면 다른 서버에 저장되던 문제 등 수정. 그룹 삭제와 서버 이동은 개별 쓰기로 유지(이동이 실패해도 '그룹 없음'으로 보임) |
 | 2026-12-15 | **엑셀 양식 받기·올리기 폐지 → 서버 표**: 파일을 받아 채우고 올려 두 번 확인하는 흐름이 불편하다는 사용자 의견. 양식 파일·생성 스크립트·서버 목록 확인 창(`customers-excel.js`·`customers-servers.js`)을 지우고 앱 안의 표로. 엑셀 내보내기는 그대로. 서버 등록(서버 표)과 스펙 입력(스펙 표, S/N마다)을 나눔 — 같은 지역 서버의 스펙을 자동 복사하던 것은 틀린 스펙이 들어가 폐지. '+ 서버 추가' 버튼은 '스펙 표'로 바뀜. Codex 15건 중 13건 수정(같은 이름 서버에 S/N이 들어감, 충돌 확인 범위, 프로젝트 이동·설치 완료된 서버 제외 등), 쓰기 실패 때 입력 보존은 앱 공통 방식(토스트)이라 유지. agy 19건 중 10건 반영 |
 | 2026-12-16 | **레노버 부품 엑셀 넣기**: 고객이 스펙 없이 S/N만 줄 때 레노버에서 받은 파일을 고치지 않고 그대로 넣음(없앤 양식 올리기와 다름). P/N 검색은 앱이 자동으로 읽지 않고 사람이 확인. 디스크 해석 오류도 수정 — 'SATA 6Gb HS SSD'가 SATA HDD로, 용량이 붙어 적힌 '1.92TBRead … 6Gb'가 6GB로 읽히던 것(이미 저장된 값은 그대로라 확인 필요) |
+| 2026-12-16 | **설치 예정일 = 작업 예정**: 지역에 설치 예정일을 적으면 작업 일정에 자동 등록(따로 또 등록하다 빠뜨리던 문제). 계산해서 보여 주기만 하지 않고 실제 작업 문서로 만들어 준비 체크·담당자·완료를 그대로 쓴다 |

@@ -52,6 +52,8 @@ function igJob(id) {
   if (FS.pcOnly('작업 일정 등록')) return;
   const p = igProject(), g = p && (p.groups || {})[id];
   if (!g) return;
+  const on = ijOf(ijJobs, p.id, id).find(j => ijOpen(j) && ijWhole(j));
+  if (on) { window.hwPageFilter = { page: 'jobs', jobId: on.id }; loadPage('jobs'); return; }   // 이미 잡힌 작업이 있으면 그 작업을 엶
   window.hwPageFilter = { page: 'jobs', newFor: { customer_id: p.customer_id, project_id: p.id, group_id: id, type: '신규 설치',
     ...(g.install_date && g.install_date >= FS.localDate() ? { date: g.install_date } : {}) } };
   loadPage('jobs');
@@ -156,11 +158,12 @@ async function igSave() {
   Object.assign(patch, roll);
   igClose(true);
   if (!Object.keys(patch).length) return;
+  const was = { ...((pj && pj.groups) || {}) };
   FS.updateNow('projects', pid, patch);
   FS.audit('수정', '프로젝트', pid, (allProjects.find(p => p.id === pid) || {}).name, `지역 ${id ? '수정' : '추가'}: ${igLabel(now)}`);
   Toast.success('저장했습니다');
   const p = allProjects.find(x => x.id === pid);
-  if (p) { p.groups = { ...(p.groups || {}), [gid]: merged }; Object.assign(p, roll); }
+  if (p) { p.groups = { ...(p.groups || {}), [gid]: merged }; Object.assign(p, roll); await Promise.race([ijSync(pid, was), new Promise(r => setTimeout(r, 3000))]); }   // 신호가 약하면 등록은 뒤에서 계속
   if (id && Object.keys(patch).some(k => k.includes('.spec'))) await igOfferSpec([id]);
 }
 // 그룹 스펙이 바뀌었을 때 이미 등록된 서버에도 넣을지 물음. 스펙에 있는 종류만 바꾸고,
@@ -242,20 +245,4 @@ function igDetailPairs(a) {
   const g = igOf(a), mem = igMemCheck(a);
   return [['지역', g && igLabel(g)], ['업무명', a.work_name], ['담당자', [a.contact || (g && g.contact), a.contact_phone || (!a.contact && g && g.phone) || ''].filter(Boolean).join(' ')],
     ['컨사인먼트', igConsignText(a)], ['메모리 구성', mem && mem.text], ['지역 메모', g && g.memo]].filter(x => x[1]);
-}
-
-// 지역의 대수 합·가장 이른 설치 예정일 → 프로젝트의 대수·설치일 (값이 있을 때만, 바뀐 것만 — 지역에 값이 없던 예전 프로젝트는 그대로)
-function igRollup(groups) {
-  const list = Object.values(groups || {}).filter(Boolean), out = {};
-  const qty = list.reduce((s, g) => s + (Number(g.count) || 0), 0);
-  const dates = list.map(g => g.install_date).filter(Boolean).sort();
-  if (qty) out.quantity = qty;
-  if (dates.length) out.install_date = dates[0];
-  return out;
-}
-function igRollupPatch(p, groups) {
-  const r = igRollup(groups), out = {};
-  Object.entries(r).forEach(([k, v]) => { if (p[k] !== v) out[k] = v; });
-  Object.keys(igRollup(p.groups)).forEach(k => { if (!(k in r)) out[k] = k === 'quantity' ? 0 : ''; });   // 지역에 있던 값이 없어짐 → 프로젝트도 비움
-  return out;
 }

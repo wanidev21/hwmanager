@@ -739,6 +739,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 </div>
 
 <!-- customers-spec.js 먼저: customers-io.js가 불러올 때 SP_FLAT을 씀 -->
+<script src="/static/js/pages/install-jobs.js"></script>
 <script src="/static/js/pages/customers-spec.js"></script>
 <script src="/static/js/pages/customers-bom.js"></script>
 <script src="/static/js/pages/customers-groups.js"></script>
@@ -797,7 +798,8 @@ function init() {
     document.getElementById('cust-search').value = pending.q || '';
     window.hwPageFilter = null;
   }
-  FS.watch([['customers'], ['projects'], ['assets']], ([custs, projs, assets]) => {
+  FS.watch([['customers'], ['projects'], ['assets'], ['jobs'], ['job_templates']], ([custs, projs, assets, jobs, tpls]) => {
+    ijJobs = jobs; ijTpls = tpls;
     allCustomers = custs;
     allProjects  = projs;
     allAssets    = assets;
@@ -1308,6 +1310,7 @@ async function saveCustomer() {
       const pid = FS.addNow('projects', { ...proj, ...FS.creator() });
       FS.audit('등록', '프로젝트', pid, projName, name);
       if (!allProjects.some(x => x.id === pid)) allProjects.push({ id: pid, ...proj });
+      ijSync(pid, {});
       selectedCustomerId = newId; opened = true;
       selectProject(pid);   // 바로 다음 단계(서버 표)로
     }
@@ -1327,6 +1330,8 @@ async function deleteCustomer(id) {
   const ticketCount = await countLinkedTickets(id);
   let msg = `'${c?.name || ''}' 고객사를 삭제하시겠습니까?`;
   if (projCount || assetCount) msg += `\n프로젝트 ${projCount}개, 장비 ${assetCount}대가 함께 삭제됩니다.`;
+  const jobs = ijLeft(allProjects.filter(p => p.customer_id === id).map(p => p.id));
+  if (jobs.length) msg += `\n예정된 설치 작업 ${jobs.length}건은 취소됩니다.`;
   if (ticketCount) msg += `\n연결된 장애 티켓 ${ticketCount}건은 고객사 없이 남습니다.`;
   if (!await Dialog.confirm(msg, true)) return;
 
@@ -1348,6 +1353,7 @@ async function deleteCustomer(id) {
     Toast.error('삭제 실패: ' + e.message);
     return;
   }
+  ijCancel(jobs, '고객사 삭제');
   allAssets    = allAssets.filter(a => a.customer_id !== id);
   allProjects  = allProjects.filter(p => p.customer_id !== id);
   allCustomers = allCustomers.filter(c => c.id !== id);
@@ -1514,6 +1520,7 @@ async function saveProject() {
     const newId = FS.addNow('projects', { ...data, ...FS.creator() });
     FS.audit('등록', '프로젝트', newId, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
     if (!allProjects.some(x => x.id === newId)) allProjects.push({ id: newId, ...data });
+    ijSync(newId, {});
   }
   if (gtHost === 'gt-host-proj') gtEnd();
   closeProjModal(true);
@@ -1528,6 +1535,8 @@ async function deleteProject(id) {
   const assetCount = allAssets.filter(a => a.project_id === id).length;
   let msg = `'${p?.name || ''}' 프로젝트를 삭제하시겠습니까?`;
   if (assetCount) msg += `\n장비 ${assetCount}대가 함께 삭제됩니다.`;
+  const jobs = ijLeft([id]);
+  if (jobs.length) msg += `\n예정된 설치 작업 ${jobs.length}건은 취소됩니다.`;
   if (!await Dialog.confirm(msg, true)) return;
 
   let delAssets;
@@ -1541,6 +1550,7 @@ async function deleteProject(id) {
     Toast.error('삭제 실패: ' + e.message);
     return;
   }
+  ijCancel(jobs, '프로젝트 삭제');
   allAssets   = allAssets.filter(a => a.project_id !== id);
   allProjects = allProjects.filter(p => p.id !== id);
   if (selectedProjectId === id) { selectedProjectId = null; showPanel('projects'); }

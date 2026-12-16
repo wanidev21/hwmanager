@@ -68,7 +68,7 @@ function jbTplRemoveRow(i) { jbTplSync(); jbTplCur.items.splice(i, 1); jbTplRend
 function jbTplSeedBatch(batch, skipIdx) {
   if (jbTemplatesDb.length) return;
   const col = firebase.firestore().collection('job_templates');
-  JB_DEFAULT_TEMPLATES.forEach(t => {
+  IJ_TEMPLATES.forEach(t => {
     if (t.idx === skipIdx) return;
     batch.set(col.doc(), { name: t.name, order: t.order, items: t.items, ...FS.creator(), created_at: firebase.firestore.FieldValue.serverTimestamp() });
   });
@@ -85,7 +85,7 @@ function jbTplSave() {
   jbTplSeedBatch(batch, t.idx);
   const ref = t.id ? db.collection('job_templates').doc(t.id) : db.collection('job_templates').doc();
   const order = t.id ? (jbTemplatesDb.find(x => x.id === t.id)?.order ?? 0)
-    : t.idx !== null ? t.idx : Math.max(JB_DEFAULT_TEMPLATES.length - 1, ...jbTemplatesDb.map(x => x.order ?? 0)) + 1;
+    : t.idx !== null ? t.idx : Math.max(IJ_TEMPLATES.length - 1, ...jbTemplatesDb.map(x => x.order ?? 0)) + 1;
   batch.set(ref, { name, items, order, updated_at: firebase.firestore.FieldValue.serverTimestamp(), ...(t.id ? {} : FS.creator()) }, { merge: true });
   batch.commit().catch(e => Toast.error('템플릿 저장 실패: ' + (e.code || e.message)));
   jbTplCur = { id: ref.id, idx: null, name, items };

@@ -33,7 +33,8 @@ const SP_DISK_GUESS = [
   ['NVMe SSD', /nvme(\s*ssd)?/i], ['SAS SSD', /sas\s*ssd/i], ['SATA SSD', /sata\s*ssd/i], ['M.2 (BOSS)', /m\.2(\s*\(?boss\)?)?|boss/i],
   ['SAS HDD', /sas(\s*hdd)?/i], ['SATA HDD', /sata(\s*hdd)?/i], ['SSD', /\bssd\b/i], ['HDD', /\bhdd\b/i],
 ];
-const SP_CAP_RE = /(\d+(?:\.\d+)?)\s*(TB|GB)\b/i;
+// 용량. 'SATA 6Gb'·'SAS 12Gb'는 전송 속도라 빼고, '1.92TBRead'처럼 뒤 낱말이 붙은 것은 읽음 (대소문자를 가리므로 i 없이 씀)
+const SP_CAP_RE = /(?<![\d.])(?!(?:3|6|12|24)\s*Gb)(\d+(?:\.\d+)?)\s*([Tt][Bb]|[Gg][Bb])(?![a-z\d_]|[A-Z](?![a-z])|\s*\/\s*[sS])/;
 const SP_SEP = ' / ';   // 여러 줄을 한 칸에 적을 때 (요약·엑셀)
 
 // 1~9999 정수만 수량으로 인정 ('8'·'8개'·'8 EA'). 그 밖('1.5'·'-2'·'1e2')은 다른 숫자로 바꾸지 않고 null — 저장 전에 spFormError·spFlatError가 알림
@@ -71,19 +72,19 @@ function spParseDisk(text) {
   const rest = [];
   const toks = t.split(/\s+·\s+/);
   // '종류 · 용량 · 모델' 세 칸은 순서대로 읽음 (직접 입력한 종류·모델을 추정으로 바꾸지 않게. '-'는 빈 칸)
-  const isCap = x => new RegExp('^' + SP_CAP_RE.source + '$', 'i').test(x);
+  const isCap = x => new RegExp('^' + SP_CAP_RE.source + '$').test(x);
   const isType = x => SP_DISK_TYPES.some(k => k.toLowerCase() === x.toLowerCase());
   if (toks.length === 3 && (toks[1] === '-' || isCap(toks[1]) || (!isType(toks[1]) && !isCap(toks[2])))) {   // 순서를 바꿔 적은 것은 아래 추정으로
     const [type, capacity, model] = toks.map(x => x === '-' ? '' : x);
     return { ...row, type, capacity, model };
   }
   toks.forEach(tok => {
-    if (!row.capacity && new RegExp('^' + SP_CAP_RE.source + '$', 'i').test(tok)) { row.capacity = tok.replace(/\s+/g, ''); return; }
+    if (!row.capacity && isCap(tok)) { row.capacity = tok.replace(/\s+/g, ''); return; }
     if (!row.type && SP_DISK_TYPES.some(x => x.toLowerCase() === tok.toLowerCase())) { row.type = SP_DISK_TYPES.find(x => x.toLowerCase() === tok.toLowerCase()); return; }
     // 예전 자유 글자: 안에서 용량·종류·용도를 찾아 떼어 내고 남은 것은 모델
     let s = tok;
     if (!row.capacity) { const c = s.match(SP_CAP_RE); if (c) { row.capacity = c[1] + c[2].toUpperCase(); s = s.replace(c[0], ' '); } }
-    if (!row.type) { const g = SP_DISK_GUESS.find(([, re]) => re.test(s)); if (g) { row.type = g[0]; s = s.replace(g[1], ' '); } }
+    if (!row.type) { const g = SP_DISK_GUESS.find(([, re]) => re.test(s)); if (g) { row.type = /\bssd\b/i.test(s) ? g[0].replace('HDD', 'SSD') : g[0]; s = s.replace(g[1], ' '); } }   // 'SATA 6Gb HS SSD'는 HDD가 아님
     if (!row.role) {
       if (/\b(os|boot)\b/i.test(s)) { row.role = 'OS'; s = s.replace(/\b(os|boot)\b(\s*용)?/i, ' '); }
       else if (/\bdata\b/i.test(s)) { row.role = 'DATA'; s = s.replace(/\bdata\b(\s*용)?/i, ' '); }

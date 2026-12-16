@@ -126,9 +126,24 @@
 .gr-drag, .gr-drag * { user-select:none; cursor:cell; }
 #ss-wrap { height:50vh; }
 .gr-table .form-input::placeholder { color:var(--text-sub); opacity:1; }
+.lv-pn { white-space:nowrap; }
+.lv-pn a { color:var(--text); text-decoration:underline; margin-left:6px; }
+.lv-desc { min-width:380px; width:60%; }
+#lv-table td { vertical-align:top; }
+#lv-table td:not(:has(select, .form-input)) { padding-top:13px; }
+#lv-table .sb-sec .form-select { width:140px; }
+#lv-modal .modal { display:flex; flex-direction:column; overflow:hidden; }   /* 표가 남는 높이를 채우고 [넣기]는 늘 보이게 */
+#lv-modal .modal-body { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+#lv-modal .modal-body > * { flex:none; }
+#lv-modal #lv-table { flex:0 1 auto; min-height:120px; max-height:none; }
+#lv-table td:last-child { white-space:nowrap; }
+#ss-wrap { max-height:calc(56vh - 98px); }   /* [저장]이 창 밖으로 밀리지 않게 */
+.lv-q, #lv-note { white-space:pre-line; }
+#lv-note { max-height:88px; overflow:auto; }
+#lv-note:empty { display:none; }
 .ss-cols { display:flex; gap:16px; align-items:flex-start; }
 .ss-main { flex:1; min-width:0; }
-.ss-list { width:250px; flex:none; max-height:60vh; overflow:auto; border:1px solid var(--border); }
+.ss-list { width:250px; flex:none; max-height:calc(60vh - 98px); overflow:auto; border:1px solid var(--border); }
 .ss-g { padding:6px 10px; font-size:var(--fs-xs); font-weight:700; background:var(--surface-2); border-bottom:1px solid var(--border); position:sticky; top:0; }
 .ss-s { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-bottom:1px solid var(--border); background:none; color:var(--text); font:inherit; font-size:var(--fs-sm); cursor:pointer; }
 .ss-s:hover { background:var(--surface-2); }
@@ -668,11 +683,12 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 </div>
 
 <!-- 스펙 표 -->
-<div class="modal-overlay" id="ss-modal" data-close="ssClose" style="display:none;" onclick="if(event.target===this)ssClose()">
+<div class="modal-overlay" id="ss-modal" data-close="ssClose" ondragover="event.preventDefault()" ondrop="lvDrop(event)" style="display:none;" onclick="if(event.target===this)ssClose()">
   <div class="modal" style="max-width:1240px;">
     <div class="modal-header"><h3 id="ss-title">스펙 표</h3><button class="modal-close" onclick="ssClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
       <div class="sb-note" style="margin-top:0;">왼쪽에서 서버를 고르고, 메일·엑셀의 부품 표를 복사해 표의 첫 칸에 붙여 넣으세요. 수량은 서버 1대 기준이고, 구분은 비우면 설명을 보고 정합니다.<br>같은 스펙의 서버가 또 있으면 표의 줄 번호(1, 2, 3…)를 끌어 모두 고르고 복사한 뒤, 다른 서버를 골라 첫 칸에 붙여 넣으면 됩니다. Ctrl+Z로 되돌립니다.</div>
+      <div class="sb-opts"><button type="button" class="btn btn-sm" onclick="document.getElementById('lv-file').click()">레노버 엑셀 넣기</button><input type="file" id="lv-file" accept=".xlsx" multiple hidden onchange="lvFilesIn(this.files); this.value=''"><span class="text-hint">스펙 없이 S/N만 받았을 때: support.lenovo.com에서 S/N으로 받은 부품 엑셀을 고르거나 이 창에 끌어다 놓으세요. 파일 이름의 S/N으로 서버를 찾고, 여러 대도 한 번에 됩니다.</span></div>
       <div class="ss-cols">
         <div id="ss-list" class="ss-list"></div>
         <div class="ss-main">
@@ -705,6 +721,23 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   </div>
 </div>
 
+<!-- 레노버 부품 엑셀에서 쓸 부품 고르기 (스펙 표 위에 뜸) -->
+<div class="modal-overlay" id="lv-modal" data-close="lvClose" ondragover="event.preventDefault()" ondrop="event.preventDefault()" style="display:none;" onclick="if(event.target===this)lvClose()">
+  <div class="modal" style="max-width:1180px;">
+    <div class="modal-header"><h3>레노버 엑셀에서 넣을 부품</h3><button class="modal-close" onclick="lvClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <div id="lv-info"></div>
+      <div class="sb-note">넣을 부품만 체크하세요. 이름이 헷갈리면 P/N 옆 [검색]으로 찾아 설명과 구분을 고치세요. 스펙 표에서 저장하면 다음부터 같은 P/N에 그 이름이 들어갑니다.</div>
+      <div class="sb-warn" id="lv-note" role="status"></div>
+      <div class="sb-note" id="lv-had"></div>
+      <div class="sb-wrap" id="lv-table"></div>
+      <datalist id="lv-cats"></datalist>
+      <div class="sb-opts"><button type="button" class="btn btn-sm" id="lv-more" onclick="lvToggle()"></button><span class="sb-flag" id="lv-ask"></span></div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="lvClose()">취소</button><button class="btn btn-primary" id="lv-apply" onclick="lvApply()">넣기</button></div>
+  </div>
+</div>
+
 <!-- customers-spec.js 먼저: customers-io.js가 불러올 때 SP_FLAT을 씀 -->
 <script src="/static/js/pages/customers-spec.js"></script>
 <script src="/static/js/pages/customers-bom.js"></script>
@@ -715,6 +748,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 <script src="/static/js/pages/customers-cells.js"></script>
 <script src="/static/js/pages/customers-grid.js"></script>
 <script src="/static/js/pages/customers-sheet.js"></script>
+<script src="/static/js/pages/customers-lenovo.js"></script>
 <script src="/static/js/pages/customers-io.js"></script>
 <script>
 FS.requireAuth();

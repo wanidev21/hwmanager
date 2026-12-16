@@ -7,7 +7,8 @@
 const SB_HEADER = [
   ['pn', /^(파트(\s*(넘버|번호))?|부품\s*번호|p\s*\/?\s*n|part(\s*(no\.?|number|#))?)$/i],
   ['desc', /^(설명|품명|품목\s*명?|파트\s*설명|(part\s*)?desc(ription)?\.?)$/i],
-  ['qty', /^(수량|qty\.?|quantity|q'?ty)$/i],
+  ['qty', /^(수량|(installed\s*)?qty\.?|quantity|q'?ty)$/i],
+  ['type', /^commodity\s*type$/i],   // 레노버 부품 엑셀 (customers-lenovo.js)
   ['cat', /^(구분|부품\s*종류)$/],
 ];
 // 설명 → 부품 종류 [key, 구분(기타 부품만), 패턴]. 앞의 것부터 — 'Riser Slot'의 x8·'RAID … 케이블'처럼 겹치는 말은 좁은 것 먼저
@@ -83,7 +84,7 @@ const sbIsHead = row => new Set(sbHeadOf(row).filter(Boolean)).size >= 2;
 // 열 찾기: 머리글이 있으면 그것, 없으면 내용으로 (수량 = 거의 정수인 마지막 열, 설명 = 가장 긴 열, P/N = 나머지 중 띄어쓰기 없는 열)
 function sbAutoMap(rows) {
   const head = rows.find(sbIsHead);
-  if (head) { const h = sbHeadOf(head); return { pn: h.indexOf('pn'), desc: h.indexOf('desc'), qty: h.indexOf('qty'), cat: h.indexOf('cat') }; }
+  if (head) { const h = sbHeadOf(head); return { pn: h.indexOf('pn'), desc: h.indexOf('desc'), qty: h.indexOf('qty'), cat: h.indexOf('cat'), type: h.indexOf('type') }; }
   const n = Math.max(0, ...rows.map(r => r.length)), cols = [...Array(n).keys()];
   const share = (i, f) => rows.filter(r => f(r[i] || '')).length / rows.length;
   const len = i => rows.reduce((s, r) => s + (r[i] || '').length, 0);
@@ -104,7 +105,7 @@ function sbItem(pn, desc, qtyText, unsure, cat) {
   return { on: true, key: g.key, cat: g.cat, pn, desc, qty, noQty: !qty && !qtyText, rawQty: qtyText || '', rawCat: cat || '', flag: flag && flag + ' 확인' };
 }
 function sbFromRows(rows, map) {
-  const groups = []; const skipped = [];
+  const groups = []; const skipped = [], known = map.type >= 0 ? lvKnown() : null;
   const cur = () => groups[groups.length - 1] || (groups.push({ name: '', count: null, items: [] }), groups[0]);
   const headAt = rows.findIndex(sbIsHead);
   rows.forEach((r, i) => {
@@ -112,15 +113,18 @@ function sbFromRows(rows, map) {
     if (i < headAt) { skipped.push(r.filter(Boolean).join(' ')); return; }   // 머리글 위의 메일 제목 등
     const at = k => map[k] >= 0 ? (r[map[k]] || '') : '';
     const pn = at('pn'), desc = at('desc'), q = at('qty');
-    // 그룹 제목: 수량이 'N대'이거나, 파트 칸이 1~3자리 번호뿐인 줄 ('대'를 빠뜨려도)
+    // 그룹 제목: 수량이 'N대'이거나, 파트 칸이 1~3자리 번호뿐인 줄 ('대'를 빠뜨려도). 레노버 표에는 없음
     const cnt = q.match(/^(\d{1,4})\s*대$/), no = (pn.match(/^(\d{1,3})\.?$/) || [])[1];
-    if (cnt || (no && desc && /^\d{0,4}$/.test(q))) {
+    if (!known && (cnt || (no && desc && /^\d{0,4}$/.test(q)))) {
       const g = { name: [pn.replace(/\.$/, ''), desc].filter(Boolean).join('. '), count: cnt ? +cnt[1] : spQty(q), items: [] };
       groups.push(g);
       return;
     }
+    if (known && q === '0') return;   // 레노버 표에서 달려 있지 않은 부품
     if (!pn && !desc) { skipped.push(r.filter(Boolean).join(' ')); return; }
-    cur().items.push(sbItem(pn, desc, q, false, at('cat')));
+    const it = sbItem(pn, desc, q, false, at('cat'));
+    if (known) { const w = lvPick({ pn, desc, type: at('type') }, known); Object.assign(it, { on: w.on, key: w.key, cat: w.cat, desc: w.desc, flag: [w.flag, !it.qty && '수량 확인'].filter(Boolean).join(' · ') }); }
+    cur().items.push(it);
   });
   return { groups: groups.filter(g => g.items.length), skipped };
 }

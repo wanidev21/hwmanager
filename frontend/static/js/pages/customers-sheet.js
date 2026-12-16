@@ -7,7 +7,7 @@ const SS_COLS = [['pn', 'P/N', 150], ['desc', '설명', 430], ['qty', '수량', 
 const SS_MAX = 200;
 let ssPid = null, ssId = null;
 let ssRows = [];   // 지금 고른 서버의 줄 [{ pn, desc, qty, cat, src: 저장된 줄 { key, row, pn, desc, cat } }]
-let ssEdit = {};   // 이 창에서 연 서버 { id: { rows, base: 열 때의 구성, from: 열 때의 줄을 구성으로 읽은 것, start: 열 때의 줄 글자, undo: 되돌리기 기록 } }
+let ssEdit = {};   // 이 창에서 연 서버 { id: { rows, base: 열 때의 구성, from: 열 때의 줄을 구성으로 읽은 것, start: 열 때의 줄 글자, sn: 열 때의 S/N, undo: 되돌리기 기록 } }
 
 const ssServers = () => {   // 지역 순 → 이름 순
   const order = igList(allProjects.find(p => p.id === ssPid)).map(g => g.id), pos = a => { const i = order.indexOf(a.group_id); return i < 0 ? 999 : i; };
@@ -21,6 +21,7 @@ const ssDirty = id => !!ssEdit[id] && ssText(ssEdit[id].rows) !== ssEdit[id].sta
 const ssLock = a => (a.install || {}).done_at || Object.values(spOf(a)).some(l => l.some(r => r.removed)) ? '설치 완료한 서버라 보기만 할 수 있습니다. 고치려면 장비 상세의 [수정]에서 바꾸세요' : '';
 const ssBlank = () => ({ pn: '', desc: '', qty: '', cat: '', src: null });
 const ssMark = r => !!r.src && icHas([r.src.row]);   // 설치 때 넣은 컨사인먼트 부품 — 다른 서버로 복사하지 않음
+const ssSn = a => String(a.serial || '').trim().toUpperCase();
 const ssName = a => a.serial || '(S/N 없음)';
 
 function ssLoad(a) {
@@ -55,7 +56,10 @@ const ssE = ceGrid({
 // 머리글(파트·설명·수량)이 있는 부품 표: 이 서버의 스펙을 표의 내용으로 바꿈
 function ssPasteTable(rows) {
   if (!rows.some(sbIsHead)) return false;
+  if (!ssAsset(ssId)) { Toast.error('다른 곳에서 삭제된 서버입니다'); return true; }
   if (ssLock(ssAsset(ssId))) { Toast.info(ssLock(ssAsset(ssId))); return true; }
+  const lenovo = lvRows(rows);   // 레노버 부품 표는 쓸 부품을 고르는 창으로
+  if (lenovo) { if (lenovo.length) lvOpen([{ id: ssId, rows: lenovo }]); else Toast.warn('부품 줄을 찾지 못했습니다'); return true; }
   const { groups, skipped } = sbFromRows(rows, sbAutoMap(rows));
   if (!groups.length) { Toast.warn('부품 줄을 찾지 못했습니다'); return true; }
   if (groups.length > 1) { Toast.warn(`여러 건의 스펙(${groups.map(g => g.name || '제목 없음').slice(0, 3).join(', ')})이 들어 있는 표입니다 — 이 서버의 부품 줄만 복사해 붙여 주세요`, 6000); return true; }
@@ -87,12 +91,16 @@ async function ssClose(saved) {
   document.getElementById('ss-modal').style.display = 'none';
   ssPid = ssId = null; ssRows = []; ssEdit = {};
 }
+function ssStart(a) {   // 이 창에서 처음 여는 서버면 지금 구성을 표로
+  if (!ssEdit[a.id]) { const rows = ssLoad(a); ssEdit[a.id] = { rows, start: ssText(rows), sn: ssSn(a), base: spOf(a), from: ssSpec(rows), undo: [] }; }
+  const rows = ssEdit[a.id].rows;   // 적을 빈 줄
+  while (!ssLock(a) && rows.length < Math.min(SS_MAX, Math.max(12, rows.filter(r => r.pn || r.desc).length + 3))) rows.push(ssBlank());
+  return ssEdit[a.id];
+}
 function ssPick(id) {   // 고치던 내용은 서버마다 남아 있음
   const a = ssAsset(id);
   if (!a) { Toast.error('다른 곳에서 삭제된 서버입니다'); ssList(); return; }
-  if (!ssEdit[id]) { const rows = ssLoad(a); ssEdit[id] = { rows, start: ssText(rows), base: spOf(a), from: ssSpec(rows), undo: [] }; }
-  ssId = id; ssRows = ssEdit[id].rows;
-  while (!ssLock(a) && ssRows.length < Math.min(SS_MAX, Math.max(12, ssRows.filter(r => r.pn || r.desc).length + 3))) ssRows.push(ssBlank());
+  ssId = id; ssRows = ssStart(a).rows;
   ssE.open(ssEdit[id].undo); ssE.select();
   ssRender();
   document.getElementById('ss-wrap').scrollTop = 0;
@@ -154,14 +162,14 @@ async function ssSave() {
     const now = spOf(a), mine = ssSpec(e.rows), keys = SP_PARTS.map(p => p.key).filter(k => !eq(e.from[k], mine[k]) && !eq(now[k], mine[k]));
     const spec = { ...now };
     keys.forEach(k => { if (mine[k]) spec[k] = mine[k]; else delete spec[k]; });
-    return { a, spec, keys, lost: keys.filter(k => !eq(e.base[k], now[k])).map(k => [k, now[k]]) };
+    return { a, spec, keys, sn: keys.length && e.sn !== ssSn(a) ? e.sn || '(S/N 없음)' : '', lost: keys.filter(k => !eq(e.base[k], now[k])).map(k => [k, now[k]]) };
   });
   let list = plan(), asked = '';
   for (;;) {
-    const clash = list.filter(x => x.a && x.lost.length), sig = JSON.stringify(clash.map(x => [x.a.id, x.lost]));
+    const clash = list.filter(x => x.a && (x.lost.length || x.sn)), sig = JSON.stringify(clash.map(x => [x.a.id, x.lost, x.sn && ssSn(x.a)]));
     if (!clash.length || sig === asked) break;   // 묻는 사이 또 바뀌었으면 다시 물음
     asked = sig;
-    if (!await Dialog.confirm(`이 창을 연 뒤 다른 곳에서 같은 부품이 바뀐 서버가 있습니다.\n${clash.slice(0, 5).map(x => `${ssName(x.a)}: ${x.lost.map(([k]) => SP_PARTS.find(p => p.key === k).label).join(', ')}`).join('\n')}\n\n이 표의 내용으로 덮어쓸까요?`)) return;
+    if (!await Dialog.confirm(`이 창을 연 뒤 다른 곳에서 같은 부품이나 S/N이 바뀐 서버가 있습니다.\n${clash.slice(0, 5).map(x => `${ssName(x.a)}: ${[x.sn && `S/N (전: ${x.sn})`, ...x.lost.map(([k]) => SP_PARTS.find(p => p.key === k).label)].filter(Boolean).join(', ')}`).join('\n')}\n\n이 표의 내용으로 덮어쓸까요?`)) return;
     if (!check()) return;
     list = plan();
   }

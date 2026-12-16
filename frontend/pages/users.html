@@ -119,7 +119,7 @@ function renderUsers() {
     <tr>
       <td style="font-weight:500;">${FS.esc(u.displayName||u.name||'-')}</td>
       <td>${FS.esc(u.email||'-')}</td>
-      <td><span class="badge ${u.role==='admin'?'badge-orange':'badge-gray'}">${FS.esc(u.role||'user')}</span></td>
+      <td><span class="badge ${u.role==='admin'?'badge-high':'badge-gray'}">${FS.esc(u.role||'user')}</span></td>
       <td>${FS.formatDate(u.created_at)||'-'}</td>
       <td>
         <select class="form-select" onchange="changeRole('${u.id}',this.value)">

@@ -78,8 +78,12 @@ html[data-theme="dark"] { --ev-red-bg:#3A1A10; --ev-red-text:#FF8A5C; --ev-purpl
   font-size:10px; color:var(--text-hint); padding:1px 4px; cursor:pointer; font-weight:500;
 }
 .cal-more:hover { color:var(--primary-text); }
-.cal-event-pill.is-job { border-left:3px solid #111111; font-weight:600; }
-.cal-event-pill.is-done { opacity:.55; text-decoration:line-through; }
+/* 팀 작업: 기본은 무채색, 오늘 = 주황, 지났는데 미완료 = 검정+주황 글자 (다른 화면의 기한 색과 같게) */
+.cal-event-pill.is-job { background:var(--surface); color:var(--text); border:1px solid var(--border); border-left:3px solid var(--selected-bg); font-weight:600; }
+.cal-event-pill.is-job.is-today { background:var(--primary); color:#111111; border-color:#111111; }
+.cal-event-pill.is-job.is-late { background:#111111; color:#FF7A45; border-color:#111111; }
+html[data-theme="dark"] .cal-event-pill.is-job.is-late { background:#000000; border-color:#5A564D; }
+.cal-event-pill.is-done { color:var(--text-sub); text-decoration:line-through; }
 .cal-legend { display:flex; gap:12px; font-size:11px; font-weight:600; color:var(--text-sub); }
 .cal-legend i { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; border:1px solid var(--ink); }
 .cal-loading { grid-column:span 7; display:flex; align-items:center; justify-content:center; padding:40px; color:var(--text-hint); font-size:13px; }
@@ -134,7 +138,7 @@ html[data-theme="dark"] { --ev-red-bg:#3A1A10; --ev-red-text:#FF8A5C; --ev-purpl
     <div class="cal-month-label" id="cal-month-label"></div>
     <button class="cal-nav" onclick="nextMonth()" aria-label="다음 달">›</button>
     <button class="cal-today-btn" onclick="goToday()">오늘</button>
-    <div class="cal-legend"><span><i style="background:var(--info-bg);"></i>내 일정</span><span><i style="background:var(--primary);"></i>팀 작업</span></div>
+    <div class="cal-legend"><span><i style="background:var(--info-bg);"></i>내 일정</span><span><i style="background:var(--surface);border-left:3px solid var(--selected-bg);"></i>팀 작업</span></div>
     <div class="cal-spacer"></div>
     <button class="btn btn-primary" onclick="openEventModal(null,'')">+ 일정 추가</button>
   </div>
@@ -273,7 +277,8 @@ function nextMonth() { if (++curMonth > 11) { curMonth = 0; curYear++; } renderC
 function goToday()   { const n = new Date(); curYear = n.getFullYear(); curMonth = n.getMonth(); renderCalendar(); }
 
 function evPillStyle(ev) {
-  const c = ev.source === 'job' ? EV_COLORS.orange : (EV_COLORS[ev.color] || EV_COLORS.blue);
+  if (ev.source === 'job') return '';   // 팀 작업 색은 CSS (.is-job)
+  const c = EV_COLORS[ev.color] || EV_COLORS.blue;
   return `background:${c.bg};color:${c.text};`;
 }
 function evDotColor(ev) {
@@ -318,10 +323,10 @@ function renderCalendar() {
     ].filter(Boolean).join(' ');
 
     let evHtml = evs.slice(0, 3).map(ev => {
-      const timeTag = ev.start_time ? `<span style="opacity:.65;font-size:10px;">${escHtml(ev.start_time)} </span>` : '';
-      return `<div class="cal-event-pill${ev.source === 'job' ? ' is-job' : ''}${ev.done ? ' is-done' : ''}" style="${evPillStyle(ev)}"
+      const timeTag = ev.start_time ? `<span style="font-size:10px;font-weight:500;">${escHtml(ev.start_time)} </span>` : '';
+      return `<div class="cal-event-pill${ev.source === 'job' ? ' is-job' + (ev.done ? '' : isTd ? ' is-today' : ds < todayStr ? ' is-late' : '') : ''}${ev.done ? ' is-done' : ''}" style="${evPillStyle(ev)}"
         onclick="openEventModal('${ev.id}',null);event.stopPropagation();"
-        title="${escHtml(evLabel(ev))}">${timeTag}${escHtml(evLabel(ev))}</div>`;
+        title="${escHtml(evLabel(ev))}">${timeTag}${escHtml(ev.title)}</div>`;
     }).join('');
     if (evs.length > 3) {
       evHtml += `<div class="cal-more" onclick="openDayEventsModal('${ds}');event.stopPropagation();">+${evs.length - 3}개 더</div>`;

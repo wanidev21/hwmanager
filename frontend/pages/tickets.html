@@ -43,7 +43,7 @@
   .priority-dot { width:10px; height:10px; border:1px solid var(--ink); display:inline-block; margin-right:6px; }
 
   /* ── 진행 기록 (타임라인) ── */
-  .td-elapsed { font-size:12px; font-weight:600; background:var(--ink); color:var(--bg); padding:3px 7px; white-space:nowrap; }
+  .td-elapsed { font-size:12px; font-weight:600; background:var(--selected-bg); color:var(--selected-text); padding:3px 7px; white-space:nowrap; }
   html[data-theme="dark"] .td-elapsed { background:#ECEAE4; color:#111111; }
   .tl-compose { border:1px solid var(--ink); background:var(--surface-2); padding:10px; margin-top:16px; display:flex; flex-direction:column; gap:8px; }
   .tl-types { display:flex; flex-wrap:wrap; gap:6px; }
@@ -79,7 +79,7 @@
   /* 장비 · 관련 티켓 */
   .td-asset { font-family:var(--font-mono); font-weight:600; color:var(--primary-text); cursor:pointer; text-decoration:underline; }
   .td-related { border:1px solid var(--ink); margin-top:14px; }
-  .td-related-head { display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:var(--ink); color:var(--bg); font-size:12px; font-weight:700; }
+  .td-related-head { display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:var(--selected-bg); color:var(--selected-text); font-size:12px; font-weight:700; }
   html[data-theme="dark"] .td-related-head { background:#0C0C0B; color:#ECEAE4; }
   .td-related-item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--border); font-size:12px; cursor:pointer; background:var(--surface); }
   .td-related-item:hover { background:var(--surface-2); }
@@ -113,7 +113,7 @@
   .s-label { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; }
   .s-no { width:18px; height:18px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; border:1px solid var(--ink); background:var(--surface); }
   .s-sub { display:block; font-size:11px; color:var(--text-sub); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:14px; }
-  .td-step.done .s-no { background:var(--ink); color:var(--bg); }
+  .td-step.done .s-no { background:var(--selected-bg); color:var(--selected-text); }
   .td-step.cur { background:var(--primary-light); box-shadow:inset 0 -3px 0 var(--primary); }
   .td-step.cur .s-no { border-width:2px; font-weight:700; }   /* 주황 채움은 급한 것·주 버튼에만 (§11) — 현재 단계는 옅은 바탕+밑줄로 */
   .td-step.skip { color:var(--text-hint); }
@@ -146,7 +146,7 @@
   .td-sec-head { display:flex; align-items:center; gap:8px; min-height:38px; padding:4px 8px 4px 10px; border-bottom:1px solid var(--border); background:var(--surface-2); }
   .td-sec-head h4 { flex:1; font-size:13px; font-weight:700; }
   .td-no { width:20px; height:20px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; border:1px solid var(--ink); background:var(--surface); }
-  .td-sec.done .td-no { background:var(--ink); color:var(--bg); }
+  .td-sec.done .td-no { background:var(--selected-bg); color:var(--selected-text); }
   .td-sec.cur .td-no { border-width:2px; font-weight:700; }   /* 현재 단계: 주황 채움 대신 굵은 테두리 (§11) */
   .td-sec-body { padding:10px 12px; }
   .td-sec-body .pt-card:first-child { margin-top:0; }
@@ -325,8 +325,8 @@ let ticketJobs = [];     // 이 티켓으로 잡은 작업 일정
 let ticketSelectedId = null;
 
 const STATUS_BADGE = { '접수':'badge-info','진행중':'badge-warning','보류':'badge-gray','완료':'badge-success' };
-const PRIORITY_COLOR = { '긴급':'#FF5A1F','높음':'#FFD23F','보통':'#9DB5FF','낮음':'#D8D5CC' };   // 점(배경)용
-const PRIORITY_BADGE = { '긴급':'badge-danger','높음':'badge-warning','보통':'badge-info','낮음':'badge-gray' };
+const PRIORITY_COLOR = { '긴급':'#FF5A1F','높음':'var(--text)','보통':'#A8A498','낮음':'var(--border)' };   // 점(배경)용
+const PRIORITY_BADGE = { '긴급':'badge-danger','높음':'badge-high','보통':'badge-info','낮음':'badge-gray' };
 
 function init() {
   ticketSelectedId = null;
@@ -489,7 +489,7 @@ function renderTickets() {
 
   document.getElementById('ticket-empty').style.display = data.length?'none':'';
   document.getElementById('ticket-tbody').innerHTML = data.map(t=>`
-    <tr onclick="showDetail('${t.id}', true)">
+    <tr data-id="${t.id}"${t.id === ticketSelectedId ? ' class="sel" aria-current="true"' : ''} onclick="showDetail('${t.id}', true)">
       <td><span class="priority-dot" style="background:${PRIORITY_COLOR[t.priority||'보통']||'#9b9b9b'};"></span></td>
       <td style="font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tkIsFieldNote(t) ? '<span class="badge tk-field">현장 메모</span> ' : ''}${FS.esc(t.title||'')}<span class="tk-host">${FS.esc(tkHost(t.asset_id, t))}${ticketCusts[t.customer_id] ? `<span class="tk-cust-m">${tkHost(t.asset_id, t) ? ' · ' : ''}${FS.esc(ticketCusts[t.customer_id])}</span>` : ''}</span></td>
       <td style="font-size:12px;">${FS.esc(ticketCusts[t.customer_id]||'-')}</td>
@@ -567,6 +567,15 @@ function tlElapsed(t) {
   return d ? `${d + 1}일째` : '오늘 접수';
 }
 
+// 상세가 열린 티켓을 목록에 표시
+function tkMarkSel() {
+  document.querySelectorAll('#ticket-tbody tr[data-id]').forEach(r => {
+    const on = r.dataset.id === ticketSelectedId;
+    r.classList.toggle('sel', on);
+    if (on) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current');
+  });
+}
+
 function showDetail(id, scroll) {
   if (tdCompleteAfter && tdCompleteAfter !== id) { tdCompleteAfter = null; tdCompleteDate = null; }   // 다른 티켓으로 가면 완료 예약 취소
   ticketSelectedId = id;
@@ -574,6 +583,7 @@ function showDetail(id, scroll) {
   if (!t) return;
   document.getElementById('detail-col').style.display='';
   document.querySelector('.ticket-layout').classList.add('detail-open');
+  tkMarkSel();
 
   // 다른 티켓을 열면 패널 뼈대를 새로 만들고 기록 구독을 바꿈.
   // 같은 티켓의 실시간 갱신이면 정보 영역만 다시 그림 (입력 중인 기록이 지워지지 않도록)
@@ -632,6 +642,7 @@ function closeTicketDetail() {
   document.querySelector('.ticket-layout')?.classList.remove('detail-open');
   if (tlStop) tlStop();
   tlStop = null; tlTicketId = null; ticketSelectedId = null;
+  tkMarkSel();
   tdCompleteAfter = null; tdCompleteDate = null;   // 상세를 닫으면 완료 예약 취소 (다시 열어 저장해도 확인 없이 완료되지 않도록)
 }
 
@@ -969,12 +980,13 @@ function tkJobsBody(t) {
   if (!jobs.length) return '<div class="td-hint">현장 작업이 필요하면 고객과 일정을 잡으세요 — 준비 체크리스트가 함께 만들어집니다</div>';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dday = ds => { const d = Math.round((new Date(ds + 'T00:00:00') - today) / 86400000); return d === 0 ? 'D-DAY' : d < 0 ? `D+${-d}` : `D-${d}`; };
+  const ddCls = s => s === 'D-DAY' ? 'badge-danger' : s.startsWith('D+') ? 'badge-late' : +s.slice(2) <= 2 ? 'badge-soon' : 'badge-high';   // 작업 화면과 같은 기준
   return jobs.map(j => {
     const items = Object.values(j.items || {});
     const st = j.status || '예정';
     return `<div class="td-related-item" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
       <span>${FS.esc(j.title || '')}<span class="tk-host">${FS.esc(j.date || '')}${j.time ? ' ' + FS.esc(j.time) : ''}${items.length ? ` · 준비 ${items.filter(i => i.done).length}/${items.length}` : ''}</span></span>
-      <span class="badge ${st === '예정' ? 'badge-warning' : 'badge-gray'}">${st === '예정' && j.date ? dday(j.date) : FS.esc(st)}</span>
+      <span class="badge ${st !== '예정' ? 'badge-gray' : j.date ? ddCls(dday(j.date)) : 'badge-info'}">${st === '예정' && j.date ? dday(j.date) : FS.esc(st)}</span>
     </div>`;
   }).join('');
 }

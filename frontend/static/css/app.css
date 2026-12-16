@@ -364,6 +364,8 @@ body {
 }
 /* 카드 안의 표는 카드 테두리만 (선이 겹쳐 두꺼워 보이지 않도록) */
 .card > .table-wrap, .card[style*="padding:0"] .table-wrap { border:none; }
+.table tbody tr.sel, .table tbody tr.sel:hover { background: var(--surface-2); }
+.table tbody tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--selected-bg); }
 .table-clickable tbody tr {
   cursor: pointer;
 }
@@ -386,6 +388,11 @@ body {
 .badge-info    { background: var(--surface); color: var(--text-sub); border-color: var(--border); }
 .badge-gray    { background: var(--surface-2); color: var(--text-hint); border-color: transparent; }
 .badge-orange  { background: var(--primary); color: #111111; }
+.badge-high    { background: var(--surface); color: var(--text); border-color: var(--ink); }
+/* 기한 배지 (홈·작업·부품·워런티 공통): 지남 = 검정+주황 글자, 임박 = 노랑 채움. D-DAY는 badge-danger */
+.badge-late    { background: #111111; color: #FF7A45; border-color: #111111; }
+.badge-soon    { background: var(--signal); color: #111111; border-color: #111111; }
+html[data-theme="dark"] .badge-late, html[data-theme="dark"] .pt-due.over { background: #000000; border-color: #5A564D; }
 
 /* ── 폼 ── */
 .form-row {
@@ -471,6 +478,7 @@ body {
   max-width: 520px;
   max-height: 85vh;
   overflow-y: auto;
+  scroll-padding: 64px 0 72px;   /* Tab으로 옮긴 칸이 고정된 머리·버튼 줄에 가리지 않게 */
   box-shadow: 8px 8px 0 rgba(17,17,17,0.25);
 }
 
@@ -520,6 +528,9 @@ body {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  position: sticky;   /* 긴 창에서도 저장 버튼이 늘 보이게 */
+  bottom: 0;
+  z-index: 2;
 }
 
 /* ── 수평 현황 바 ── */
@@ -695,6 +706,7 @@ html[data-theme="dark"] {
 html[data-theme="dark"] body { color-scheme: dark; }
 html[data-theme="dark"] .table tbody tr:hover { background: #2A2520; }
 html[data-theme="dark"] .table th { background: var(--surface-2); }
+html[data-theme="dark"] ::placeholder { color: var(--text-hint); opacity: 1; }
 html[data-theme="dark"] .modal-header { background: #0C0C0B; }
 html[data-theme="dark"] .badge-danger { color: #111111; }
 html[data-theme="dark"] .badge-warning { color: #FFD23F; border-color: #6B5A1E; }
@@ -1211,7 +1223,7 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
 .pt-m-link { font-size:12px; color:var(--text-sub); margin-bottom:14px; padding:8px 10px; background:var(--surface-2); border-left:3px solid var(--ink); }
 .pt-steps { display:inline-flex; gap:3px; vertical-align:middle; }
 .pt-step { width:14px; height:6px; background:var(--border); }
-.pt-step.on { background:var(--ink); }
+.pt-step.on { background:var(--selected-bg); }
 .pt-step.cur { background:var(--primary); }
 .pt-step.skip { background:repeating-linear-gradient(-45deg, var(--border) 0 2px, transparent 2px 4px); }
 .pt-card { border:1px solid var(--ink); background:var(--surface); margin-top:8px; }
@@ -1224,8 +1236,8 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
 .pt-card-side { display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0; }
 .pt-stage { font-size:12px; font-weight:700; }
 .pt-redo { display:inline-block; margin-right:6px; padding:1px 5px; border:1px solid var(--primary); color:var(--primary-text); font-size:11px; font-weight:600; vertical-align:1px; }
-.pt-due { font-size:11px; font-weight:700; padding:1px 6px; border:1px solid var(--ink); font-family:var(--font-mono); white-space:nowrap; }
-.pt-due.over { background:var(--primary); color:#111111; border-color:#111111; }
+.pt-due { font-size:11px; font-weight:700; padding:1px 6px; border:1px solid var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.pt-due.over { background:#111111; color:#FF7A45; border-color:#111111; }
 .pt-due.soon { background:var(--signal); color:#111111; border-color:#111111; }
 .pt-next { width:100%; border:none; border-top:1px solid var(--border); background:var(--surface-2); color:var(--text); height:40px; font-family:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; }
 .pt-next:hover, .pt-next:active { background:var(--signal); color:#111111; }

@@ -17,7 +17,7 @@
   .jb-pr-name .mono { font-weight:400; font-size:12px; color:var(--text-sub); }
   .jb-pr-choices { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; }
   .jb-pr-choices button { height:48px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; }
-  .jb-pr-choices button.on { background:var(--ink); color:var(--bg); }
+  .jb-pr-choices button.on { background:var(--selected-bg); color:var(--selected-text); }
   .jb-pr-choices button[data-v="doa"].on { background:var(--primary); color:#111111; }
   html[data-theme="dark"] .jb-pr-choices button.on:not([data-v="doa"]) { background:#ECEAE4; color:#111111; }
   .jb-pr-sn { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin-top:10px; }
@@ -55,8 +55,8 @@
   .jb-meta .mono { font-family:var(--font-mono); }
   .jb-warn { align-self:flex-start; max-width:100%; font-size:12px; font-weight:700; padding:2px 6px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* 준비 경고: 주황 채움 대신 글자색 + 작은 사각 표시 (목록이 온통 주황이 되지 않도록) */
-  .jb-warn { display:inline-flex; align-items:center; gap:6px; padding:0; }
-  .jb-warn::before { content:''; width:8px; height:8px; flex-shrink:0; }
+  .jb-warn { display:block; padding:0 0 0 1px; }   /* flex면 긴 글이 … 없이 잘림 */
+  .jb-warn::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; }
   .jb-warn.w-over { color:var(--primary-text); }
   .jb-warn.w-over::before { background:var(--primary); }
   .jb-warn.w-today { color:var(--text); }
@@ -65,7 +65,7 @@
   .jb-prog b { font-family:var(--font-mono); font-size:14px; }
   .jb-prog small { font-size:10px; font-weight:700; color:var(--text-hint); }
   .jb-bar { width:100%; height:6px; border:1px solid var(--ink); background:var(--surface); }
-  .jb-bar i { display:block; height:100%; background:var(--ink); }
+  .jb-bar i { display:block; height:100%; background:var(--selected-bg); }
   .jb-bar.full i { background:var(--success); }
 
   /* 상세 */
@@ -80,8 +80,8 @@
   .jb-meta-line b { color:var(--text); font-weight:700; }
   /* 폰: 완료 버튼을 상세 맨 아래에 두고 스크롤해도 화면 아래에 붙어 있게 (체크 후 다시 올라가지 않도록) */
   @media (max-width:768px) {
-    #jb-actbar { position:sticky; bottom:0; z-index:5; }
-    #jb-actbar .jb-act { margin:12px 0 0; padding:10px 0; background:var(--surface); }
+    #jb-actbar { position:sticky; bottom:calc(60px - 142px); z-index:5; }   /* sticky 기준은 .content 아래 여백(142px) 안쪽 → 하단 탭(60px) 바로 위로 내림 */
+    #jb-actbar .jb-act { margin:12px 0 0; padding:10px 0; background:var(--surface); border-top:1px solid var(--border); }
   }
   .jb-act-main { flex:1; min-height:48px; font-size:15px; justify-content:center; }
   .jb-act-sub { min-height:48px; }
@@ -125,7 +125,8 @@
   .jb-item.i-today { background:color-mix(in srgb, var(--signal) 30%, var(--surface)); }
   .jb-check { width:46px; height:46px; flex-shrink:0; border:none; background:none; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text); }
   .jb-box { width:22px; height:22px; border:2.5px solid var(--ink); background:var(--surface); display:flex; align-items:center; justify-content:center; }
-  .jb-item.done .jb-box { background:var(--ink); color:var(--bg); }
+  .jb-item.done .jb-box { background:var(--selected-bg); color:var(--selected-text); }
+  html[data-theme="dark"] .jb-box { border-color:#BDB8AC; }
   html[data-theme="dark"] .jb-item.done .jb-box { background:#ECEAE4; color:#111111; }
   .jb-item-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; padding:8px 0; cursor:pointer; }
   .jb-item-text { font-size:14px; font-weight:600; word-break:break-word; }
@@ -144,7 +145,7 @@
   .jb-tpl-layout { display:grid; grid-template-columns:180px minmax(0,1fr); gap:14px; }
   .jb-tpl-list { display:flex; flex-direction:column; gap:4px; }
   .jb-tpl-list button { text-align:left; padding:8px 10px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; }
-  .jb-tpl-list button.on { background:var(--ink); color:var(--bg); }
+  .jb-tpl-list button.on { background:var(--selected-bg); color:var(--selected-text); }
   html[data-theme="dark"] .jb-tpl-list button.on { background:#ECEAE4; color:#111111; }
   .jb-tpl-row { display:flex; gap:6px; margin-bottom:6px; }
   .jb-tpl-row input { flex:1; min-width:0; }

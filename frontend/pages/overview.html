@@ -47,6 +47,7 @@
   .ov-row:hover { background:var(--surface-2); }
   .ov-cat { width:40px; flex-shrink:0; font-size:11px; font-weight:600; color:var(--text-sub); }
   .ov-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .ov-loc { white-space:normal; color:var(--text); }   /* 랙 위치는 잘리지 않게 줄을 바꿔서라도 다 보이게 */
   .ov-title { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ov-meta { font-size:12px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
@@ -67,10 +68,10 @@
   .ov-job-time { font-family:var(--font-mono); font-size:11px; color:var(--text-sub); }
   .ov-prep { display:flex; align-items:center; gap:8px; }
   .ov-prep-bar { flex:1; height:6px; background:var(--border); }
-  .ov-prep-bar span { display:block; height:100%; background:var(--ink); }
+  .ov-prep-bar span { display:block; height:100%; background:var(--selected-bg); }
   .ov-prep-n { font-size:12px; font-variant-numeric:tabular-nums; color:var(--text); }
-  .ov-warn { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ov-warn::before { content:''; width:8px; height:8px; flex-shrink:0; }
+  .ov-warn { display:block; padding-left:1px; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ov-warn::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; }
   .ov-warn.w-over { color:var(--primary-text); }
   .ov-warn.w-over::before { background:var(--primary); }
   .ov-warn.w-today::before { background:var(--signal); outline:1px solid #111111; }
@@ -422,6 +423,8 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     const items = Object.values(j.items || {}).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
     const next = items.find(it => !it.done);
     const notIn = j.ticket_id ? parts.filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '요청').length : 0;
+    const host = a.hostname || j.asset_host || j.group_name || '';
+    const hostTxt = (j.title || '').includes(host) ? '' : host;   // 제목에 이미 있으면 빼서 자리를 아낌
     const net = [a.ip_address && `<span><b>IP</b><span class="ov-addr">${FS.esc(a.ip_address)}</span>${FS.copyBtn(a.ip_address, 'IP')}</span>`,
                  a.bmc_ip && `<span><b>BMC</b><span class="ov-addr">${FS.esc(a.bmc_ip)}</span>${FS.copyBtn(a.bmc_ip, 'BMC IP')}</span>`].filter(Boolean).join('');
     return `<div class="ov-job" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
@@ -431,7 +434,8 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       </div>
       <div class="ov-main" style="gap:4px;">
         <span class="ov-title">${FS.esc(j.title || '(제목 없음)')}</span>
-        <span class="ov-meta">${FS.esc([custMap[j.customer_id], a.hostname || j.asset_host || j.group_name, a.location, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
+        <span class="ov-meta">${FS.esc([custMap[j.customer_id], hostTxt, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
+        ${a.location ? `<span class="ov-meta ov-loc">${FS.esc(a.location)}</span>` : ''}
         ${net ? `<span class="ov-net">${net}</span>` : ''}
         ${items.length ? `<span class="ov-next">준비 ${items.filter(it => it.done).length}/${items.length}${next ? ' · 다음: ' + FS.esc(next.text) : ' · 준비 완료'}</span>` : ''}
         ${notIn ? `<span class="ov-warn w-over">부품 ${notIn}건 아직 입고 안 됨 — 작업 전 확인</span>` : ''}
@@ -446,7 +450,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     const d = dayDiff(j.date);
     const tag = d === 0 ? '<span class="ov-tag t-urgent">D-DAY</span>'
       : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>`
-      : `<span class="ov-tag">D-${d}</span>`;
+      : `<span class="ov-tag${d <= 2 ? ' t-soon' : ''}">D-${d}</span>`;
     const host = (assets.find(a => a.id === j.asset_id) || {}).hostname || j.asset_host || j.group_name || '';
     const meta = [custMap[j.customer_id], host, j.assignee].filter(Boolean).join(' · ');
     const w = jobWarn(j);

@@ -13,7 +13,7 @@
 .stat-card-label { font-size:12px; color:var(--text-sub); font-weight:700; }
 
 .warranty-banner {
-  background:var(--primary); border:1px solid var(--ink); border-radius:0;
+  background:var(--signal); border:1px solid var(--ink); border-radius:0;   /* 임박 = 노랑 */
   padding:10px 14px; margin-bottom:14px;
   font-size:13px; color:#111111; font-weight:700;
 }
@@ -33,7 +33,7 @@
 .wp-seg { display:flex; flex-direction:column; gap:3px; padding:8px 12px; border:1px solid var(--ink); background:var(--surface); margin:0 -2px -2px 0; min-width:150px; }
 .wp-seg.cur { background:var(--signal); color:#111111; }
 .wp-seg.cur .wp-seg-type { background:#111111; color:var(--signal); }
-.wp-seg-type { align-self:flex-start; font-size:10px; font-weight:700; padding:1px 6px; background:var(--ink); color:var(--bg); }
+.wp-seg-type { align-self:flex-start; font-size:10px; font-weight:700; padding:1px 6px; background:var(--selected-bg); color:var(--selected-text); }
 .wp-seg-range { font-family:var(--font-mono); font-size:12px; font-weight:600; }
 .wp-seg-memo { font-size:11px; opacity:0.8; }
 .wp-seg.gap { border-style:dashed; background:var(--surface-2); color:var(--text-sub); }
@@ -132,8 +132,8 @@ function daysLeft(dateStr) {
 
 function daysBadge(days) {
   if (days === null) return '<span class="badge badge-gray">정보없음</span>';
-  if (days < 0)    return '<span class="badge badge-danger">만료됨</span>';
-  if (days <= 30)  return `<span class="badge badge-danger">${days}일</span>`;
+  if (days < 0)    return '<span class="badge badge-late">만료됨</span>';
+  if (days <= 30)  return `<span class="badge badge-soon">${days}일</span>`;
   if (days <= 90)  return `<span class="badge badge-warning">${days}일</span>`;
   return `<span class="badge badge-success">${days}일</span>`;
 }

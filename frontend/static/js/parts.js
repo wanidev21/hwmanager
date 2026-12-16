@@ -11,7 +11,7 @@ window.Parts = (() => {
   const STAGES = ['요청', '입고', '교체', '반납', '종결'];
   const STAGE_HINT = { '요청': '벤더 RMA 접수', '입고': '새 부품 받음', '교체': '현장 교체 완료', '반납': '불량 부품 발송', '종결': '처리 끝' };
   const DEFAULT_RETURN_DAYS = 10;
-  const KINDS = { used: 'Used', unused: 'Unused', doa: 'DOA' };
+  const KINDS = { used: '사용', unused: '미사용', doa: 'DOA' };
   const KIND_HINT = { used: '교체 후 불량 부품 반납', unused: '교체 안 함 — 받은 부품 미사용 반납', doa: '받은 부품 불량 — 반납 후 다시 요청' };
   const kindOf = p => KINDS[p.kind] ? p.kind : 'used';
 
@@ -62,7 +62,7 @@ window.Parts = (() => {
     return `<div class="pt-next-row">
       <span class="pt-wait">작업 완료 때 결과 입력 (교체·미사용·DOA)</span>
       <button class="pt-alt" onclick="Parts.advance('${p.id}', ${listName})" title="현장 교체 완료">교체</button>
-      <button class="pt-alt" onclick="Parts.judge('${p.id}', 'unused', ${listName})" title="${KIND_HINT.unused}">Unused</button>
+      <button class="pt-alt" onclick="Parts.judge('${p.id}', 'unused', ${listName})" title="${KIND_HINT.unused}">미사용</button>
       <button class="pt-alt" onclick="Parts.judge('${p.id}', 'doa', ${listName})" title="${KIND_HINT.doa}">DOA</button></div>`;
   }
 
@@ -115,7 +115,7 @@ window.Parts = (() => {
     if (!p || !KINDS[kind]) return;
     const msg = kind === 'doa'
       ? `'${p.name}'을(를) DOA(받은 부품 불량)로 처리할까요?\n이 부품은 반납 대상이 되고, 같은 부품을 새로 요청합니다.`
-      : `'${p.name}'을(를) 교체하지 않고 미사용(Unused) 반납할까요?`;
+      : `'${p.name}'을(를) 교체하지 않고 미사용으로 반납할까요?`;
     if (!await Dialog.confirm(msg) || FS.pcOnly('부품 판정')) return;   // 확인하는 사이 폰 폭이 됐으면 쓰지 않음
     setKind(p, kind);
     Toast.success(kind === 'doa' ? `'${p.name}' DOA — 반납 대기, 새 부품 요청 추가` : `'${p.name}' 미사용 반납 대기`);
@@ -357,7 +357,7 @@ window.Parts = (() => {
     const old = editId ? editList.find(x => x.id === editId) : null;
     // Unused·DOA는 받은 부품을 그대로 반납 — 교체 단계가 없고, 입고 전에는 판정할 수 없음
     if ($('pt-kind').value !== 'used' && (status === '교체' || status === '요청')) {
-      Toast.error('Unused·DOA는 입고·반납·종결 단계에서만 고를 수 있습니다'); $('pt-status').focus(); return;
+      Toast.error('미사용·DOA는 입고·반납·종결 단계에서만 고를 수 있습니다'); $('pt-status').focus(); return;
     }
     const dates = { ...(old?.dates || {}) };
     // 단계를 직접 바꾼 경우(또는 새로 등록)에만 날짜 남김 — 메모만 고쳤는데 예전 단계에 오늘 날짜가 생기지 않도록

@@ -23,6 +23,8 @@
 /* 장비 상세 (읽기 전용) */
 .av-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px 16px; }
 .av-item { min-width:0; }
+.av-tel { color:var(--primary-text); text-decoration:none; }
+.av-tel:hover { text-decoration:underline; }
 .av-label { font-size:10px; font-weight:600; color:var(--text-hint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
 .av-val { font-size:13px; color:var(--text); word-break:break-all; user-select:text; }
 .av-full { grid-column:1 / -1; }
@@ -52,7 +54,8 @@
 @media (max-width:768px) {   /* 폰: 구분·P/N은 설명 위아래 작은 글자로, 수량은 오른쪽 */
   .av-top .av-line { align-items:center; min-height:45px; padding:0; border-bottom:1px solid var(--border); }
   .av-top .av-line > b { display:flex; align-items:center; justify-content:space-between; }
-  .av-top .copy-btn { margin:0 -4px 0 8px; }   /* 오른쪽 끝에 한 줄로, 위아래 누르는 영역이 겹치지 않게 */
+  .av-top .copy-btn { margin:0 -4px 0 8px; }
+  .av-top .av-tel { display:inline-flex; align-items:center; min-height:44px; }   /* 담당자 번호: 한 번에 전화 */   /* 오른쪽 끝에 한 줄로, 위아래 누르는 영역이 겹치지 않게 */
   .av-parts, .av-parts tbody { display:block; }
   .av-parts thead { display:none; }
   .av-parts tr:first-child { border-top:0; }
@@ -272,11 +275,20 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 /* 펌웨어 값이 채워지면 표가 넓어져 가로 스크롤이 생김 — 수정·삭제는 늘 오른쪽에 붙여 둔다 */
 /* 폰: BMC IP는 IP 아래 작은 글자로, OS·펌웨어 열은 상세에서 */
 #asset-table .as-bmc { display:none; }
+/* 담당자 열(PC): 서버에 적은 담당자는 그대로, 비어 있어 지역 담당자를 보여 주는 줄은 이름·번호 모두 흐리게 + '지역' */
+#asset-table .as-ct { white-space:nowrap; }
+#asset-table .as-ct a { color:var(--primary-text); text-decoration:none; }
+#asset-table .as-ct a:hover { text-decoration:underline; }
+#asset-table .as-ct-group, #asset-table .as-ct-group a { color:var(--text-hint); }
+.as-ct-tag { margin-left:6px; padding:0 4px; border:1px solid var(--border); font-size:var(--fs-xs); font-weight:400; }
+#asset-table .as-ct-sub { display:none; }
+#asset-table .as-nw { white-space:nowrap; }
 @media (max-width:768px) {
+  #asset-table .as-ct-sub { display:block; }
   #asset-table .as-wide { display:none !important; }
   #asset-table .as-bmc { display:block; }
   #asset-table td { overflow-wrap:anywhere; white-space:normal; }
-  #asset-table .as-ip { white-space:nowrap; }
+  #asset-table .as-ip, #asset-table .as-sn { white-space:nowrap; }   /* IP·S/N은 중간에서 끊기면 읽기 어려움 */
 }
 .td-num { color:var(--text-hint); font-family:var(--font-mono); font-size:12px; }
 .th-sort { cursor:pointer; user-select:none; white-space:nowrap; }
@@ -392,6 +404,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
                 <th class="pc-only th-num">#</th>
                 <th class="th-sort" onclick="sortAssets('hostname')">Hostname<i class="sort-ind" data-k="hostname"></i></th>
                 <th class="th-sort" onclick="sortAssets('serial')">S/N<i class="sort-ind" data-k="serial"></i></th>
+                <th class="th-sort" onclick="sortAssets('contact')">담당자<i class="sort-ind" data-k="contact"></i></th>
                 <th class="th-sort" onclick="sortAssets('ip_address')">IP<i class="sort-ind" data-k="ip_address"></i></th>
                 <th class="th-sort" onclick="sortAssets('bmc_ip')">BMC IP<i class="sort-ind" data-k="bmc_ip"></i></th>
                 <th class="th-sort" onclick="sortAssets('os')">OS<i class="sort-ind" data-k="os"></i></th>
@@ -864,7 +877,7 @@ function renderCustomers() {
   );
   // 현장 조회용: Hostname · S/N · IP · 모델 · 위치로 장비 바로 찾기
   const hits = q ? allAssets.filter(a =>
-    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.machine_type) || has(a.location) || has(a.work_name) || has(a.facility_no)
+    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.machine_type) || has(a.location) || has(a.work_name) || has(a.contact) || has(a.facility_no)
   ).slice(0, 30) : [];
   const custName = id => (allCustomers.find(c => c.id === id) || {}).name || '-';
   const projName = id => (allProjects.find(p => p.id === id) || {}).name || '-';
@@ -993,7 +1006,8 @@ function ipNum(v) {
 
 function assetCmp(a, b) {
   const k = assetSort.key;
-  const x = (a[k] || '').trim(), y = (b[k] || '').trim();
+  const v = o => String((k === 'contact' ? igContact(o).name : o[k]) || '').trim();
+  const x = v(a), y = v(b);
   if (!x && !y) return (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true });
   if (!x) return 1;
   if (!y) return -1;
@@ -1031,13 +1045,28 @@ function renderAssets() {
   const show = k => assets.some(a => a[k]);
   const OPT = ['ip_address', 'bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
   OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) || (k === 'ip_address' && show('bmc_ip')) ? '' : 'none'; });
+  // 담당자 열 (PC): 서버마다 담당자를 적은 프로젝트에서만 (모두 지역 담당자뿐이면 지역 줄에 이미 보이므로 숨김).
+  // 서버 담당자가 빈 줄은 지역 담당자를 흐리게 + '지역' 표시. 폰은 열 대신 서버에 적은 담당자만 Hostname 아래 작은 글자로
+  const showCt = assets.some(a => a.contact || a.contact_phone);
+  document.querySelector('#asset-table .sort-ind[data-k="contact"]').closest('th').style.display = showCt ? '' : 'none';
+  const ctTd = a => {
+    if (!showCt) return '';
+    const c = igContact(a), tel = igTelHref(c.phone);
+    if (!c.name && !c.phone) return '<td class="as-wide">-</td>';
+    return `<td class="as-wide as-ct${c.own ? '' : ' as-ct-group'}"${c.own ? '' : ' title="서버 담당자가 없어 지역 담당자를 보여 줍니다"'}>${escHtml(c.name || '-')}${c.own ? '' : '<span class="as-ct-tag">지역</span>'}${tel ? `<a class="as-work" href="tel:${escHtml(tel)}" onclick="event.stopPropagation()">${escHtml(igTelText(c.phone))}</a>` : ''}</td>`;
+  };
+  const ctSub = a => {
+    const c = igContact(a);
+    return c.own ? `<span class="as-work as-ct-sub">담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : '';
+  };
   const td = (a, k) => k === 'ip_address' ? (show(k) || show('bmc_ip') ? `<td class="mono-cell as-ip">${escHtml(a[k] || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>` : '')
     : show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}">${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
-      <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}${a.work_name && a.work_name !== a.hostname ? `<span class="as-work">${escHtml(a.work_name)}</span>` : ''}${icBadge(a) ? `<span class="as-work">${escHtml(icBadge(a))}</span>` : ''}</td>
-      <td class="mono-cell">${escHtml(a.serial || '-')}</td>
+      <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}${a.work_name && a.work_name !== a.hostname ? `<span class="as-work">${escHtml(a.work_name)}</span>` : ''}${icBadge(a) ? `<span class="as-work">${escHtml(icBadge(a))}</span>` : ''}${ctSub(a)}</td>
+      <td class="mono-cell as-sn">${escHtml(a.serial || '-')}</td>
+      ${ctTd(a)}
       ${OPT.map(k => td(a, k)).join('')}
     </tr>`;
   }).join('');
@@ -1084,7 +1113,10 @@ function avInfoHtml(a) {
     ['기타', [['벤더케이스', a.vendor_case_no], ['메모', a.memo], ['등록', [a.created_by_name, FS.formatDate(a.created_at)].filter(Boolean).join(' · ')]]],
   ].map(([t, f]) => [t, f.filter(x => x[1])]).filter(([, f]) => f.length);
   const AV_COPY = ['S/N', 'IP', 'BMC IP'];   // 현장에서 터미널·BMC 웹으로 옮겨 쓰는 값은 복사 버튼
-  const line = ([l, v]) => `<div class="av-line"><span>${FS.esc(l)}</span><b>${FS.esc(v)}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</b></div>`;
+  // 담당자: 번호는 눌러서 전화. 서버 담당자가 없어 지역 담당자를 보여 줄 때는 이름 칸이 '지역 담당'
+  const ct = igContact(a), ctL = igContactLabel(ct), ctTel = igTelHref(ct.phone);
+  const ctHtml = () => `${FS.esc(ct.name)}${ctTel ? `${ct.name ? ' ' : ''}<a class="av-tel" href="tel:${FS.esc(ctTel)}">${FS.esc(igTelText(ct.phone))}</a>` : ''}`;
+  const line = ([l, v]) => `<div class="av-line"><span>${FS.esc(l)}</span><b>${l === ctL ? ctHtml() : FS.esc(v)}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</b></div>`;
   const block = ([t, f]) => `<section class="av-block"><h4>${FS.esc(t)}</h4>${f.map(line).join('')}</section>`;
   const where = `<div class="av-where">${FS.esc([c?.name, p?.name].filter(Boolean).join(' › '))}</div>`;
   const parts = `<section class="av-block"><h4>하드웨어 구성${mem ? `<small>메모리 합계 ${FS.esc(mem)}</small>` : ''}</h4>${mw ? `<div class="sb-flag">${FS.esc(mw)}</div>` : ''}${hw.length ? `<table class="av-parts">
@@ -1092,10 +1124,12 @@ function avInfoHtml(a) {
     : '<div class="av-where">입력된 부품이 없습니다</div>'}</section>`;
   if (FS.isField()) {
     // 폰(현장): 랙에서 찾고 접속하는 정보와 메모만 위에, 나머지는 접어 둠
+    // 담당자도 위로 (현장에서 바로 전화) — 접어 둔 '설치' 구역에서는 뺌
     const top = sections.filter(([t]) => t === '위치·접속'), memo = a.memo ? [['메모', a.memo]] : [];
-    const rest = sections.filter(([t]) => t !== '위치·접속').map(([t, f]) => [t, f.filter(([l]) => l !== '메모')]).filter(([, f]) => f.length);
+    const who = ct.name || ct.phone ? [[ctL, ct.name]] : [];
+    const rest = sections.filter(([t]) => t !== '위치·접속').map(([t, f]) => [t, f.filter(([l]) => l !== '메모' && l !== ctL)]).filter(([, f]) => f.length);
     const order = ['위치', 'IP', 'BMC IP', 'S/N'];   // 작업 상세와 같은 순서
-    return `<div class="av-item av-full av-top">${where}${[...(top.length ? [...top[0][1]].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])) : []), ...memo].map(line).join('') || '<div class="av-where">위치·IP·S/N 정보가 없습니다</div>'}</div>
+    return `<div class="av-item av-full av-top">${where}${[...(top.length ? [...top[0][1]].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])) : []), ...who, ...memo].map(line).join('') || '<div class="av-where">위치·IP·S/N 정보가 없습니다</div>'}</div>
       <details class="av-item av-full av-more"><summary>부품 구성·상세 정보${hw.length ? `<small>부품 ${hw.filter(r => !r.off).length}줄</small>` : ''}</summary><div class="av-more-in">${hw.length ? parts : ''}${rest.map(block).join('')}</div></details>`;
   }
   return `<div class="av-item av-full av-cols"><div>${where}${sections.map(block).join('')}</div><div>${parts}</div></div>`;

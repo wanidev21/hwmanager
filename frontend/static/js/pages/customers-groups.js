@@ -40,9 +40,9 @@ function igRender() {
       const mine = servers.filter(a => a.group_id === g.id), n = mine.length, doneN = mine.filter(a => icState(a).done).length;
       const none = allAssets.filter(a => a.project_id === p.id && a.group_id === g.id && !Object.keys(spOf(a)).length).length;
       const meta = [g.batch, `서버 ${n}${g.count ? `/${Number(g.count) || 0}` : ''}대`, g.install_date && `설치 예정 ${FS.formatDate(g.install_date)}`, none && `스펙 없는 서버 ${none}대`].filter(Boolean).map(t => `<span class="ig-nb">${FS.esc(t)}</span>`).join(' · ');
-      const tel = String(g.phone || '').replace(/[^0-9+]/g, '');
+      const tel = igTelHref(g.phone);
       return row(g.id, `<span class="ig-name">${FS.esc([g.site, g.name].filter(Boolean).join(' · ') || '(이름 없음)')}</span><span class="ig-meta">${meta}</span>${g.memo ? `<span class="ig-meta">${FS.esc(g.memo)}</span>` : ''}`,
-        `<span class="ig-contact">${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(g.phone)}</a>` : ''}</span>
+        `<span class="ig-contact">${FS.esc(g.contact || '')}${tel ? ` <a href="tel:${FS.esc(tel)}">${FS.esc(igTelText(g.phone))}</a>` : ''}</span>
         ${n ? `<button class="btn btn-sm ig-check" onclick="icOpen('${g.id}')">설치 확인 ${doneN}/${n}대</button>` : ''}`);
     }).join('') +
     (list.length && none ? row('none', '<span class="ig-name">지역 없음</span>', `<span class="ig-count">${none}대</span>`) : '');
@@ -241,8 +241,19 @@ function igMemSum(a) {
 const igMemText = m => m.after ? `${m.now || '0GB'} (컨사인먼트 포함 ${m.after})` : m.now;
 const igMemWarn = m => [m.need && '기존 메모리를 유지할지 교체할지 고르면 설치 후 합계가 계산됩니다', m.skip.length && `'${m.skip.join("', '")}'은(는) 메모리 용량을 알 수 없어 합계에서 뺐습니다 — 종류가 메모리가 맞는지 확인하세요`].filter(Boolean).join(' / ');
 // 장비 상세의 '설치' 구역 (값이 있을 때만)
+// 서버 담당자: 서버에 이름이나 번호를 적었으면 서버 값만(지역 담당자와 섞지 않음 — 다른 사람의 이름·번호가 짝지어지지 않게),
+// 둘 다 비었으면 지역 담당자. own = 서버에 직접 적은 값. 서버 목록 담당자 열·장비 상세 공용
+function igContact(a) {
+  if (a.contact || a.contact_phone) return { name: a.contact || '', phone: a.contact_phone || '', own: true };
+  const g = igOf(a);
+  return { name: (g && g.contact) || '', phone: (g && g.phone) || '', own: false };
+}
+// 전화번호 표시: 숫자만 저장된 예전 값도 하이픈 붙여 보여 줌(저장값은 그대로)
+const igTelText = v => (typeof imeTel === 'function' ? imeTel(String(v || '')) : String(v || ''));
+const igTelHref = v => String(v || '').replace(/[^0-9+]/g, '');
+const igContactLabel = c => c.own ? '담당자' : '지역 담당';
 function igDetailPairs(a) {
-  const g = igOf(a), mem = igMemCheck(a);
-  return [['지역', g && igLabel(g)], ['업무명', a.work_name], ['담당자', [a.contact || (g && g.contact), a.contact_phone || (!a.contact && g && g.phone) || ''].filter(Boolean).join(' ')],
+  const g = igOf(a), mem = igMemCheck(a), ct = igContact(a);
+  return [['지역', g && igLabel(g)], ['업무명', a.work_name], [igContactLabel(ct), [ct.name, igTelText(ct.phone)].filter(Boolean).join(' ')],
     ['컨사인먼트', igConsignText(a)], ['메모리 구성', mem && mem.text], ['지역 메모', g && g.memo]].filter(x => x[1]);
 }

@@ -12,12 +12,12 @@ function exportAssetsXlsx() {
     (cust(a.customer_id).name || '').localeCompare(cust(b.customer_id).name || '') ||
     (proj(a.project_id).name || '').localeCompare(proj(b.project_id).name || '') ||
     (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }));
-  const assetRows = [['고객사', '프로젝트', 'Hostname', '장비유형', '모델명', 'M/T', 'S/N', 'IP', 'BMC IP', '위치', 'OS',
+  const assetRows = [['고객사', '프로젝트', 'Hostname', '장비유형', '모델명', 'M/T', 'S/N', 'IP', 'BMC IP', '위치', '업무명', '담당자', '담당자 연락처', 'OS',
                       ...SP_FLAT.map(([, l]) => l), 'BIOS', 'BMC', 'RAID', '드라이버', '설치일', '워런티 만료', '벤더케이스', '메모'],
     ...assets.map(a => {
       const p = proj(a.project_id);
       const hw = spToFlat(a);
-      return [cust(a.customer_id).name || '', p.name || '', a.hostname, a.device_type, a.model, a.machine_type, a.serial, a.ip_address, a.bmc_ip, a.location, a.os,
+      return [cust(a.customer_id).name || '', p.name || '', a.hostname, a.device_type, a.model, a.machine_type, a.serial, a.ip_address, a.bmc_ip, a.location, a.work_name, a.contact, a.contact_phone, a.os,
               ...SP_FLAT.map(([k]) => hw[k]), a.bios_version, a.bmc_version, a.raid_version, a.driver_version,
               ymd(a.install_date), ymd(p.warranty_expire), a.vendor_case_no, a.memo].map(v => v ?? '');
     })];

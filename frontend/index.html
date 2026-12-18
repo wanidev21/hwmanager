@@ -325,6 +325,7 @@
 
       currentPage = page;
       document.body.dataset.page = page;   // 폰 '+ 장애' 버튼 표시 화면 (app.css .fab)
+      window.hwFabShow?.();                // 화면을 옮기면 현장 메모 버튼은 다시 보임
       window.pageViewState = null;   // 이 화면이 정의하지 않으면 이전 화면 것이 남지 않도록 (스냅샷 저장 뒤)
 
       document.querySelectorAll('.nav-item, .tab-item').forEach(el => {
@@ -972,6 +973,20 @@
       else Toast.warn('연결되면 올라갑니다 — 이 브라우저는 기기 보관이 꺼져 있어, 올라가기 전에 앱을 닫으면 사라질 수 있습니다', 6000);
     }
     document.getElementById('fab-incident').addEventListener('click', () => window.hwFieldNote());
+    // 현장 메모 버튼: 목록을 아래로 내리는 동안 숨기고, 위로 올리거나 맨 위·맨 아래에 닿으면 다시 보임 (줄을 가리지 않게)
+    {
+      const fab = document.getElementById('fab-incident'), lastY = new WeakMap();
+      window.hwFabShow = () => fab.classList.remove('fab-away');
+      document.addEventListener('scroll', e => {
+        const t = e.target === document ? document.scrollingElement : e.target;
+        if (!t || !t.closest || t.closest('.modal-overlay, .qi-results, .gs-results')) return;   // 창 안 목록은 무관
+        const y = t.scrollTop, prev = lastY.has(t) ? lastY.get(t) : y;
+        lastY.set(t, y);
+        const atEnd = t.scrollHeight - t.clientHeight - y < 24;
+        if (y < 40 || atEnd || y < prev - 8) fab.classList.remove('fab-away');
+        else if (y > prev + 8) fab.classList.add('fab-away');
+      }, { capture: true, passive: true });
+    }
     qiInput.addEventListener('input', _qiRender);
     qiText.addEventListener('input', _qiDraftSave);
     document.getElementById('qi-results').addEventListener('click', e => {

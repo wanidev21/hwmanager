@@ -1294,6 +1294,9 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
     -webkit-tap-highlight-color:transparent;
   }
   body[data-page="overview"] .fab:active, body[data-page="customers"] .fab:active, body[data-page="tickets"] .fab:active, body[data-page="jobs"] .fab:active { transform:translate(2px,2px); box-shadow:none; }
+  /* 목록을 아래로 내리는 동안은 숨김(장비 목록 등 가려지던 줄), 위로 올리거나 맨 위·맨 아래면 다시 보임 (index.html) */
+  .fab { transition:transform .18s ease, opacity .18s ease; }
+  .fab.fab-away { transform:translateY(calc(100% + 96px)); opacity:0; pointer-events:none; }
   /* 마지막 목록이 하단 탭·현장 메모 버튼(위 끝 128px)에 가리지 않도록 — FAB가 실제로 보이는 상태에서만 142px */
   body[data-page="overview"] .content,
   body[data-page="customers"] .content,

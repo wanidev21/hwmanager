@@ -348,6 +348,10 @@ window.FS = {
   async remove(collection, id) {
     await _track(_db.collection(collection).doc(id).delete());
   },
+  // 기다리지 않는 삭제 (오프라인에서도 화면이 멈추지 않게). Promise: 서버가 받으면 true, 거절되면 false(토스트)
+  removeNow(collection, id) {
+    return _track(_db.collection(collection).doc(id).delete()).then(() => true, e => { _writeFailed(e); return false; });
+  },
 
   // 저장 대기 상태 (헤더 배지용)
   // pendingCount: 이 화면에서 FS 함수로 보낸 쓰기 중 미확인 건수

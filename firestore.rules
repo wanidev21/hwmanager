@@ -57,6 +57,23 @@ service cloud.firestore {
         && id == request.auth.uid + '_' + d.date
         && d.memo is string && d.memo.size() <= 5000;
     }
+    // 업무일지 메모 기록 (2026-12-18 개정): 남길 때마다 한 건. 고칠 때는 글만 (날짜·쓴 시각·소유자 그대로)
+    function worklogNoteOk() {
+      let d = request.resource.data;
+      return ownsIncoming()
+        && d.keys().hasOnly(['user_id', 'date', 'text', 'at', 'created_at', 'updated_at'])
+        && d.date is string && d.date.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 5000
+        && d.at is timestamp
+        && (!('created_at' in d) || d.created_at is timestamp)
+        && (!('updated_at' in d) || d.updated_at is timestamp);
+    }
+    match /worklog_notes/{id} {
+      allow read, delete: if ownsExisting();
+      allow create: if worklogNoteOk();
+      allow update: if ownsExisting() && worklogNoteOk()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updated_at']);   // 글만 (날짜·쓴 시각·소유자 그대로)
+    }
     match /worklogs/{id} { allow read, delete: if ownsExisting(); allow create: if worklogOk(id); allow update: if ownsExisting() && worklogOk(id); }
 
     // ── 공용 업무 데이터 (허용 계정 모두 읽기/쓰기) ──

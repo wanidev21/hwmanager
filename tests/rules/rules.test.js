@@ -39,6 +39,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'audit_logs/a1'), { action: '등록', by: 'u-member' });
     await setDoc(doc(db, 'parts/p1'), { name: 'GPU', status: '요청' });
     await setDoc(doc(db, 'worklogs/u-member_2026-12-18'), { user_id: 'u-member', date: '2026-12-18', memo: '오늘' });
+    await setDoc(doc(db, 'worklog_notes/n1'), { user_id: 'u-member', date: '2026-12-18', text: '메모', at: new Date() });
   });
 });
 
@@ -172,4 +173,33 @@ test('업무일지 메모: 앱이 쓰는 merge 저장의 생성·수정 경계',
     await assertFails(getDoc(doc(db, 'worklogs/u-member_2026-12-18')));
   }
   await assertSucceeds(deleteDoc(doc(member(), 'worklogs/u-member_2026-12-24')));
+});
+
+test('업무일지 메모 기록(worklog_notes): 본인만, 날짜·글·시각 형식, 날짜는 바꿀 수 없음', async () => {
+  const set = (db, id, d) => setDoc(doc(db, 'worklog_notes/' + id), d, { merge: true });
+  const ok = { user_id: 'u-member', date: '2026-12-18', text: '남긴 메모', at: new Date(), updated_at: serverTimestamp() };
+  await assertSucceeds(set(member(), 'n2', ok));
+  await assertSucceeds(getDoc(doc(member(), 'worklog_notes/n1')));
+  await assertFails(getDoc(doc(member2(), 'worklog_notes/n1')));
+  await assertSucceeds(getDocs(query(collection(member(), 'worklog_notes'), where('user_id', '==', 'u-member'))));
+  await assertFails(getDocs(collection(member(), 'worklog_notes')));
+  // 남의 이름·남의 기록
+  await assertFails(set(member2(), 'n3', ok));
+  await assertFails(set(member2(), 'n1', { text: '덮어쓰기' }));
+  await assertFails(deleteDoc(doc(member2(), 'worklog_notes/n1')));
+  // 형식
+  await assertFails(set(member(), 'n4', { ...ok, text: '' }));
+  await assertFails(set(member(), 'n5', { ...ok, text: 'x'.repeat(5001) }));
+  await assertFails(set(member(), 'n6', { ...ok, date: '2026-13-01' }));
+  await assertFails(set(member(), 'n7', { ...ok, at: 'now' }));
+  await assertFails(set(member(), 'n8', { ...ok, extra: 'x' }));
+  await assertFails(set(member(), 'n9', { user_id: 'u-member', date: '2026-12-18', text: 'at 없음' }));
+  // 고치기: 글만, 날짜·소유자는 그대로
+  await assertSucceeds(set(member(), 'n1', { text: '고친 메모', updated_at: serverTimestamp() }));
+  await assertFails(set(member(), 'n1', { date: '2026-12-17' }));
+  await assertFails(set(member(), 'n1', { user_id: 'u-member2' }));
+  await assertFails(set(member(), 'n1', { at: new Date(2020, 0, 1) }));   // 쓴 시각은 고칠 수 없음
+  await assertFails(set(member2(), 'n1', { user_id: 'u-member2', text: '가로채기' }));   // 남의 메모를 내 것으로
+  await assertSucceeds(deleteDoc(doc(member(), 'worklog_notes/n1')));
+  for (const db of [anon(), stranger(), unverified()]) await assertFails(getDoc(doc(db, 'worklog_notes/n2')));
 });

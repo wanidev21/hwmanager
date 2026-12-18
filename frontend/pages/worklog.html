@@ -1,4 +1,4 @@
-<!-- 업무일지 (개인, PC 전용, 2026-12-18): 그날 내가 한 일을 기존 기록에서 모아 보고, 하루 메모 한 칸만 직접 씀.
+<!-- 업무일지 (개인, PC 전용, 2026-12-18): 그날 내가 한 일을 기존 기록에서 모아 보고, 메모를 남김(남길 때마다 한 건씩 목록에 쌓임).
      모으는 곳: 장애 진행 기록(모든 티켓의 logs, by == 나 — 컬렉션 그룹) + 변경 이력(audit_logs, by == 나).
      같은 일이 양쪽에 남는 경우(작업 완료·부품 단계·정리 칸 저장)는 내용이 자세한 진행 기록 쪽만 보임 -->
 <style>
@@ -25,15 +25,23 @@
   .wl-memo { padding:14px 16px; border-bottom:1px solid var(--border); }
   .wl-memo label { display:flex; justify-content:space-between; font-size:var(--fs-sm); font-weight:700; color:var(--text-sub); margin-bottom:6px; }
   .wl-memo label span { font-weight:400; color:var(--text-hint); }
+  .wl-memo-bar { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:8px; font-size:var(--fs-xs); color:var(--text-hint); }
+  .wl-item.memo { border-left:3px solid var(--ink); padding-left:13px; }
+  .wl-item.memo .wl-text { margin-top:0; }
+  .wl-acts { display:flex; gap:4px; justify-self:end; align-self:start; }
+  .wl-acts button { border:none; background:none; padding:2px 4px; color:var(--text-sub); font:inherit; font-size:var(--fs-xs); cursor:pointer; text-decoration:underline; }
+  .wl-acts button:hover { color:var(--text); }
+  .wl-edit textarea { width:100%; min-height:72px; resize:vertical; }
+  .wl-edit .wl-memo-bar { margin-top:6px; }
   .wl-retry { border:none; background:none; padding:0; margin-left:6px; color:var(--primary-text); font:inherit; text-decoration:underline; cursor:pointer; }
   .wl-memo textarea { width:100%; min-height:96px; resize:vertical; }
   .wl-filter { padding:8px 16px; font-size:var(--fs-sm); color:var(--text-sub); background:var(--surface-2); border-bottom:1px solid var(--border); }
   .wl-filter button { border:none; background:none; padding:0; margin-left:6px; color:var(--primary-text); font:inherit; text-decoration:underline; cursor:pointer; }
-  .wl-item { display:grid; grid-template-columns:52px 110px minmax(0,1fr) 14px; gap:10px; padding:10px 16px; border-bottom:1px solid var(--border); }
+  .wl-item { display:grid; grid-template-columns:52px 110px minmax(0,1fr) auto; gap:10px; padding:10px 16px; border-bottom:1px solid var(--border); }
   .wl-item:last-child { border-bottom:none; }
   .wl-item.link { cursor:pointer; }
   .wl-item.link:hover { background:var(--surface-2); }
-  .wl-item.link::after { content:'›'; color:var(--text-hint); font-size:var(--fs-lg); line-height:1; }   /* 누르면 열리는 줄 */
+  .wl-go { color:var(--text-hint); font-size:var(--fs-lg); line-height:1; }   /* 누르면 열리는 줄 */
   .wl-item:not(.link) .wl-title { color:var(--text-sub); }
   .wl-time { font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--text-sub); padding-top:1px; }
   .wl-kind { align-self:start; justify-self:start; max-width:100%; overflow:hidden; text-overflow:ellipsis; font-size:var(--fs-xs); font-weight:600; padding:1px 6px; border:1px solid var(--border); background:var(--surface-2); color:var(--text-sub); white-space:nowrap; }
@@ -57,8 +65,10 @@
       <button class="btn btn-sm" onclick="wlPick(FS.localDate())">오늘</button>
     </div>
     <div class="wl-memo">
-      <label for="wl-memo">하루 메모 <span id="wl-saved"></span></label>
-      <textarea class="form-textarea" id="wl-memo" maxlength="5000" disabled placeholder="오늘 배운 것, 내일 할 일, 찜찜했던 것 — 나만 봅니다" oninput="wlMemoInput()"></textarea>
+      <label for="wl-memo">메모 <span id="wl-saved"></span></label>
+      <textarea class="form-textarea" id="wl-memo" maxlength="5000" disabled placeholder="한 일, 확인할 것, 다음에 할 일" oninput="wlMemoInput()"
+        onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();wlAdd();}"></textarea>
+      <div class="wl-memo-bar"><span>Ctrl+Enter</span><button class="btn btn-primary btn-sm" id="wl-add" onclick="wlAdd()" disabled>남기기</button></div>
     </div>
     <div id="wl-filter" class="wl-filter" style="display:none;"></div>
     <div id="wl-list"><span class="list-loading" role="status">불러오는 중…</span></div>
@@ -69,52 +79,40 @@
 FS.requireAuth();
 
 let wlLoaded = false;
-let wlItems = [];        // 내가 한 일 [{at: Date, date, kind, title, sub, text, link}]
-let wlMemos = {};        // 날짜 → 저장된 메모
+let wlItems = [];        // 그날 한 일 + 남긴 메모 [{at: Date, date, kind, title, sub, text, link, memo}]
 let wlDate = FS.localDate();
-let wlTimer = null;      // 메모 자동 저장 대기
-let wlDirty = false;     // 저장 전 입력이 있는지
 let wlLinks = [];        // 지금 보이는 줄의 이동할 곳
-let wlFail = { memo: false, logs: false };   // 읽기 실패 (빈 목록과 구분 — 메모 칸을 잠그고 '기록 없음'이라고 하지 않음)
-let wlServerSeen = false;   // 메모 목록을 서버에서 한 번이라도 확인했는지 (오프라인 첫 실행의 빈 캐시를 '메모 없음'으로 믿지 않게)
-let wlKnown = new Set();    // 메모 문서가 있는 날짜 (캐시에 있으면 그 날은 오프라인에서도 이어서 씀)
-let wlLockMsg = false;      // 메모 칸 옆 글이 잠금 안내인지
-let wlPending = new Set();  // 서버 응답을 기다리는 저장의 날짜 (그동안은 보관한 글을 지우지 않음)
+let wlMemoRows = [];     // 지금 보이는 줄의 메모 정보 (수정·삭제)
+let wlFail = { memo: false, logs: false };   // 읽기 실패 (빈 목록과 구분 — '기록 없음'이라고 하지 않음)
+let wlEdit = null;       // 고치는 중인 메모 { key, text, orig, date }
 const WL_DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const WL_MAX = 5000;     // 규칙과 같은 한도
 
 function init() {
-  wlLoaded = false; wlDirty = false; clearTimeout(wlTimer);
-  wlFail = { memo: false, logs: false }; wlServerSeen = false; wlKnown = new Set(); wlLockMsg = false;
-  document.getElementById('wl-memo').disabled = true;   // 저장된 메모가 오기 전에 쓰면 덮어쓰게 되므로
+  wlLoaded = false; wlEdit = null;
+  wlFail = { memo: false, logs: false };
+  document.getElementById('wl-memo').disabled = true;
   wlDate = FS.localDate();
   const f = window.hwPageFilter && window.hwPageFilter.page === 'worklog' ? window.hwPageFilter : null;
   if (f) { if (f.date) wlDate = f.date; document.getElementById('wl-q').value = f.q || ''; window.hwPageFilter = null; }
-  // 이동하기 전에 쓰던 메모는 바로 저장 (자동 저장 대기 중이어도 잃지 않게)
-  window.beforePageLeave = async () => { wlMemoFlush(); return true; };
-  // 탭을 닫거나 다른 앱으로 갈 때도 (한 번만 등록, 업무일지 화면일 때만)
-  if (!window._wlHideHooked) {
-    window._wlHideHooked = true;
-    const flush = () => { if (currentPage === 'worklog' && typeof wlMemoFlush === 'function') wlMemoFlush(); };
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-    window.addEventListener('pagehide', flush);
-  }
-  wlHead();   // 데이터가 오기 전에도 날짜 제목은 보이게
+  // 남기기 전에 쓰던 글은 이 기기에 날짜별로 보관되므로 화면을 떠나도 그대로. 고치던 메모만 확인
+  window.beforePageLeave = async () => !wlEditDirty()
+    || await Dialog.confirm('고치던 메모가 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
+  wlHead();
+  wlInputLoad();
   const uid = FS.getCurrentUser().uid;
   FS.watch([
     ['logs', [['by', '==', uid]], { group: true }],
     ['audit_logs', [['by', '==', uid]]],
-    ['worklogs', [['user_id', '==', uid]], { meta: true }],
+    ['worklog_notes', [['user_id', '==', uid]]],
+    ['worklogs', [['user_id', '==', uid]]],      // 예전 하루 메모 (한 칸 방식, 2026-12-18 개정 전)
     ['tickets'], ['jobs'], ['parts'], ['customers'],
-  ], ([logs, audits, memos, tickets, jobs, parts, custs]) => {
-    if (!wlLoaded && !wlDirty) document.getElementById('wl-memo').value = '';   // 아래 wlRender가 저장된 메모로 채움
-    // 구독이 실패하면(처음이든 나중이든) 메모는 잠금 — 쓰던 글은 칸과 이 기기에 남김
-    wlFail = { memo: !!memos.failed, logs: !!(logs.failed || audits.failed) };
-    if (!memos.failed && memos.fromCache === false) wlServerSeen = true;
+  ], ([logs, audits, notes, olds, tickets, jobs, parts, custs]) => {
+    wlFail = { memo: !!(notes.failed || olds.failed), logs: !!(logs.failed || audits.failed) };
+    if (!wlLoaded) document.getElementById('wl-memo').disabled = false;   // 남기기는 덮어쓰지 않으므로 읽기 실패여도 씀
     wlLoaded = true;
-    wlMemos = {}; wlKnown = new Set();
-    memos.forEach(m => { if (m.date) { wlMemos[m.date] = m.memo || ''; wlKnown.add(m.date); } });
-    wlItems = wlBuild(logs, audits, tickets, jobs, parts, custs);
+    wlAddState();   // 이 기기에 보관돼 있던 쓰던 글도 바로 남길 수 있게
+    wlItems = wlBuild(logs, audits, tickets, jobs, parts, custs).concat(wlMemoItems(notes, olds));
     wlRender();
   });
 }
@@ -147,7 +145,6 @@ function wlBuild(logs, audits, tickets, jobs, parts, custs) {
   audits.forEach(a => {
     const at = wlTime(a.at) || wlTime(a.created_at);
     if (!at) return;
-    // 장애에 딸린 수정(정리 칸·연결 작업 완료·연결 부품 단계)은 같은 때(2분 안) 남은 진행 기록이 있으면 그쪽만
     const tid = a.entity === '티켓' ? a.entity_id : a.entity === '작업' ? jobTk[a.entity_id] : a.entity === '부품' ? partTk[a.entity_id] : '';
     // 종류가 맞는 자동 기록만 대응: 작업 수정 ↔ '작업' 기록, 부품 수정 ↔ '부품' 기록, 장애 수정 ↔ 그 밖의 자동 기록(정리 칸·상태)
     const same = x => a.entity === '작업' ? x.type === '작업' : a.entity === '부품' ? x.type === '부품' : x.type !== '작업' && x.type !== '부품';
@@ -157,7 +154,17 @@ function wlBuild(logs, audits, tickets, jobs, parts, custs) {
         ? LINK[a.entity](a.entity_id) : null });
   });
   items.forEach(x => { x.date = FS.localDate(x.at); });
-  return items.sort((a, b) => b.at - a.at);
+  return items;
+}
+// 남긴 메모 → 줄. 날짜는 남길 때 고른 날(쓴 시각과 다를 수 있음), 시각은 쓴 시각
+function wlMemoItems(notes, olds) {
+  const items = notes.filter(n => n.date && n.text).map(n => ({
+    at: wlTime(n.at) || wlTime(n.created_at) || new Date(n.date + 'T00:00:00'), date: n.date, kind: '메모', title: '', sub: '', text: n.text,
+    memo: { col: 'worklog_notes', id: n.id } }));
+  olds.filter(o => o.date && o.memo).forEach(o => items.push({
+    at: wlTime(o.updated_at) || new Date(o.date + 'T00:00:00'), date: o.date, kind: '메모', title: '', sub: '', text: o.memo,
+    memo: { col: 'worklogs', id: o.id } }));
+  return items;
 }
 
 function wlQ() { return (document.getElementById('wl-q').value || '').trim().toLowerCase(); }
@@ -173,6 +180,7 @@ function wlMark(v, q) {
 function wlSet(el, html) { if (el._wlHtml !== html) { el._wlHtml = html; el.innerHTML = html; } }
 const wlFmt = d => d.replace(/-/g, '.');
 function wlDow(d) { return WL_DOW[new Date(d + 'T00:00:00').getDay()]; }
+const wlHM = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 function wlRender() {
   if (!wlLoaded) { wlHead(); return; }
@@ -180,22 +188,18 @@ function wlRender() {
   // 날짜 목록: 기록이나 메모가 있는 날 + 오늘 + 지금 보는 날
   const byDay = {};
   wlItems.forEach(x => { (byDay[x.date] = byDay[x.date] || []).push(x); });
-  const days = new Set([...Object.keys(byDay), ...Object.keys(wlMemos).filter(d => wlMemos[d]), today, wlDate]);
+  const days = new Set([...Object.keys(byDay), today, wlDate]);
   let list = [...days].sort().reverse().map(d => {
-    const all = byDay[d] || [], memo = wlMemos[d] || '';
-    const hits = q ? all.filter(x => wlHit(x, q)).length + (memo.toLowerCase().includes(q) ? 1 : 0) : all.length;
-    return { d, all, memo, hits };
+    const all = byDay[d] || [];
+    const memos = all.filter(x => x.memo).sort((a, b) => b.at - a.at);
+    return { d, all, memo: memos[0] ? memos[0].text : '', n: all.length, hits: q ? all.filter(x => wlHit(x, q)).length : all.length };
   });
   if (q) list = list.filter(x => x.hits);
-  // 검색했는데 보던 날에 맞는 것이 없으면 맞는 가장 최근 날로 (쓰던 메모가 있으면 그대로)
-  if (q && list.length && !list.some(x => x.d === wlDate) && !wlDirty) {
-    wlDate = list[0].d;
-    document.getElementById('wl-memo').value = wlMemos[wlDate] || '';
-    document.getElementById('wl-saved').textContent = ''; wlLockMsg = false;
-  }
+  // 검색했는데 보던 날에 맞는 것이 없으면 맞는 가장 최근 날로 (고치는 중이면 그대로)
+  if (q && list.length && !list.some(x => x.d === wlDate) && !wlEdit) wlGo(list[0].d);
   wlSet(document.getElementById('wl-days'), list.length ? list.map(x => `<button type="button" class="wl-day${x.d === wlDate ? ' on' : ''}" onclick="wlPick('${x.d}')">
       <span class="wl-day-top"><span class="wl-day-date">${wlFmt(x.d)}<small>${wlDow(x.d)}${x.d === today ? ' · 오늘' : ''}</small></span>
-      <span class="wl-day-n">${q ? `찾음 ${x.hits}` : x.all.length ? `기록 ${x.all.length}` : ''}</span></span>
+      <span class="wl-day-n">${q ? `찾음 ${x.hits}` : x.n ? `기록 ${x.n}` : ''}</span></span>
       ${x.memo ? `<span class="wl-day-memo">${wlMark(x.memo.split('\n')[0], q)}</span>` : ''}
     </button>`).join('') : '<div class="wl-none">찾는 기록이 없습니다</div>');
   wlRenderDay(byDay[wlDate] || [], q);
@@ -205,43 +209,60 @@ function wlHead() {
   document.getElementById('wl-title').innerHTML = `${wlFmt(wlDate)} (${wlDow(wlDate)})<small>${wlDate === FS.localDate() ? '오늘' : ''}</small>`;
   document.getElementById('wl-next').disabled = wlDate >= FS.localDate();
 }
+const wlKey = m => m.col + '/' + m.id;
 function wlRenderDay(all, q) {
   wlHead();
-  // 메모: 쓰는 중이면 덮어쓰지 않음 (다른 기기 저장·실시간 갱신이 입력을 지우지 않게)
-  const ta = document.getElementById('wl-memo');
-  if (!wlDirty && document.activeElement !== ta) {
-    ta.value = wlMemos[wlDate] || '';
-    // 서버가 거절해 저장 못 한 메모가 이 기기에 남아 있으면 되살림 (같으면 이미 저장된 것이라 지움)
-    const d = wlDraft(wlDate);
-    if (d && d.memo === ta.value) { if (!wlPending.has(wlDate)) wlDraftDrop(wlDate, d.memo); }   // 지난 방문에서 보낸 뒤 이미 저장된 것
-    else if (d && wlEditable()) {
-      ta.value = d.memo; wlDirty = true; wlLockMsg = false;
-      document.getElementById('wl-saved').textContent = '저장하지 못한 메모를 되살렸습니다 — 이어서 쓰면 다시 저장합니다';
-    }
+  wlEditSync();   // 다시 그려도 고치던 글 유지 (그 메모의 편집 칸일 때만 읽음)
+  // 고치는 중인 메모가 그사이 다른 곳에서 지워졌으면, 고치던 글은 입력 칸으로 옮겨 남길 수 있게
+  if (wlEdit && !all.some(x => x.memo && wlKey(x.memo) === wlEdit.key)) {
+    const e = wlEdit; wlEdit = null;
+    if (e.text.trim() && e.text !== e.orig) wlRescue(FS.getCurrentUser()?.uid, e.date, e.text, '고치던 메모가 다른 곳에서 삭제되어 고친 글을 입력 칸으로 옮겼습니다');
   }
-  wlMemoState();
-  const items = q ? all.filter(x => wlHit(x, q)) : all;
+  const items = q ? all.filter(x => wlHit(x, q) || (wlEdit && x.memo && wlKey(x.memo) === wlEdit.key)) : all;
   const fl = document.getElementById('wl-filter');
   fl.style.display = q && items.length !== all.length ? '' : 'none';
   wlSet(fl, `'${FS.esc(q)}'와(과) 맞는 ${items.length}건만 보는 중 (이날 기록 ${all.length}건)<button type="button" onclick="document.getElementById('wl-q').value='';wlRender()">전체 보기</button>`);
   const list = [...items].sort((a, b) => a.at - b.at);   // 하루 안에서는 아침부터
   wlLinks = list.map(x => x.link);
-  wlSet(document.getElementById('wl-list'), list.length ? list.map((x, i) => `
+  wlMemoRows = list.map(x => x.memo || null);
+  const box = document.getElementById('wl-list');
+  wlSet(box, list.length ? list.map((x, i) => {
+    if (x.memo && wlEdit && wlKey(x.memo) === wlEdit.key) return `
+    <div class="wl-item memo wl-edit">
+      <span class="wl-time">${wlHM(x.at)}</span><span class="wl-kind">메모</span>
+      <div><textarea class="form-textarea" id="wl-edit-text" data-key="${FS.esc(wlEdit.key)}" maxlength="5000" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();wlEditSave();}if(event.key==='Escape')wlEditCancel();">${FS.esc(wlEdit.text)}</textarea>
+        <div class="wl-memo-bar"><button class="btn btn-sm" onclick="wlEditCancel()">취소</button><button class="btn btn-primary btn-sm" onclick="wlEditSave()">저장</button></div></div>
+      <span></span>
+    </div>`;
+    if (x.memo) return `
+    <div class="wl-item memo">
+      <span class="wl-time">${wlHM(x.at)}</span><span class="wl-kind">메모</span>
+      <div class="wl-text">${wlMark(x.text, q)}</div>
+      <span class="wl-acts"><button type="button" onclick="wlEditStart(${i})">수정</button><button type="button" onclick="wlDel(${i})">삭제</button></span>
+    </div>`;
+    return `
     <div class="wl-item${x.link ? ' link' : ''}"${x.link ? ` onclick="wlOpen(${i})" title="열기"` : ''}>
-      <span class="wl-time">${String(x.at.getHours()).padStart(2, '0')}:${String(x.at.getMinutes()).padStart(2, '0')}</span>
+      <span class="wl-time">${wlHM(x.at)}</span>
       <span class="wl-kind">${FS.esc(x.kind)}</span>
       <div><div class="wl-title">${wlMark(x.title, q)}${x.sub ? `<span class="wl-sub">${wlMark(x.sub, q)}</span>` : ''}</div>
         ${x.text ? `<div class="wl-text">${wlMark(x.text, q)}</div>` : ''}</div>
-    </div>`).join('')
-    : `<div class="wl-none">${all.length ? '이날 기록 중 맞는 것이 없습니다' : wlFail.logs ? '기록을 불러오지 못했습니다 <button type="button" class="wl-retry" onclick="loadPage(\'worklog\', { force: true })">다시 불러오기</button>' : '이날 앱에 남긴 기록이 없습니다'}</div>`);
+      <span class="wl-go">${x.link ? '›' : ''}</span>
+    </div>`; }).join('')
+    : `<div class="wl-none">${all.length ? '이날 기록 중 맞는 것이 없습니다' : wlFail.logs ? '기록을 불러오지 못했습니다 <button type="button" class="wl-retry" onclick="loadPage(\'worklog\', { force: true })">다시 불러오기</button>' : '이날 남긴 기록이 없습니다'}</div>`);
+  const lab = document.getElementById('wl-saved');
+  if (wlFail.memo && !lab.textContent) lab.innerHTML = '남긴 메모를 불러오지 못했습니다 <button type="button" class="wl-retry" onclick="loadPage(\'worklog\', { force: true })">다시 불러오기</button>';
 }
 
-function wlPick(d) {
+// 날짜 바꾸기 (쓰던 글은 날짜별로 이 기기에 보관돼 있으므로 그 날 것을 꺼냄)
+function wlGo(d) {
+  wlDate = d; wlEdit = null;
+  wlInputLoad();
+  document.getElementById('wl-saved').textContent = '';
+}
+async function wlPick(d) {
   if (d === wlDate) return;
-  wlMemoFlush();   // 보던 날 메모는 저장하고 넘어감
-  wlDate = d;
-  document.getElementById('wl-memo').value = wlMemos[d] || '';
-  document.getElementById('wl-saved').textContent = ''; wlLockMsg = false;
+  if (wlEditDirty() && !(await Dialog.confirm('고치던 메모가 있습니다.\n저장하지 않고 다른 날로 가시겠습니까?', true))) return;
+  wlGo(d);
   wlRender();
   const on = document.querySelector('.wl-day.on');
   if (on) FS.scrollWithin(document.getElementById('wl-days'), on);
@@ -254,64 +275,108 @@ function wlStep(n) {
 function wlOpen(i) {
   const l = wlLinks[i];
   if (!l) return;
-  wlMemoFlush();
   window.hwPageFilter = { ...l };
   loadPage(l.page, { force: true });
 }
 
-// 하루 메모 자동 저장: 멈추고 1.5초 뒤, 날짜를 바꾸거나 줄을 눌러 이동할 때, 화면·탭을 떠날 때
-function wlMemoInput() {
-  if (!wlEditable()) return;
-  if (FS.pcOnly('업무일지 메모')) return;
-  wlDirty = true;
-  const v = document.getElementById('wl-memo').value;
-  document.getElementById('wl-saved').textContent = v.length >= WL_MAX ? `${WL_MAX}자까지 쓸 수 있습니다` : '쓰는 중…';
-  clearTimeout(wlTimer);
-  wlTimer = setTimeout(wlMemoFlush, 1500);
+// ── 메모 남기기 ── 쓰던 글은 날짜별로 이 기기에 보관 (hw-draft: 규칙 — 7일, 수동 로그아웃 때 지움)
+const wlInKey = (d, uid = FS.getCurrentUser()?.uid || '') => `hw-draft:${uid}:worklog-input:${d}`;
+function wlInputLoad() {
+  let v = '';
+  try { v = (JSON.parse(localStorage.getItem(wlInKey(wlDate)) || 'null') || {}).text || ''; } catch (e) {}
+  document.getElementById('wl-memo').value = v;
+  wlAddState();
 }
-// PC에서 쓰던 것은 그사이 창이 좁아져도 저장 (막는 것은 새로 쓰기 시작할 때 — wlMemoInput)
-function wlMemoFlush() {
-  clearTimeout(wlTimer);
-  if (!wlDirty || !wlEditable()) return;   // 잠긴 동안은 보내지 않음 (쓰던 글은 wlMemoState가 이 기기에 보관)
-  const ta = document.getElementById('wl-memo'), u = FS.getCurrentUser();
-  if (!ta || !u) return;   // 화면이 바뀌었거나 로그아웃
-  const memo = ta.value.slice(0, WL_MAX), date = wlDate, uid = u.uid;
-  wlDirty = false;
-  if ((wlMemos[date] || '') === memo) { document.getElementById('wl-saved').textContent = ''; return; }
-  wlMemos[date] = memo;   // 목록에 바로 반영 (스냅샷이 덮어씀)
-  const label = document.getElementById('wl-saved');
-  label.textContent = navigator.onLine ? '저장 중…' : '이 기기에 보관 — 연결되면 저장됩니다';
-  wlDraftKeep(date, memo);   // 서버가 받을 때까지 이 기기에도 (거절되면 그 날을 열 때 되살림)
-  wlPending.add(date);
-  FS.setNow('worklogs', `${uid}_${date}`, { user_id: uid, date, memo }).then(ok => {
-    wlPending.delete(date);
-    if (ok) wlDraftDrop(date, memo);
-    if (currentPage !== 'worklog' || wlDate !== date || wlDirty) return;
-    if (ok) { const n = new Date(); label.textContent = `저장됨 ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; }
-    else { wlDirty = true; ta.value = memo; label.textContent = '저장 실패 — 칸에 남아 있습니다. 이어서 쓰면 다시 저장합니다'; }
+function wlInputKeep(d, text, uid) {
+  try { text ? localStorage.setItem(wlInKey(d, uid), JSON.stringify({ at: Date.now(), text })) : localStorage.removeItem(wlInKey(d, uid)); } catch (e) {}
+}
+// 저장 못 한 글(거절된 남기기·고치기, 고치던 중 삭제된 메모)을 그 날짜의 쓰던 글 뒤에 붙여 보관 — 어느 것도 버리지 않음.
+// uid는 보낼 때의 계정 (그사이 계정이 바뀌어도 남의 초안에 섞이지 않게)
+function wlRescue(uid, date, text, msg) {
+  if (!uid || !text) return;
+  const mine = FS.getCurrentUser()?.uid === uid, here = mine && currentPage === 'worklog' && wlDate === date;
+  const ta = document.getElementById('wl-memo');
+  let cur = '';
+  if (here && ta) cur = ta.value;
+  else try { cur = (JSON.parse(localStorage.getItem(wlInKey(date, uid)) || 'null') || {}).text || ''; } catch (e) {}
+  if (cur.includes(text)) return;
+  const merged = cur.trim() ? `${cur}\n\n${text}` : text;
+  wlInputKeep(date, merged, uid);
+  if (here && ta) { ta.value = merged; wlAddState(); document.getElementById('wl-saved').textContent = msg; }
+  else if (mine) Toast.error(`${msg} (${wlFmt(date)} 입력 칸)`);
+}
+function wlAddState() { document.getElementById('wl-add').disabled = !wlLoaded || !document.getElementById('wl-memo').value.trim(); }
+function wlMemoInput() {
+  const v = document.getElementById('wl-memo').value;
+  wlInputKeep(wlDate, v);
+  wlAddState();
+  document.getElementById('wl-saved').textContent = v.length >= WL_MAX ? `${WL_MAX}자까지 쓸 수 있습니다` : '';
+}
+function wlAdd() {
+  if (!wlLoaded || FS.pcOnly('업무일지 메모')) return;
+  const ta = document.getElementById('wl-memo'), text = ta.value.trim().slice(0, WL_MAX), date = wlDate, u = FS.getCurrentUser();
+  if (!text || !u) return;
+  const id = firebase.firestore().collection('worklog_notes').doc().id;
+  ta.value = ''; wlInputKeep(date, ''); wlAddState();
+  const lab = document.getElementById('wl-saved');
+  lab.textContent = navigator.onLine ? '' : '이 기기에 남김 — 연결되면 저장됩니다';
+  // 기다리지 않음: 목록에 바로 보이고(로컬 캐시) 연결되면 올라감. 거절되면 쓴 글을 입력 칸에 되돌림
+  const uid = u.uid;
+  FS.setNow('worklog_notes', id, { user_id: uid, date, text, at: firebase.firestore.Timestamp.now() }).then(ok => {
+    if (!ok) wlRescue(uid, date, text, '남기지 못한 메모를 입력 칸에 되돌렸습니다');
   });
-  wlRender();
+  ta.focus();
 }
 
-// 메모를 쓸 수 있는지: 읽기 실패면 안 되고, 서버에서 목록을 확인했거나 이 날 문서가 캐시에 있어야 함
-function wlEditable() { return wlLoaded && !wlFail.memo && (wlServerSeen || wlKnown.has(wlDate)); }
-function wlMemoState() {
-  const ta = document.getElementById('wl-memo'), label = document.getElementById('wl-saved');
-  const ok = wlEditable();
-  ta.disabled = !ok;
-  if (ok) { if (wlLockMsg) { label.textContent = ''; wlLockMsg = false; } return; }
-  if (!wlLoaded) return;
-  if (wlDirty) wlDraftKeep(wlDate, ta.value.slice(0, WL_MAX));   // 잠기기 전에 쓰던 글은 이 기기에 보관
-  wlLockMsg = true;
-  label.innerHTML = wlFail.memo
-    ? '메모를 불러오지 못해 잠갔습니다 <button type="button" class="wl-retry" onclick="loadPage(\'worklog\', { force: true })">다시 불러오기</button>'
-    : '서버에서 이 날 메모를 확인하기 전이라 잠갔습니다 — 연결되면 풀립니다';
+// ── 남긴 메모 수정·삭제 ──
+function wlEditSync() {
+  const ed = document.getElementById('wl-edit-text');
+  if (wlEdit && ed && ed.dataset.key === wlEdit.key) wlEdit.text = ed.value;
 }
-// 이 기기 보관 (hw-draft: 규칙 — 7일, 수동 로그아웃 때 지움)
-const wlDraftKey = d => `hw-draft:${FS.getCurrentUser()?.uid || ''}:worklog:${d}`;
-function wlDraft(d) { try { return JSON.parse(localStorage.getItem(wlDraftKey(d)) || 'null'); } catch (e) { return null; } }
-function wlDraftKeep(d, memo) { try { localStorage.setItem(wlDraftKey(d), JSON.stringify({ at: Date.now(), memo })); } catch (e) {} }
-function wlDraftDrop(d, memo) { const x = wlDraft(d); if (x && x.memo === memo) try { localStorage.removeItem(wlDraftKey(d)); } catch (e) {} }
+function wlEditDirty() { wlEditSync(); return !!wlEdit && wlEdit.text !== wlEdit.orig; }
+async function wlEditStart(i) {
+  const m = wlMemoRows[i];
+  if (!m || FS.pcOnly('업무일지 메모')) return;
+  if (wlEdit && wlEdit.key !== wlKey(m) && wlEditDirty()
+    && !(await Dialog.confirm('고치던 메모가 있습니다.\n저장하지 않고 다른 메모를 고치시겠습니까?', true))) return;
+  const x = wlItems.find(y => y.memo && wlKey(y.memo) === wlKey(m));
+  if (!x) return;
+  wlEdit = { key: wlKey(m), text: x.text, orig: x.text, date: x.date };
+  const old = document.getElementById('wl-edit-text');
+  if (old) old.dataset.key = '';   // 이전 편집 칸 값이 새 대상으로 읽히지 않게
+  wlRender();
+  const ed = document.getElementById('wl-edit-text');
+  if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); }
+}
+function wlEditCancel() { wlEdit = null; wlRender(); }
+async function wlEditSave() {
+  if (!wlEdit || FS.pcOnly('업무일지 메모')) return;
+  const text = (document.getElementById('wl-edit-text')?.value || '').trim().slice(0, WL_MAX);
+  const x = wlItems.find(y => y.memo && wlKey(y.memo) === wlEdit.key);
+  if (!x) { wlEdit = null; wlRender(); return; }
+  if (!text) { // 다 지우고 저장 = 삭제할지 확인
+    if (!(await Dialog.confirm('메모를 비웠습니다. 이 메모를 삭제하시겠습니까?', true))) return;
+    if (FS.pcOnly('업무일지 메모')) return;   // 확인하는 사이 폭이 바뀐 경우
+    wlEdit = null; wlRemove(x.memo); wlRender(); return;
+  }
+  wlEdit = null;
+  if (text !== x.text) {
+    const uid = FS.getCurrentUser().uid, date = x.date;
+    const p = x.memo.col === 'worklog_notes' ? FS.setNow('worklog_notes', x.memo.id, { text })
+      : FS.setNow('worklogs', x.memo.id, { user_id: uid, date, memo: text });
+    // 거절되면(그사이 다른 곳에서 지워진 경우 등) 고친 글을 입력 칸으로 — 새 메모로 남길 수 있게
+    p.then(ok => { if (!ok) wlRescue(uid, date, text, '고친 내용을 저장하지 못해 입력 칸으로 옮겼습니다'); });
+  }
+  wlRender();
+}
+async function wlDel(i) {
+  const m = wlMemoRows[i];
+  if (!m || FS.pcOnly('업무일지 메모')) return;
+  if (!(await Dialog.confirm('이 메모를 삭제하시겠습니까?', true))) return;
+  if (FS.pcOnly('업무일지 메모')) return;   // 확인하는 사이 폭이 바뀐 경우
+  wlRemove(m);
+}
+function wlRemove(m) { FS.removeNow(m.col, m.id); }
 
 function pageViewState() {
   return { filter: { date: wlDate, q: document.getElementById('wl-q').value }, key: 'wl:' + wlDate, label: '업무일지' };

@@ -33,6 +33,10 @@
   .jb-layout { display:flex; gap:16px; align-items:flex-start; }
   .jb-list-col { flex:1; min-width:0; }
   .jb-detail-col { width:440px; flex-shrink:0; }
+  @media (min-width:769px) and (max-width:1100px) {
+    .jb-layout.detail-open .jb-list-col { display:none; }
+    .jb-layout.detail-open .jb-detail-col { flex:1; width:auto; }
+  }
 
   .jb-group { font-size:12px; font-weight:700; letter-spacing:.02em; margin:16px 0 6px; display:flex; align-items:center; gap:8px; }
   .jb-group:first-child { margin-top:0; }
@@ -50,7 +54,7 @@
   .jb-dday.d-past { background:#111111; color:var(--primary); border-color:#111111; }
   .jb-dow { font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--text-sub); white-space:nowrap; }
   .jb-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; padding:10px 12px; }
-  .jb-title { font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .jb-title { font-size:var(--fs-md); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .jb-meta { font-size:12px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .jb-meta .mono { font-family:var(--font-mono); }
   .jb-warn { align-self:flex-start; max-width:100%; font-size:12px; font-weight:700; padding:2px 6px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -63,7 +67,7 @@
   .jb-warn.w-today::before { background:var(--signal); outline:1px solid #111111; }
   .jb-prog { width:64px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px; }
   .jb-prog b { font-family:var(--font-mono); font-size:14px; }
-  .jb-prog small { font-size:10px; font-weight:700; color:var(--text-hint); }
+  .jb-prog small { font-size:var(--fs-xs); font-weight:700; color:var(--text-hint); }
   .jb-bar { width:100%; height:6px; border:1px solid var(--ink); background:var(--surface); }
   .jb-bar i { display:block; height:100%; background:var(--selected-bg); }
   .jb-bar.full i { background:var(--success); }
@@ -80,10 +84,10 @@
   .jb-meta-line b { color:var(--text); font-weight:700; }
   /* 폰: 완료 버튼을 상세 맨 아래에 두고 스크롤해도 화면 아래에 붙어 있게 (체크 후 다시 올라가지 않도록) */
   @media (max-width:768px) {
-    #jb-actbar { position:sticky; bottom:calc(60px - 142px); z-index:5; }   /* sticky 기준은 .content 아래 여백(142px) 안쪽 → 하단 탭(60px) 바로 위로 내림 */
+    #jb-actbar { position:sticky; bottom:calc(60px - var(--content-pb, 76px)); z-index:5; }   /* sticky 기준은 .content 아래 여백(--content-pb) 안쪽 → 하단 탭(60px) 바로 위로 내림 */
     #jb-actbar .jb-act { margin:12px 0 0; padding:10px 0; background:var(--surface); border-top:1px solid var(--border); }
   }
-  .jb-act-main { flex:1; min-height:48px; font-size:15px; justify-content:center; }
+  .jb-act-main { flex:1; min-height:48px; font-size:var(--fs-lg); justify-content:center; }
   .jb-act-sub { min-height:48px; }
   .jb-info-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-size:12px; }
   .jb-link { font-weight:600; color:var(--primary-text); cursor:pointer; text-decoration:underline; }
@@ -156,7 +160,7 @@
     .jb-toolbar { flex-direction:column; align-items:stretch; }
     .jb-filters { display:grid !important; grid-template-columns:1fr auto; }
     .jb-filters input { grid-column:1 / -1; max-width:none !important; }
-    .jb-seg button { flex:1; }
+    .jb-seg button { flex:1; padding:0 6px; }
     .jb-mine { height:46px; }
     .jb-tpl-btn { display:none; }   /* 템플릿 편집은 PC에서 */
     .jb-toolbar > div:last-child .btn-primary { flex:1; height:46px; }
@@ -480,9 +484,23 @@ function jbOpenGroup(id) {
 function jbMe() { return FS.getCurrentUser()?.displayName || ''; }
 
 // ── 목록 ──
+function jbMatch(j, view, q, me) {
+  const st = j.status || '예정';
+  if (view === '예정' && st !== '예정' && !jbResultPending(j).length) return false;   // 결과 입력 대기는 예정 목록 맨 위에
+  if (view === '완료' && st !== '완료') return false;
+  if (view === '취소' && st !== '취소') return false;
+  if (jbMineOnly && me && (j.assignee || '') !== me) return false;
+  if (!q) return true;
+  return [j.title, j.type, jbCustName(j.customer_id), jbHost(j), j.assignee, j.memo, j.ticket_title, ...jbItems(j).map(i => i.text)]
+    .some(v => String(v || '').toLowerCase().includes(q));
+}
 function jbRenderSeg() {
-  document.getElementById('jb-seg').innerHTML = ['예정', '완료', '취소', '전체'].map(v =>
-    `<button class="${v === jbView ? 'on' : ''}" onclick="jbSetView('${v}')">${v}</button>`).join('');
+  const q = (document.getElementById('jb-q')?.value || '').trim().toLowerCase();
+  const me = jbMe();
+  document.getElementById('jb-seg').innerHTML = ['예정', '완료', '취소', '전체'].map(v => {
+    const cnt = jbLoaded ? `<b>${jbJobs.filter(j => jbMatch(j, v, q, me)).length}</b>` : '';
+    return `<button class="${v === jbView ? 'on' : ''}" onclick="jbSetView('${v}')">${v}${cnt}</button>`;
+  }).join('');
   document.getElementById('jb-mine').classList.toggle('on', jbMineOnly);
 }
 function jbSetView(v) { jbView = v; jbRenderSeg(); jbRenderList(); }
@@ -507,18 +525,10 @@ function jbGroup(j) {
 
 function jbRenderList() {
   if (!jbLoaded) return;   // 첫 데이터 전에는 그리지 않음 — '불러오는 중'이 '없습니다'나 이전 방문 데이터로 바뀌지 않도록
+  jbRenderSeg();
   const q = document.getElementById('jb-q').value.trim().toLowerCase();
   const me = jbMe();
-  const list = jbJobs.filter(j => {
-    const st = j.status || '예정';
-    if (jbView === '예정' && st !== '예정' && !jbResultPending(j).length) return false;   // 결과 입력 대기는 예정 목록 맨 위에
-    if (jbView === '완료' && st !== '완료') return false;
-    if (jbView === '취소' && st !== '취소') return false;
-    if (jbMineOnly && me && (j.assignee || '') !== me) return false;
-    if (!q) return true;
-    return [j.title, j.type, jbCustName(j.customer_id), jbHost(j), j.assignee, j.memo, j.ticket_title, ...jbItems(j).map(i => i.text)]
-      .some(v => String(v || '').toLowerCase().includes(q));
-  });
+  const list = jbJobs.filter(j => jbMatch(j, jbView, q, me));
   const key = j => (jbView === '예정' && (j.status || '예정') !== '예정' ? '0000' : '') + (j.date || '9999') + ' ' + (j.time || '99:99');
   list.sort((a, b) => jbView === '예정' ? key(a).localeCompare(key(b)) : key(b).localeCompare(key(a)));
 
@@ -537,7 +547,7 @@ function jbRenderList() {
     const { done, total } = jbProgress(j);
     const warn = pend.length ? { cls: 'w-today', text: `부품 결과 입력 대기 ${pend.length}건 — ${pend.map(p => p.name || '부품').join(', ')}` } : jbWarning(j);
     const host = jbHost(j);
-    const meta = [jbCustName(j.customer_id), host ? `<span class="mono">${FS.esc(host)}</span>` : '', j.assignee]
+    const meta = [jbCustName(j.customer_id), host ? `<span class="${FS.isKo(host) ? 'ko-host' : 'mono'}">${FS.esc(host)}</span>` : '', j.assignee]
       .map((v, i) => i === 1 ? v : FS.esc(v || '')).filter(Boolean).join(' · ');
     html += `<div class="jb-card${j.id === jbSelectedId ? ' sel' : ''}${st !== '예정' && !pend.length ? ' closed' : ''}" onclick="jbShow('${j.id}', true)">
       <div class="jb-date">
@@ -611,12 +621,12 @@ function jbRenderDetail() {
   // 폰(현장): 정보 6칸 대신 한 줄(일시·장비·담당). 접속 정보·조치 계획 → 준비 체크 → 부품·메모 → 완료 버튼(아래 고정) 순
   const metaHtml = field
     ? `<div class="jb-meta-line"><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? ` · 완료 ${jbFmt(j.completed_at)}` : ''}
-        · ${assetOk ? `<span class="jb-link mono" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '장비 없음')}${j.assignee ? ' · ' + FS.esc(j.assignee) : ''}${!ticket && j.ticket_title ? ' · 장애: ' + FS.esc(j.ticket_title) : ''}</div>`
+        · ${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '장비 없음')}${j.assignee ? ' · ' + FS.esc(j.assignee) : ''}${!ticket && j.ticket_title ? ' · 장애: ' + FS.esc(j.ticket_title) : ''}</div>`
     : `<div class="jb-info-grid">
       <div><span class="text-hint">일시</span><br><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? `<br><small class="text-hint">완료 ${jbFmt(j.completed_at)}</small>` : ''}</div>
       <div><span class="text-hint">작업 종류</span><br>${FS.esc(j.type || '-')}</div>
       <div><span class="text-hint">고객사</span><br>${FS.esc(jbCustName(j.customer_id) || '-')}</div>
-      <div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link mono" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>
+      <div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>
       <div><span class="text-hint">담당자</span><br>${FS.esc(j.assignee || '-')}</div>
       <div><span class="text-hint">장애 티켓</span><br>${ticket ? `<span class="jb-link" onclick="jbOpenTicket('${ticket.id}')">${FS.esc(ticket.title || '열기')}</span>` : FS.esc(j.ticket_title || '-')}</div>
     </div>`;
@@ -1076,7 +1086,7 @@ function jbComboRender(total) {
   box.style.display = '';
   box.innerHTML = jbComboList.length ? jbComboList.map((a, i) => `
     <div class="jb-combo-item${i === jbComboSel ? ' sel' : ''}" onmousedown="event.preventDefault();jbPickAsset('${a.id}')">
-      <span class="jb-combo-host">${FS.esc(a.hostname || '-')}</span>
+      <span class="jb-combo-host${FS.isKo(a.hostname) ? ' ko-host' : ''}">${FS.esc(a.hostname || '-')}</span>
       <span class="jb-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.location, cid ? '' : jbCustName(a.customer_id)].filter(Boolean).join(' · '))}</span>
     </div>`).join('') + (total > jbComboList.length ? `<div class="jb-combo-more">외 ${total - jbComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
     : '<div class="jb-combo-more">일치하는 장비가 없습니다</div>';

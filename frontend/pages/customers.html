@@ -11,6 +11,7 @@
   .cust-col-right { width:100%; }
   #cust-list { max-height:none !important; }   /* 세로 배치에서는 목록 안쪽 스크롤(이중 스크롤) 없이 */
 }
+@media (max-width:768px) { .cust-layout.detail-open .cust-col-left { display:none; } }
 /* 장비 검색 결과 */
 .asset-hit { padding:10px 14px; border-bottom:1px solid var(--border); cursor:pointer; }
 .asset-hit:hover { background:var(--bg); }
@@ -25,7 +26,7 @@
 .av-item { min-width:0; }
 .av-tel { color:var(--primary-text); text-decoration:none; }
 .av-tel:hover { text-decoration:underline; }
-.av-label { font-size:10px; font-weight:600; color:var(--text-hint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
+.av-label { font-size:var(--fs-xs); font-weight:600; color:var(--text-hint); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
 .av-val { font-size:13px; color:var(--text); word-break:break-all; user-select:text; }
 .av-full { grid-column:1 / -1; }
 /* 폰 장비 상세: 고객사›프로젝트 한 줄, 접힌 사양·펌웨어 */
@@ -89,6 +90,11 @@
 .sp-row.sp-etc { grid-template-columns:140px minmax(0,1fr) 140px 76px 36px; }
 /* 스펙 표 붙여넣기 */
 .sb-note { font-size:var(--fs-sm); color:var(--text-sub); margin:8px 0; }
+.sb-help { font-size:var(--fs-sm); color:var(--text-sub); margin:0 0 8px; }
+.sb-help > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.sb-help > summary::-webkit-details-marker { display:none; }
+.sb-help-btn { color:var(--primary-text); font-weight:600; text-decoration:underline; white-space:nowrap; }
+.sb-help > div { margin-top:6px; padding:8px 10px; background:var(--surface-2); border-left:3px solid var(--ink); line-height:1.6; }
 .sb-warn { font-size:var(--fs-sm); color:var(--danger); margin:4px 0; }
 .sb-opts { display:flex; flex-wrap:wrap; gap:10px; margin:10px 0; font-size:var(--fs-sm); }
 .sb-opts { align-items:center; }
@@ -281,10 +287,10 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 #asset-table .as-ct a:hover { text-decoration:underline; }
 #asset-table .as-ct-group, #asset-table .as-ct-group a { color:var(--text-hint); }
 .as-ct-tag { margin-left:6px; padding:0 4px; border:1px solid var(--border); font-size:var(--fs-xs); font-weight:400; }
-#asset-table .as-ct-sub { display:none; }
+#asset-table .as-ct-sub, #asset-table .as-ct-only { display:none; }
 #asset-table .as-nw { white-space:nowrap; }
 @media (max-width:768px) {
-  #asset-table .as-ct-sub { display:block; }
+  #asset-table .as-ct-sub { display:inline; } #asset-table .as-ct-only { display:block; }
   #asset-table .as-wide { display:none !important; }
   #asset-table .as-bmc { display:block; }
   #asset-table td { overflow-wrap:anywhere; white-space:normal; }
@@ -293,7 +299,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 .td-num { color:var(--text-hint); font-family:var(--font-mono); font-size:12px; }
 .th-sort { cursor:pointer; user-select:none; white-space:nowrap; }
 .th-sort:hover { color:var(--primary-text); }
-.sort-ind { font-style:normal; font-size:10px; margin-left:4px; color:var(--primary-text); }
+.sort-ind { font-style:normal; font-size:var(--fs-xs); margin-left:4px; color:var(--primary-text); }
   /* 장비 이력 타임라인 */
   .av-tl { display:flex; align-items:center; gap:8px; padding:9px 0; border-top:1px solid var(--border); font-size:13px; }
   .av-tl.link { cursor:pointer; }
@@ -319,8 +325,8 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   @media (max-width:768px) { .av-tl { padding:11px 0; } .av-tl-kind span { display:none; } }
 </style>
 
-<div class="flex-between mb-3">
-  <div style="font-size:16px;font-weight:600;">고객사 관리</div>
+<div class="flex-between mb-3 pc-only">
+  <div id="cust-sum" class="text-sub" style="font-size:var(--fs-sm);font-weight:600;"></div>
   <div class="flex gap-2">
     <button class="btn pc-only" onclick="exportAssetsXlsx()" title="전체 장비·고객사 목록을 엑셀로 저장">엑셀 내보내기</button>
     <button class="btn btn-primary pc-only" onclick="openCustModal()">+ 고객사 등록</button>
@@ -335,7 +341,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
         <input type="text" class="form-input" id="cust-search"
           placeholder="고객사 · Hostname · S/N · IP 검색" oninput="renderCustomers()" style="margin:0;">
       </div>
-      <div id="cust-list" style="max-height:calc(100vh - 238px);overflow-y:auto;"></div>
+      <div id="cust-list" style="max-height:calc(100vh - 238px);overflow-y:auto;"><span class="list-loading" role="status">불러오는 중…</span></div>
       <div id="cust-empty" class="empty-state" style="display:none;">
         <div class="empty-icon">🏢</div><div>등록된 고객사가 없습니다</div>
       </div>
@@ -362,12 +368,12 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
           <button class="btn btn-primary btn-sm pc-only" onclick="openProjModal()">+ 프로젝트 추가</button>
         </div>
         <div id="cust-contact" class="cust-contact" style="display:none;"></div>
-        <div style="overflow-x:auto;">
+        <div class="table-wrap">
           <table class="table table-clickable">
             <thead>
               <tr>
                 <th>제목 · PJT</th><th>벤더</th><th>장비유형</th>
-                <th>등록장비</th><th>설치일</th><th>워런티만료</th><th>상태</th>
+                <th class="num">등록장비</th><th>설치일</th><th>워런티만료</th><th>상태</th>
                 <th class="pc-only" style="width:90px;"></th>
               </tr>
             </thead>
@@ -397,7 +403,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
           </div>
         </div>
         <div id="ig-box" style="display:none;"></div>
-        <div style="overflow-x:auto;">
+        <div class="table-wrap">
           <table id="asset-table" class="table table-clickable">
             <thead>
               <tr>
@@ -682,7 +688,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   <div class="modal" style="max-width:1320px;">
     <div class="modal-header"><h3 id="gr-title">서버 표</h3><button class="modal-close" onclick="grClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
-      <div class="sb-note" style="margin-top:0;">한 줄이 서버 한 대입니다. 칸에 적거나 엑셀에서 복사해 붙여 넣으세요. 모르는 칸은 비워 두고 나중에 채우면 됩니다. 스펙은 등록한 뒤 '스펙 표'에서 넣습니다.<br>끌거나 Shift+클릭으로 여러 칸을 골라 복사·붙여넣기·지우기(Delete)를 할 수 있습니다. 줄 번호나 열 이름을 누르면 한 줄·한 열이 선택되고, Ctrl+Z로 되돌립니다.</div>
+      <details class="sb-help"><summary>한 줄이 서버 한 대입니다. 칸에 적거나 엑셀에서 붙여 넣으세요 (스펙은 '스펙 표'에서) · <span class="sb-help-btn">조작법</span></summary><div>모르는 칸은 비워 두고 나중에 채우면 됩니다. 끌거나 Shift+클릭으로 여러 칸을 골라 복사·붙여넣기·지우기(Delete)를 할 수 있고, 줄 번호나 열 이름을 누르면 한 줄·한 열이 선택됩니다. Ctrl+Z로 되돌립니다.</div></details>
       <div class="gr-wrap" id="gr-wrap"><table class="gr-table" id="gr-table"></table></div>
       <div class="sb-opts">
         <button type="button" class="btn btn-sm" onclick="grE.addRow()">+ 줄 추가</button>
@@ -699,8 +705,8 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   <div class="modal" style="max-width:1240px;">
     <div class="modal-header"><h3 id="ss-title">스펙 표</h3><button class="modal-close" onclick="ssClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
-      <div class="sb-note" style="margin-top:0;">왼쪽에서 서버를 고르고, 메일·엑셀의 부품 표를 복사해 표의 첫 칸에 붙여 넣으세요. 수량은 서버 1대 기준이고, 구분은 비우면 설명을 보고 정합니다.<br>같은 스펙의 서버가 또 있으면 표의 줄 번호(1, 2, 3…)를 끌어 모두 고르고 복사한 뒤, 다른 서버를 골라 첫 칸에 붙여 넣으면 됩니다. Ctrl+Z로 되돌립니다.</div>
-      <div class="sb-opts"><button type="button" class="btn btn-sm" onclick="document.getElementById('lv-file').click()">레노버 엑셀 넣기</button><input type="file" id="lv-file" accept=".xlsx" multiple hidden onchange="lvFilesIn(this.files); this.value=''"><span class="text-hint">스펙 없이 S/N만 받았을 때: support.lenovo.com에서 S/N으로 받은 부품 엑셀을 고르거나 이 창에 끌어다 놓으세요. 파일 이름의 S/N으로 서버를 찾고, 여러 대도 한 번에 됩니다.</span></div>
+      <details class="sb-help"><summary>왼쪽에서 서버를 고르고 부품 표를 첫 칸에 붙여 넣으세요 (수량 = 서버 1대 기준) · <span class="sb-help-btn">조작법</span></summary><div>구분은 비우면 설명을 보고 정합니다. 같은 스펙의 서버가 또 있으면 표의 줄 번호(1, 2, 3…)를 끌어 모두 고르고 복사한 뒤, 다른 서버를 골라 첫 칸에 붙여 넣으면 됩니다. Ctrl+Z로 되돌립니다.</div></details>
+      <div class="sb-opts"><button type="button" class="btn btn-sm" onclick="document.getElementById('lv-file').click()">레노버 엑셀 넣기</button><input type="file" id="lv-file" accept=".xlsx" multiple hidden onchange="lvFilesIn(this.files); this.value=''"><span class="text-hint">S/N만 받았을 때: support.lenovo.com 부품 엑셀(.xlsx) 선택 또는 이 창에 끌어 놓기 (여러 대 한 번에 가능)</span></div>
       <div class="ss-cols">
         <div id="ss-list" class="ss-list"></div>
         <div class="ss-main">
@@ -772,6 +778,7 @@ let allAssets        = [];
 let selectedCustomerId = null;
 let selectedProjectId  = null;
 let avAssetId = null;   // 장비 상세 창에 표시 중인 장비
+let custLoaded = false;
 
 function daysLeft(dateStr) {
   if (!dateStr) return null;
@@ -802,6 +809,8 @@ function init() {
   selectedCustomerId = null;
   selectedProjectId  = null;
   avAssetId = null;
+  custLoaded = false;
+  document.querySelector('.cust-layout')?.classList.remove('detail-open');
   // 홈 검색에서 장비를 눌러 들어온 경우: 첫 데이터가 오면 해당 장비 상세 열기
   // 뒤로 가기로 돌아온 경우: 보던 고객사·프로젝트·장비·검색어 복원
   let pending = null;
@@ -815,6 +824,9 @@ function init() {
     allCustomers = custs;
     allProjects  = projs;
     allAssets    = assets;
+    custLoaded   = true;
+    const sumEl = document.getElementById('cust-sum');
+    if (sumEl) sumEl.textContent = `고객사 ${custs.length}곳 · 프로젝트 ${projs.length}개 · 장비 ${assets.length}대`;
     // 장비 상세를 열어 둔 동안 바뀐 정보(IP·펌웨어 등) 반영
     const avInfo = document.getElementById('av-info');
     const avA = avAssetId && document.getElementById('asset-view-modal')?.style.display === 'flex' && assets.find(x => x.id === avAssetId);
@@ -869,6 +881,7 @@ function pageViewState() {
 
 // ── 고객사 목록 ──────────────────────────────────────────────────────────────
 function renderCustomers() {
+  if (!custLoaded) return;
   const q = (document.getElementById('cust-search').value || '').trim().toLowerCase();
   const has = v => String(v ?? '').toLowerCase().includes(q);
   const projHit = new Set(q ? allProjects.filter(p => has(p.name) || has(p.pjt)).map(p => p.customer_id) : []);
@@ -912,7 +925,7 @@ function selectCustomer(id) {
   showPanel('projects');
   renderProjects();
   // 세로 배치(태블릿·폰)에서는 패널이 목록 아래에 있으므로 패널로 스크롤
-  if (window.innerWidth <= 960) FS.scrollToEl(document.getElementById('proj-panel'));
+  if (window.innerWidth > 768 && window.innerWidth <= 960) FS.scrollToEl(document.getElementById('proj-panel'));
 }
 
 // 뒤로가기(index.html)에서 호출: 프로젝트 패널 닫고 고객사 목록으로
@@ -938,7 +951,10 @@ function jumpToAsset(id) {
 
 // ── 패널 전환 ────────────────────────────────────────────────────────────────
 function showPanel(panel) {
+  const prev = document.getElementById('asset-panel').style.display !== 'none' ? 'assets' : document.getElementById('proj-panel').style.display !== 'none' ? 'projects' : 'none';
+  document.querySelector('.cust-layout')?.classList.toggle('detail-open', panel !== 'none');
   document.getElementById('right-placeholder').style.display = panel === 'none'     ? '' : 'none';
+  if (prev !== panel && window.innerWidth <= 768) document.getElementById('page-content').scrollTop = 0;
   document.getElementById('proj-panel').style.display         = panel === 'projects' ? '' : 'none';
   document.getElementById('asset-panel').style.display        = panel === 'assets'   ? '' : 'none';
 }
@@ -962,11 +978,11 @@ function renderProjects() {
   document.getElementById('proj-tbody').innerHTML = projs.map(p => {
     return `<tr onclick="selectProject('${p.id}')">
       <td style="font-weight:500;">${escHtml(p.name || '')}${p.pjt ? `<span class="pj-pjt" title="${FS.esc(p.pjt)}">${FS.esc(p.pjt)}</span>` : ''}</td>
-      <td>${escHtml(p.vendor || '-')}</td>
-      <td>${escHtml(p.device_type || '-')}</td>
-      <td>${allAssets.filter(a => a.project_id === p.id).length}대</td>
-      <td>${FS.formatDate(p.install_date) || '-'}</td>
-      <td>${p.warranty_expire ? FS.formatDate(p.warranty_expire) : '-'}${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length ? ` <span class="wp-sub">연장 ${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length}회</span>` : ''}</td>
+      <td class="nw">${escHtml(p.vendor || '-')}</td>
+      <td class="nw">${escHtml(p.device_type || '-')}</td>
+      <td class="num">${allAssets.filter(a => a.project_id === p.id).length}대</td>
+      <td class="nw">${FS.formatDate(p.install_date) || '-'}</td>
+      <td class="nw">${p.warranty_expire ? FS.formatDate(p.warranty_expire) : '-'}${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length ? ` <span class="wp-sub">연장 ${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length}회</span>` : ''}</td>
       <td>${warrantyBadge(p.warranty_expire)}</td>
       <td class="pc-only" onclick="event.stopPropagation()">
         <div class="flex gap-1">
@@ -984,7 +1000,7 @@ function selectProject(id) {
   selectedProjectId = id;
   showPanel('assets');
   renderAssets();
-  if (window.innerWidth <= 960) FS.scrollToEl(document.getElementById('asset-panel'));
+  if (window.innerWidth > 768 && window.innerWidth <= 960) FS.scrollToEl(document.getElementById('asset-panel'));
 }
 
 function backToProjects() {
@@ -1055,16 +1071,12 @@ function renderAssets() {
     if (!c.name && !c.phone) return '<td class="as-wide">-</td>';
     return `<td class="as-wide as-ct${c.own ? '' : ' as-ct-group'}"${c.own ? '' : ' title="서버 담당자가 없어 지역 담당자를 보여 줍니다"'}>${escHtml(c.name || '-')}${c.own ? '' : '<span class="as-ct-tag">지역</span>'}${tel ? `<a class="as-work" href="tel:${escHtml(tel)}" onclick="event.stopPropagation()">${escHtml(igTelText(c.phone))}</a>` : ''}</td>`;
   };
-  const ctSub = a => {
-    const c = igContact(a);
-    return c.own ? `<span class="as-work as-ct-sub">담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : '';
-  };
   const td = (a, k) => k === 'ip_address' ? (show(k) || show('bmc_ip') ? `<td class="mono-cell as-ip">${escHtml(a[k] || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>` : '')
     : show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}">${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
-      <td class="mono-cell" style="font-weight:600;">${escHtml(a.hostname || '-')}${a.work_name && a.work_name !== a.hostname ? `<span class="as-work">${escHtml(a.work_name)}</span>` : ''}${icBadge(a) ? `<span class="as-work">${escHtml(icBadge(a))}</span>` : ''}${ctSub(a)}</td>
+      <td class="${FS.isKo(a.hostname) ? '' : 'mono-cell'}" style="font-weight:600;">${escHtml(a.hostname || '-')}${(() => { const w = a.work_name && a.work_name !== a.hostname ? escHtml(a.work_name) : '', b = icBadge(a) ? `<span class="ig-nb">${escHtml(icBadge(a))}</span>` : '', wb = [w, b].filter(Boolean).join(' · '), c = igContact(a), ct = c.own ? `<span class="as-ct-sub">${wb ? ' · ' : ''}담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : ''; return (wb || ct) ? `<span class="as-work${wb ? '' : ' as-ct-only'}">${wb}${ct}</span>` : ''; })()}</td>
       <td class="mono-cell as-sn">${escHtml(a.serial || '-')}</td>
       ${ctTd(a)}
       ${OPT.map(k => td(a, k)).join('')}

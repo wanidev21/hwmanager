@@ -457,6 +457,10 @@ window.FS = {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   },
+  // 한글이 들어간 호스트명('이름 미정' 등)에는 고정폭 글꼴을 쓰지 않음 (§11)
+  isKo(value) {
+    return /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(String(value ?? ''));
+  },
 
   // <select>의 동적 옵션만 교체 (HTML에 있던 고정 옵션은 유지, 기존 선택값 복원)
   setOptions(sel, items) {

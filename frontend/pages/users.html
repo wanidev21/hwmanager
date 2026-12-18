@@ -10,7 +10,7 @@
 <!-- 로그인 허용 계정 (Firestore config/access) -->
 <div class="card mb-3" style="padding:0;overflow:hidden;">
   <div style="padding:10px 14px;background:#111;color:#ECEAE4;font-weight:700;font-size:13px;">로그인 허용 계정</div>
-  <div id="acc-list"></div>
+  <div id="acc-list"><span class="list-loading" role="status">불러오는 중…</span></div>
   <div class="acc-add">
     <input type="email" class="form-input" id="acc-email" data-ime="en" inputmode="email" placeholder="someone@gmail.com" autocomplete="off"
       onkeydown="if(event.key==='Enter')addAccess()">
@@ -27,7 +27,7 @@
     <thead>
       <tr><th>이름</th><th>이메일</th><th>역할</th><th>가입일</th><th style="width:160px;">역할 변경</th></tr>
     </thead>
-    <tbody id="users-tbody"></tbody>
+    <tbody id="users-tbody"><tr class="loading-row"><td colspan="5"><span class="list-loading" role="status">불러오는 중…</span></td></tr></tbody>
   </table>
   </div>
   <div id="users-empty" class="empty-state" style="display:none;">

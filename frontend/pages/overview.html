@@ -37,7 +37,7 @@
   .ov-cols { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:20px; align-items:start; }
   .ov-panel { background:var(--surface); border:1px solid var(--ink); }
   .ov-panel-head { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--ink); }
-  .ov-panel-head h2 { font-size:15px; font-weight:700; }
+  .ov-panel-head h2 { font-size:var(--fs-lg); font-weight:700; }
   .ov-panel-head small { font-family:var(--font-mono); font-size:12px; color:var(--text-sub); }
   .ov-panel-head .ov-more { background:none; border:none; padding:15px 8px; margin:-15px -8px;   /* 글자는 작아도 누르는 영역은 44px 안팎 */
     font-family:inherit; font-size:12px; font-weight:600; color:var(--primary-text); text-decoration:underline; cursor:pointer; }
@@ -140,39 +140,41 @@
   <div class="ov-hits" id="ov-hits" style="display:none;"></div>
 </div>
 
-<div class="ov-signals" id="ov-signals"></div>
+<div class="ov-signals" id="ov-signals"><span class="list-loading" role="status" style="grid-column:1/-1;">불러오는 중…</span></div>
 
 <section class="ov-panel ov-mine">
   <div class="ov-panel-head"><h2 id="ov-mine-title">내 작업 · 오늘/내일</h2><button class="ov-more" onclick="loadPage('jobs')">전체 작업</button></div>
-  <div id="ov-mine"></div>
+  <div id="ov-mine"><span class="list-loading" role="status">불러오는 중…</span></div>
 </section>
 
 <div class="ov-cols">
   <section class="ov-panel ov-pc-only">
     <div class="ov-panel-head"><h2>미완료 장애</h2><button class="ov-more" onclick="window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')">전체 보기</button></div>
-    <div class="ov-tbl-wrap" id="ov-open"></div>
+    <div class="ov-tbl-wrap" id="ov-open"><span class="list-loading" role="status">불러오는 중…</span></div>
   </section>
-  <section class="ov-panel ov-first">
+  <section class="ov-panel ov-first ov-empty">
     <div class="ov-panel-head"><h2>먼저 확인</h2></div>
     <div id="ov-todo"></div>
   </section>
   <section class="ov-panel" id="ov-upcoming">
     <div class="ov-panel-head"><h2 id="ov-upcoming-title">다가오는 작업</h2><button class="ov-more" onclick="loadPage('jobs')">작업 일정 보기</button></div>
-    <div id="ov-jobs"></div>
+    <div id="ov-jobs"><span class="list-loading" role="status">불러오는 중…</span></div>
   </section>
 </div>
 
 <section class="ov-panel ov-pc-only ov-custs">
   <div class="ov-panel-head"><h2>고객사별 현황</h2><button class="ov-more" onclick="loadPage('customers')">장비·고객사</button></div>
-  <div class="ov-tbl-wrap" id="ov-custs"></div>
+  <div class="ov-tbl-wrap" id="ov-custs"><span class="list-loading" role="status">불러오는 중…</span></div>
 </section>
 
 <script>
 FS.requireAuth();
 
 let ovData = { customers: [], projects: [], assets: [] };
+let ovLoaded = false;
 
 function init() {
+  ovLoaded = false;
   const d = new Date();
   const W = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
   document.getElementById('ov-date').textContent =
@@ -208,9 +210,13 @@ function renderHits() {
   const hits = ovData.assets.filter(a =>
     has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.location)).slice(0, 8);
   box.style.display = '';
+  if (!ovLoaded) {
+    box.innerHTML = '<div class="ov-hit" style="cursor:default;"><span class="ov-hit-meta">장비 목록을 불러오는 중…</span></div>';
+    return;
+  }
   box.innerHTML = hits.length ? hits.map(a => `
     <div class="ov-hit" onclick="openAssetFromHome('${a.id}')">
-      <span class="ov-hit-name">${FS.esc(a.hostname || '-')}</span>
+      <span class="ov-hit-name${FS.isKo(a.hostname) ? ' ko-host' : ''}">${FS.esc(a.hostname || '-')}</span>
       <span class="ov-hit-meta">${FS.esc(custName(a.customer_id))} › ${FS.esc(projName(a.project_id))}${a.ip_address ? ' · ' + FS.esc(a.ip_address) : ''}${a.serial ? ' · ' + FS.esc(a.serial) : ''}</span>
     </div>`).join('')
     : '<div class="ov-hit" style="cursor:default;"><span class="ov-hit-meta">일치하는 장비가 없습니다</span></div>';
@@ -222,6 +228,7 @@ function openAssetFromHome(id) {
 }
 
 function renderOverview(customers, projects, assets, tickets, jobs, parts) {
+  ovLoaded = true;
   ovData = { customers, projects, assets };
   if (document.getElementById('ov-q').value) renderHits();
 
@@ -373,7 +380,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     <tbody>${openSorted.slice(0, 8).map(t => { const age = ageDays(t); const host = (assets.find(a => a.id === t.asset_id) || {}).hostname || t.asset_host || ''; return `
       <tr onclick="window.hwPageFilter={page:'tickets',ticketId:'${t.id}'};loadPage('tickets')">
         <td><span class="ov-tag ${PRI_TAG[t.priority] || (t.priority === '높음' ? '' : 't-muted')}">${FS.esc(t.priority || '보통')}</span></td>
-        <td class="t-cell">${FS.esc(t.title || '(제목 없음)')}${host ? `<span class="t-host">${FS.esc(host)}</span>` : ''}</td>
+        <td class="t-cell">${FS.esc(t.title || '(제목 없음)')}${host ? `<span class="t-host${FS.isKo(host) ? ' ko-host' : ''}">${FS.esc(host)}</span>` : ''}</td>
         <td>${FS.esc(custMap[t.customer_id] || '-')}</td>
         <td>${FS.esc(t.status || '접수')}</td>
         <td>${FS.esc(t.assignee || '-')}</td>

@@ -75,7 +75,7 @@
   .tl-parts { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
   .tl-parts input { font-family:var(--font-mono); }
   .tl-pn { display:inline-flex; gap:4px; align-items:center; font-family:var(--font-mono); font-size:12px; font-weight:600; padding:2px 6px; background:var(--signal); color:#111111; border:1px solid var(--ink); margin:4px 4px 0 0; user-select:all; }
-  .tl-pn b { font-family:var(--font-body); font-size:10px; font-weight:700; }
+  .tl-pn b { font-family:var(--font-body); font-size:var(--fs-xs); font-weight:700; }
   /* 장비 · 관련 티켓 */
   .td-asset { font-family:var(--font-mono); font-weight:600; color:var(--primary-text); cursor:pointer; text-decoration:underline; }
   .td-related { border:1px solid var(--ink); margin-top:14px; }
@@ -103,7 +103,7 @@
   }
 
   /* ── 상세: 머리 · 처리 단계 · 다음 할 일 ── */
-  .td-title { font-size:18px; font-weight:700; line-height:1.4; margin-bottom:10px; letter-spacing:-0.01em; }
+  .td-title { font-size:var(--fs-xl); font-weight:700; line-height:1.4; margin-bottom:10px; letter-spacing:-0.01em; }
   .td-meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px 16px; font-size:13px; margin-bottom:14px; }
   .td-meta > div > span:first-child { display:block; font-size:11px; color:var(--text-hint); margin-bottom:2px; }
   .td-asset-sub { display:block; font-style:normal; font-family:var(--font-mono); font-size:11px; color:var(--text-sub); margin-top:2px; }
@@ -491,7 +491,7 @@ function renderTickets() {
   document.getElementById('ticket-tbody').innerHTML = data.map(t=>`
     <tr data-id="${t.id}"${t.id === ticketSelectedId ? ' class="sel" aria-current="true"' : ''} onclick="showDetail('${t.id}', true)">
       <td><span class="priority-dot" style="background:${PRIORITY_COLOR[t.priority||'보통']||'#9b9b9b'};"></span></td>
-      <td style="font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tkIsFieldNote(t) ? '<span class="badge tk-field">현장 메모</span> ' : ''}${FS.esc(t.title||'')}<span class="tk-host">${FS.esc(tkHost(t.asset_id, t))}${ticketCusts[t.customer_id] ? `<span class="tk-cust-m">${tkHost(t.asset_id, t) ? ' · ' : ''}${FS.esc(ticketCusts[t.customer_id])}</span>` : ''}</span></td>
+      <td style="font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tkIsFieldNote(t) ? '<span class="badge tk-field">현장 메모</span> ' : ''}${FS.esc(t.title||'')}<span class="tk-host${FS.isKo(tkHost(t.asset_id, t)) ? ' ko-host' : ''}">${FS.esc(tkHost(t.asset_id, t))}${ticketCusts[t.customer_id] ? `<span class="tk-cust-m">${tkHost(t.asset_id, t) ? ' · ' : ''}${FS.esc(ticketCusts[t.customer_id])}</span>` : ''}</span></td>
       <td style="font-size:12px;">${FS.esc(ticketCusts[t.customer_id]||'-')}</td>
       <td><span class="badge ${STATUS_BADGE[t.status||'접수']||'badge-gray'}">${FS.esc(t.status||'접수')}</span></td>
       <td>${t.priority ? `<span class="badge ${PRIORITY_BADGE[t.priority]||'badge-gray'}">${FS.esc(t.priority)}</span>` : '-'}</td>
@@ -758,7 +758,7 @@ function tlRenderInfo() {
     <h3 class="td-title">${FS.esc(t.title||'')}</h3>
     <div class="td-meta">
       <div><span>고객사</span>${FS.esc(ticketCusts[t.customer_id]||'-')}</div>
-      <div><span>장비</span>${a ? `<span class="td-asset" onclick="tkOpenAsset('${t.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}
+      <div><span>장비</span>${a ? `<span class="td-asset${FS.isKo(host) ? ' ko-host' : ''}" onclick="tkOpenAsset('${t.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}
         ${a && (a.serial || a.ip_address || a.bmc_ip) ? `<em class="td-asset-sub">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</em>` : ''}</div>
       <div><span>담당</span>${FS.esc(t.assignee||'-')}</div>
       <div><span>등록</span>${FS.formatDate(t.created_at)||'-'}${t.source === 'field_note' && t.created_by_name ? ` · ${FS.esc(t.created_by_name)} (현장)` : ''}${t.completed_at ? ` → <b style="color:var(--success);">${FS.formatDate(t.completed_at)} 완료</b>` : ''}</div>
@@ -1053,7 +1053,7 @@ function tkComboRender(total) {
   box.style.display = '';
   box.innerHTML = tkComboList.length ? tkComboList.map((a, i) => `
     <div class="tk-combo-item${i === tkComboSel ? ' sel' : ''}" onmousedown="event.preventDefault();tkPickAsset('${a.id}')">
-      <span class="tk-combo-host">${FS.esc(a.hostname || '-')}</span>
+      <span class="tk-combo-host${FS.isKo(a.hostname) ? ' ko-host' : ''}">${FS.esc(a.hostname || '-')}</span>
       <span class="tk-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip, cid ? '' : ticketCusts[a.customer_id]].filter(Boolean).join(' · '))}</span>
     </div>`).join('') + (total > tkComboList.length ? `<div class="tk-combo-more">외 ${total - tkComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
     : `<div class="tk-combo-more">${tkAssetsLoaded ? '일치하는 장비가 없습니다' : '장비 목록을 불러오는 중…'}</div>`;

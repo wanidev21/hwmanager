@@ -8,10 +8,16 @@
   .kb-layout { display:flex; gap:16px; }
   .kb-table-col { flex:1; min-width:0; }
   .kb-detail-col { width:360px; flex-shrink:0; }
+  @media (min-width:769px) and (max-width:1024px) {
+    .kb-layout.detail-open .kb-table-col { display:none; }
+    .kb-layout.detail-open .kb-detail-col { flex:1; width:auto; }
+  }
   @media (max-width:768px) {
     .quick-filter { height:44px; }
     .kb-layout { flex-direction:column; }
-    .kb-detail-col { width:100%; }
+    .kb-table-col, .kb-detail-col { flex:none; width:100%; }
+    .kb-layout.detail-open .kb-table-col { display:none; }
+    .kb-top:has(~ .kb-layout.detail-open) { display:none; }
   }
   .detail-section { margin-bottom:16px; }
   .detail-section h4 { font-family:var(--font-heading); font-size:12px; font-weight:700; text-transform:uppercase; color:var(--text-hint); letter-spacing:0.05em; margin-bottom:8px; }
@@ -21,6 +27,7 @@
   .keyword-tag { padding:2px 8px; background:var(--surface-2); color:var(--text-sub); border:1px solid var(--border); border-radius:0; font-size:11px; font-weight:600; }
 </style>
 
+<div class="kb-top">
 <div class="flex-between mb-3">
   <input type="text" class="form-input" id="kb-search" placeholder="제목·증상·원인·조치·키워드 검색..." oninput="renderTable()" style="max-width:360px;">
   <button class="btn btn-primary pc-only" onclick="openModal()">+ 새 KB</button>
@@ -34,6 +41,7 @@
   <span class="quick-filter" onclick="toggleFilter(this,'부품교체')">부품교체</span>
   <span class="quick-filter" onclick="toggleFilter(this,'펌웨어')">펌웨어</span>
 </div>
+</div>
 
 <div class="kb-layout">
   <div class="kb-table-col">
@@ -45,7 +53,7 @@
             <th>제목</th><th>관련벤더</th><th>키워드</th><th>등록일</th>
           </tr>
         </thead>
-        <tbody id="kb-tbody"></tbody>
+        <tbody id="kb-tbody"><tr class="loading-row"><td colspan="4"><span class="list-loading" role="status">불러오는 중…</span></td></tr></tbody>
       </table>
       </div>
       <div id="kb-empty" class="empty-state" style="display:none;">
@@ -113,14 +121,17 @@ function toArr(v) {
 let allArticles = [];
 let activeFilters = new Set();
 let kbSelectedId = null;
+let kbLoaded = false;
 
 function esc(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 function init() {
+  kbLoaded = false;
   activeFilters.clear();
   kbSelectedId = null;
+  document.querySelector('.kb-layout')?.classList.remove('detail-open');
   // 티켓 '지식베이스로 정리'에서 온 경우: 내용을 채운 등록 창 (저장은 확인 후)
   const d0 = window.hwPageFilter && window.hwPageFilter.page === 'kb' && window.hwPageFilter.kbDraft;
   const fromTicket = d0 && Date.now() - (d0.at || 0) < 60000 ? d0 : null;   // 1분 넘은 초안은 버려진 것으로 봄
@@ -129,6 +140,7 @@ function init() {
   document.querySelectorAll('.quick-filter').forEach(el => el.classList.remove('active'));
   const uid = FS.getCurrentUser().uid;
   FS.watch([['kb_articles', [['user_id', '==', uid]]]], ([articles]) => {
+    kbLoaded = true;
     allArticles = articles;
     allArticles.sort((a,b) => (b.created_at?.seconds||0) - (a.created_at?.seconds||0));
     renderTable();
@@ -144,7 +156,23 @@ function toggleFilter(el, tag) {
   renderTable();
 }
 
+function kbMarkSel() {
+  document.querySelectorAll('#kb-tbody tr[data-id]').forEach(r => {
+    const on = r.dataset.id === kbSelectedId;
+    r.classList.toggle('sel', on);
+    if (on) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current');
+  });
+}
+
+function closeKbDetail() {
+  kbSelectedId = null;
+  document.getElementById('kb-detail-col').style.display = 'none';
+  document.querySelector('.kb-layout')?.classList.remove('detail-open');
+  kbMarkSel();
+}
+
 function renderTable() {
+  if (!kbLoaded) return;
   const q = document.getElementById('kb-search').value.trim().toLowerCase();
   const filters = [...activeFilters].map(f => f.toLowerCase());
   let data = allArticles.filter(a => {
@@ -157,13 +185,12 @@ function renderTable() {
     return matchQ && matchF;
   });
   if (kbSelectedId && !data.find(a => a.id === kbSelectedId)) {
-    kbSelectedId = null;
-    document.getElementById('kb-detail-col').style.display = 'none';
+    closeKbDetail();
   }
   const tbody = document.getElementById('kb-tbody');
   document.getElementById('kb-empty').style.display = data.length ? 'none' : '';
   tbody.innerHTML = data.map(a => `
-    <tr onclick="showDetail('${a.id}', true)">
+    <tr data-id="${a.id}"${a.id === kbSelectedId ? ' class="sel" aria-current="true"' : ''} onclick="showDetail('${a.id}', true)">
       <td style="font-weight:500;">${FS.esc(a.title||'')}</td>
       <td>${FS.esc(toArr(a.related_vendors).join(', ')||'-')}</td>
       <td>${toArr(a.keywords).map(k=>`<span class="keyword-tag">${FS.esc(k)}</span>`).join(' ')}</td>
@@ -171,15 +198,17 @@ function renderTable() {
     </tr>`).join('');
 }
 
-// fromTap: 사용자가 목록을 눌러 연 경우만 폰에서 상세 위치로 스크롤 (실시간 갱신 때는 스크롤 안 함)
+// fromTap: 사용자가 목록을 눌러 연 경우만 폰에서 맨 위로 이동 (실시간 갱신 때는 스크롤 안 함)
 function showDetail(id, fromTap) {
   kbSelectedId = id;
   const a = allArticles.find(x=>x.id===id);
   if (!a) return;
   const col = document.getElementById('kb-detail-col');
   col.style.display = '';
+  document.querySelector('.kb-layout')?.classList.add('detail-open');
+  kbMarkSel();
   if (fromTap && window.matchMedia('(max-width:768px)').matches) {
-    requestAnimationFrame(() => FS.scrollToEl(col, 'start'));
+    document.getElementById('page-content').scrollTop = 0;
   }
   document.getElementById('detail-panel').innerHTML = `
     <div class="flex-between mb-3">
@@ -187,7 +216,7 @@ function showDetail(id, fromTap) {
       <div class="flex gap-1">
         <button class="btn btn-sm pc-only" onclick="openModal('${id}')">수정</button>
         <button class="btn btn-sm btn-danger pc-only" onclick="deleteKB('${id}')">삭제</button>
-        <button class="btn btn-ghost btn-sm" onclick="kbSelectedId=null;document.getElementById('kb-detail-col').style.display='none'" aria-label="닫기">${FS.icon('close', 16)}</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeKbDetail()" aria-label="닫기">${FS.icon('close', 16)}</button>
       </div>
     </div>
     ${a.symptom ? `<div class="detail-section"><h4>증상</h4><p>${esc(a.symptom)}</p></div>` : ''}

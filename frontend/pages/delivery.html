@@ -21,7 +21,7 @@
   display:flex; align-items:center; gap:8px; margin-bottom:20px;
   padding-bottom:16px; border-bottom:1px solid var(--border);
 }
-.edit-toolbar h3 { flex:1; font-size:15px; font-weight:600; }
+.edit-toolbar h3 { flex:1; font-size:var(--fs-lg); font-weight:600; }
 
 /* ── 품목 입력 테이블 ── */
 .item-table { width:100%; border-collapse:collapse; border:1px solid var(--ink); }
@@ -300,7 +300,7 @@
     <button class="btn btn-primary dn-pc-only" onclick="openEditor()">+ 새 납품확인서</button>
   </div>
   <div class="card" style="padding:0;overflow:hidden;">
-    <div class="dn-list-scroll">
+    <div class="dn-list-scroll table-wrap">
     <table class="table">
       <thead>
         <tr>
@@ -1007,7 +1007,7 @@ function dnRenderPicker() {
       <div class="dap-group"><span>${FS.esc(pname(pid))} · ${arr.length}대</span><button type="button" onclick="dnPickAll('${pid}')">모두 선택</button></div>
       ${arr.map(a => `<label class="dap-row">
         <input type="checkbox" ${dnPickSel.has(a.id) ? 'checked' : ''} onchange="dnPickToggle('${a.id}', this.checked)">
-        <span><span class="dap-host">${FS.esc(a.hostname || '(이름 없음)')}</span><br>
+        <span><span class="dap-host${FS.isKo(a.hostname || '(이름 없음)') ? ' ko-host' : ''}">${FS.esc(a.hostname || '(이름 없음)')}</span><br>
         <span class="dap-meta">${[a.serial, a.ip_address, a.model].filter(Boolean).map(FS.esc).join(' · ')}</span></span>
       </label>`).join('')}`).join('')
     : '<div class="dap-row" style="cursor:default;color:var(--text-hint);">해당하는 장비가 없습니다 — 고객사·자산에서 먼저 장비를 등록하세요</div>';

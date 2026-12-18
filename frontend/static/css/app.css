@@ -27,9 +27,9 @@
   --radius-lg: 0px;
   --shadow: none;
   --font-body: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;
-  --font-display: 'Space Mono', ui-monospace, monospace;                 /* 큰 숫자 전용 (보통 굵기 — 굵게 하면 뭉개짐) */
+  --font-display: 'Space Mono', 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;   /* 큰 숫자 전용 (보통 굵기 — 굵게 하면 뭉개짐) */
   --font-heading: 'Pretendard Variable', Pretendard, sans-serif;           /* 제목: 최대 700 굵기 */
-  --font-mono: 'Space Mono', ui-monospace, monospace;
+  --font-mono: 'Space Mono', 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', ui-monospace, monospace;
   /* 선택 상태(필터·칩·현재 상태) — 주황은 급한 것·주 버튼에만 쓰므로 선택은 잉크로 (§11) */
   --selected-bg: #111111;
   --selected-text: #ECEAE4;
@@ -50,7 +50,7 @@ body {
   font-family: var(--font-body);
   font-synthesis: none;   /* 굵기가 없는 글꼴을 억지로 두껍게 그려 뭉개지는 것 방지. 굵기는 최대 700 */
   -webkit-font-smoothing: antialiased;
-  font-size: 13px;
+  font-size: var(--fs-base);
   color: var(--text);
   background: var(--bg);
   display: flex;
@@ -122,7 +122,7 @@ body {
 }
 .sidebar-logo .logo-text {
   font-family: var(--font-heading);
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #ECEAE4;
@@ -136,7 +136,7 @@ body {
 
 .nav-group-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: #9C978B;
   text-transform: uppercase;
@@ -151,7 +151,7 @@ body {
   height: 36px;
   padding: 0 10px;
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: #D6D2C7;
   cursor: pointer;
@@ -241,7 +241,7 @@ body {
 /* ── 콘텐츠 ── */
 .page-title {
   font-family: var(--font-heading);
-  font-size: 22px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -264,7 +264,7 @@ body {
   margin-bottom: 16px;
 }
 .card-title {
-  font-size: 15px;
+  font-size: var(--fs-lg);
   font-weight: 700;
 }
 
@@ -274,7 +274,7 @@ body {
   padding: 0 14px;
   border: 1px solid var(--ink);
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
   font-weight: 600;
   background: var(--surface);
   color: var(--text);
@@ -321,7 +321,7 @@ body {
 .btn-sm {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .btn .ico { flex-shrink: 0; }
 
@@ -332,22 +332,33 @@ body {
   overflow-x: auto;   /* 상세 패널이 열려 폭이 좁아져도 오른쪽 열이 잘리지 않고 가로 스크롤 */
   background: var(--surface);
 }
+@media (min-width: 769px) {
+  /* 긴 목록에서도 머리줄이 늘 보이도록 (폰은 이중 스크롤을 피하기 위해 바깥 스크롤 유지) */
+  .table-wrap {
+    max-height: calc(100vh - 220px);
+    overflow: auto;
+  }
+}
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 .table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 9px 16px;
   text-align: left;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-sub);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   background: var(--surface-2);   /* 옅은 머리줄 (검정 띠는 화면이 무거워 보임) */
   border-bottom: 1px solid var(--ink);
+  box-shadow: inset 0 -1px 0 var(--ink);   /* sticky 상태에서도 아래 선 유지 */
   white-space: nowrap;
 }
 .table td {
@@ -355,16 +366,25 @@ body {
   border-bottom: 1px solid var(--border);
   color: var(--text);
   vertical-align: middle;
+  word-break: keep-all;   /* '스토리지' 같은 한글 단어가 어절 중간에서 끊기지 않도록 */
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table .nw {
+  white-space: nowrap;
 }
 .table tbody tr:last-child td {
   border-bottom: none;
 }
 .table tbody tr:hover {
-  background: #FFF3EC;
+  background: var(--surface-2);   /* 무채색 호버 ('주황은 급한 것에만' §11) */
 }
 /* 카드 안의 표는 카드 테두리만 (선이 겹쳐 두꺼워 보이지 않도록) */
 .card > .table-wrap, .card[style*="padding:0"] .table-wrap { border:none; }
-.table tbody tr.sel, .table tbody tr.sel:hover { background: var(--surface-2); }
+.table tbody tr.sel, .table tbody tr.sel:hover { background: color-mix(in srgb, var(--selected-bg) 8%, var(--surface)); }
 .table tbody tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--selected-bg); }
 .table-clickable tbody tr {
   cursor: pointer;
@@ -377,7 +397,7 @@ body {
   padding: 2px 7px;
   border-radius: 0;
   border: 1px solid var(--ink);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -412,7 +432,7 @@ html[data-theme="dark"] .badge-late, html[data-theme="dark"] .pt-due.over { back
 }
 
 .form-label {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--text-sub);
   display: block;
@@ -424,7 +444,7 @@ html[data-theme="dark"] .badge-late, html[data-theme="dark"] .pt-due.over { back
   border: 1px solid var(--ink);
   border-radius: 0;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: var(--fs-base);
   color: var(--text);
   background: var(--surface);
   outline: none;
@@ -497,7 +517,7 @@ html[data-theme="dark"] .badge-late, html[data-theme="dark"] .pt-due.over { back
 .modal-title,
 .modal-header h3 {
   font-family: var(--font-heading);
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -704,7 +724,7 @@ html[data-theme="dark"] {
   --selected-text: #111111;
 }
 html[data-theme="dark"] body { color-scheme: dark; }
-html[data-theme="dark"] .table tbody tr:hover { background: #2A2520; }
+html[data-theme="dark"] .table tbody tr:hover { background: var(--surface-2); }
 html[data-theme="dark"] .table th { background: var(--surface-2); }
 html[data-theme="dark"] ::placeholder { color: var(--text-hint); opacity: 1; }
 html[data-theme="dark"] .modal-header { background: #0C0C0B; }
@@ -888,8 +908,8 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
 
 /* 상단 제목 */
 .topbar-title { display:flex; align-items:baseline; gap:8px; min-width:0; }
-.topbar-group { font-size:12px; font-weight:600; color:var(--text-hint); white-space:nowrap; }
-.topbar-page  { font-family:var(--font-heading); font-size:18px; font-weight:700; letter-spacing:-0.02em; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.topbar-group { font-size:var(--fs-sm); font-weight:600; color:var(--text-hint); white-space:nowrap; }
+.topbar-page  { font-family:var(--font-heading); font-size:var(--fs-xl); font-weight:700; letter-spacing:-0.02em; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 /* 폰 전용 메뉴 항목·시트 머리 (PC에서는 숨김) */
 .nav-mobile-only, .sheet-head { display:none; }
@@ -1003,11 +1023,10 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
   }
   .topbar-back { height:44px; max-width:58%; margin-right:10px; font-size:14px; }
 
-  /* 컨텐츠 패딩 */
+  /* 컨텐츠 패딩: 현장 메모 FAB가 없는 화면·상세는 탭 바 여유(76px)만, FAB가 보이는 화면은 아래서 142px로 확장 */
   .content {
-    padding: 14px 14px;
-    /* 하단 탭 바가 홈 인디케이터 영역을 차지하므로 여유만 조금 */
-    padding-bottom: 32px;
+    --content-pb: 76px;
+    padding: 14px 14px calc(var(--content-pb) + env(safe-area-inset-bottom));
   }
 
   /* 페이지 타이틀 */
@@ -1067,7 +1086,7 @@ html[data-theme="dark"] .idle-warn { border-color: #5A564D; }
 
   /* stat-bar (수평 현황 바) 글씨 축소 */
   .ts-count { font-size: 20px; }
-  .ts-label { font-size: 10px; }
+  .ts-label { font-size: var(--fs-xs); }
 
   /* 카드 패딩 */
   .card { padding: 14px; }
@@ -1215,7 +1234,7 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
   .gs-overlay { padding:0; align-items:stretch; }
   .gs-panel { width:100%; max-width:none; max-height:none; height:100dvh; border:none; box-shadow:none; padding-top:env(safe-area-inset-top); animation:none; }
   .gs-hit { padding:13px 14px; }
-  .gs-title { font-size:15px; }
+  .gs-title { font-size:var(--fs-lg); }
 }
 
 /* ── 부품·RMA (static/js/parts.js — 티켓 상세·부품 화면 공용) ── */
@@ -1275,7 +1294,13 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
     -webkit-tap-highlight-color:transparent;
   }
   body[data-page="overview"] .fab:active, body[data-page="customers"] .fab:active, body[data-page="tickets"] .fab:active, body[data-page="jobs"] .fab:active { transform:translate(2px,2px); box-shadow:none; }
-  .content { padding-bottom: calc(142px + env(safe-area-inset-bottom)); }   /* 마지막 목록이 하단 탭·버튼(위 끝 128px)에 가리지 않도록 */
+  /* 마지막 목록이 하단 탭·현장 메모 버튼(위 끝 128px)에 가리지 않도록 — FAB가 실제로 보이는 상태에서만 142px */
+  body[data-page="overview"] .content,
+  body[data-page="customers"] .content,
+  body[data-page="tickets"]:not(:has(.ticket-layout.detail-open)) .content,
+  body[data-page="jobs"]:not(:has(.jb-layout.detail-open)) .content {
+    --content-pb: 142px;
+  }
 }
 .qi-panel { display:flex; flex-direction:column; max-width:560px; }
 .qi-bar { display:flex; align-items:center; gap:10px; height:56px; padding:0 14px; border-bottom:1px solid var(--ink); flex-shrink:0; }
@@ -1334,6 +1359,9 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
   }
 }
 
+/* 한글이 섞인 호스트명('이름 미정' 등)은 고정폭 대신 본문 글꼴 (§11) */
+.ko-host { font-family: var(--font-body) !important; }
+
 /* 첫 데이터를 받기 전 목록 자리 — '없습니다'와 구분 (첫 스냅샷이 오면 목록이 덮어씀) */
 .list-loading { display:block; grid-column:1 / -1; padding:24px 14px; text-align:center; font-size:var(--fs-base); color:var(--text-hint); }
 .table tr.loading-row td, #page-content tr.loading-row td:first-child { display:table-cell; cursor:default; }
@@ -1345,4 +1373,5 @@ html[data-theme="dark"] .gs-hit.sel, html[data-theme="dark"] .gs-hit:hover { bac
 .seg > button + button { border-left:1px solid var(--ink); }
 .seg > button:hover:not(.on) { background:var(--surface-2); }
 .seg > button.on { background:var(--selected-bg); color:var(--selected-text); }
+.seg > button b { font-family:var(--font-mono); margin-left:4px; }
 @media (max-width: 768px) { .seg > button { height:44px; } }

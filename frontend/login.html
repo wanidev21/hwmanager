@@ -11,6 +11,7 @@
   <link rel="icon" href="/static/icons/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
   <title>HW Manager - 로그인</title>
+  <script>try{if(localStorage.getItem('hw-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
@@ -23,9 +24,13 @@
   <style>
     /* app.css :root와 같은 값 (로그인은 app.css를 불러오지 않음 — 본문 레이아웃이 다름). 색을 바꿀 땐 두 곳을 함께 */
     :root {
-      --bg: #ECEAE4; --ink: #111111; --surface: #FFFFFF; --primary: #FF5A1F; --signal: #FFD23F; --text-sub: #4A4740;
+      --bg: #ECEAE4; --ink: #111111; --surface: #FFFFFF; --primary: #FF5A1F; --signal: #FFD23F; --text: #111111; --text-sub: #4A4740;
       --font-body: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;
-      --font-mono: 'Space Mono', ui-monospace, monospace;
+      --font-mono: 'Space Mono', 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', ui-monospace, monospace;
+    }
+    html[data-theme="dark"] {
+      --bg: #161513; --ink: #5A564D; --surface: #201F1C; --text: #ECEAE4; --text-sub: #BDB8AC;
+      color-scheme: dark;
     }
     /* 시그널 디자인 (app.css와 같은 톤: 콘크리트·검정·안전 주황) */
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -38,29 +43,31 @@
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      color: var(--ink);
+      color: var(--text);
     }
 
     .login-card {
       background: var(--surface);
       border: 2px solid var(--ink);
-      box-shadow: 8px 8px 0 var(--ink);
+      box-shadow: 8px 8px 0 rgba(17,17,17,0.35);
       width: 380px;
       display: flex;
       flex-direction: column;
     }
+    html[data-theme="dark"] .login-card { box-shadow: 8px 8px 0 rgba(0,0,0,0.55); }
     .login-stripe {
       height: 12px;
-      background: repeating-linear-gradient(-45deg, var(--ink) 0 10px, var(--primary) 10px 20px);
+      background: repeating-linear-gradient(-45deg, #111111 0 10px, var(--primary) 10px 20px);
     }
     .login-head {
-      background: var(--ink);
-      color: var(--bg);
+      background: #111111;
+      color: #ECEAE4;
       padding: 26px 28px 22px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
+    html[data-theme="dark"] .login-head { background: #0C0C0B; }
     .login-brand { display:flex; align-items:center; gap:10px; margin-left:-6px; }
     .login-brand svg { flex-shrink:0; }
     .login-tag {
@@ -91,11 +98,11 @@
       display: none;
       width: 100%;
       background: var(--primary);
-      border: 2px solid var(--ink);
+      border: 2px solid #111111;
       padding: 9px 13px;
       font-size: 12px;
       font-weight: 700;
-      color: var(--ink);
+      color: #111111;
       margin-bottom: 14px;
     }
     .error-box.show { display: block; }
@@ -104,9 +111,9 @@
       width: 100%;
       height: 54px;
       background: var(--surface);
-      color: var(--ink);
+      color: var(--text);
       border: 2px solid var(--ink);
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -116,7 +123,7 @@
       font-family: inherit;
       transition: transform 0.08s, box-shadow 0.08s;
     }
-    .btn-google:hover  { background: var(--signal); }
+    .btn-google:hover  { background: var(--signal); color: #111111; border-color: #111111; }
     .btn-google:active { transform: translate(2px, 2px); }
     .btn-google:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -132,7 +139,7 @@
         align-items: flex-start;
         padding: 56px 16px env(safe-area-inset-bottom);
       }
-      .login-card { width: 100%; box-shadow: 6px 6px 0 var(--ink); }
+      .login-card { width: 100%; box-shadow: 6px 6px 0 rgba(17,17,17,0.35); }
       .login-title { font-size: 36px; }
     }
 
@@ -146,13 +153,13 @@
     .exit-overlay.show { display: flex; }
     .exit-box {
       background: var(--surface); border: 2px solid var(--ink); width: 100%; max-width: 320px;
-      padding: 22px 20px 18px; box-shadow: 6px 6px 0 var(--ink);
+      padding: 22px 20px 18px; box-shadow: 6px 6px 0 rgba(17,17,17,0.35);
     }
-    .exit-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .exit-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
     .exit-msg { font-size: 13px; font-weight: 600; color: var(--text-sub); line-height: 1.6; margin-bottom: 18px; }
     .exit-btn {
-      width: 100%; height: 48px; border: 2px solid var(--ink);
-      background: var(--primary); color: var(--ink); font-size: 15px; font-weight: 700;
+      width: 100%; height: 48px; border: 2px solid #111111;
+      background: var(--primary); color: #111111; font-size: 16px; font-weight: 700;
       font-family: inherit; cursor: pointer;
     }
   </style>

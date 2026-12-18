@@ -510,6 +510,7 @@
       // 티켓 상세는 구독 해제·목록 복귀까지 하는 전용 닫기 사용
       if (_visible(q('detail-col')) && currentPage === 'tickets' && fn('closeTicketDetail'))
         return { label: '티켓 목록', close: () => window.closeTicketDetail() };
+      if (_visible(q('kb-detail-col')) && fn('closeKbDetail')) return { label: '목록', close: () => window.closeKbDetail() };
       for (const id of ['detail-col', 'kb-detail-col', 'note-detail', 'proj-asset-panel']) {   // KB·사내장비·기술노트·워런티 상세 패널
         const el = q(id);
         if (_visible(el)) return { label: '목록', close: () => { el.style.display = 'none'; } };
@@ -852,7 +853,7 @@
         .slice(0, 30);
       box.innerHTML = hits.length ? hits.map(a => `
         <div class="gs-hit" data-asset="${a.id}">
-          <span class="gs-title mono">${FS.esc(a.hostname || a.serial || '-')}</span>
+          <span class="gs-title${FS.isKo(a.hostname || a.serial || '-') ? '' : ' mono'}">${FS.esc(a.hostname || a.serial || '-')}</span>
           <span class="gs-meta">${FS.esc([cust(a.customer_id), a.location, a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</span>
         </div>`).join('') : '<div class="gs-hint">일치하는 장비가 없습니다</div>';
     }
@@ -864,7 +865,7 @@
       document.getElementById('qi-title').textContent = '현장 메모';
       const a = qiAsset;
       document.getElementById('qi-asset').innerHTML = a.asset_id
-        ? `<span class="mono">${FS.esc(a.asset_host || '-')}</span><span class="qi-asset-meta">${FS.esc([a.customer_name, a.asset_serial && 'S/N ' + a.asset_serial].filter(Boolean).join(' · '))}</span>`
+        ? `<span class="${FS.isKo(a.asset_host) ? 'ko-host' : 'mono'}" style="font-size:15px;font-weight:600;">${FS.esc(a.asset_host || '-')}</span><span class="qi-asset-meta">${FS.esc([a.customer_name, a.asset_serial && 'S/N ' + a.asset_serial].filter(Boolean).join(' · '))}</span>`
         : '<span class="qi-asset-meta">장비 없이 남김 — PC에서 장비를 연결하세요</span>';
       if (!keepText) qiText.value = '';
       _qiDraftSave();
@@ -1008,7 +1009,7 @@
       };
       add('장비', gsData.assets, a => ({
         score: score(a.hostname, a.serial, a.ip_address, a.bmc_ip, a.model, a.location),
-        page: 'customers', filter: { assetId: a.id }, mono: true,
+        page: 'customers', filter: { assetId: a.id }, mono: !FS.isKo(a.hostname || a.serial || '(이름 없음)'),
         title: a.hostname || a.serial || '(이름 없음)',
         meta: join([cust(a.customer_id) + (a.project_id ? ' › ' + proj(a.project_id) : ''), a.ip_address, a.serial, a.model]),
       }), 8);

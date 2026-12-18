@@ -282,6 +282,17 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 /* 폰: BMC IP는 IP 아래 작은 글자로, OS·펌웨어 열은 상세에서 */
 #asset-table .as-bmc { display:none; }
 /* 담당자 열(PC): 서버에 적은 담당자는 그대로, 비어 있어 지역 담당자를 보여 주는 줄은 이름·번호 모두 흐리게 + '지역' */
+/* 기본 열(Hostname·S/N·IP·담당자)은 어느 고객사든 같은 순서·너비 — 고객사를 바꿔도 같은 자리에서 찾도록 (2026-12-18) */
+@media (min-width:769px) {
+  /* 너비 고정: 보조 열(OS 등)이 있어도 Hostname이 줄어 S/N·IP 자리가 밀리지 않게. 남는 폭은 맨 끝 빈 열이 가져감.
+     넘치는 글자는 한 줄로 '…' (줄 높이를 일정하게, 전체는 마우스를 올리면 보임) */
+  #asset-table { table-layout:fixed; }
+  #asset-table th.th-num { width:44px; }
+  #asset-table th.as-c-host { width:200px; } #asset-table th.as-c-sn { width:110px; }
+  #asset-table th.as-c-ip { width:150px; } #asset-table th.as-c-ct { width:170px; } #asset-table th.as-c-opt { width:130px; }
+  #asset-table td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #asset-table td .as-work { overflow:hidden; text-overflow:ellipsis; }
+}
 #asset-table .as-ct { white-space:nowrap; }
 #asset-table .as-ct a { color:var(--primary-text); text-decoration:none; }
 #asset-table .as-ct a:hover { text-decoration:underline; }
@@ -408,15 +419,16 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
             <thead>
               <tr>
                 <th class="pc-only th-num">#</th>
-                <th class="th-sort" onclick="sortAssets('hostname')">Hostname<i class="sort-ind" data-k="hostname"></i></th>
-                <th class="th-sort" onclick="sortAssets('serial')">S/N<i class="sort-ind" data-k="serial"></i></th>
-                <th class="th-sort" onclick="sortAssets('contact')">담당자<i class="sort-ind" data-k="contact"></i></th>
-                <th class="th-sort" onclick="sortAssets('ip_address')">IP<i class="sort-ind" data-k="ip_address"></i></th>
-                <th class="th-sort" onclick="sortAssets('bmc_ip')">BMC IP<i class="sort-ind" data-k="bmc_ip"></i></th>
-                <th class="th-sort" onclick="sortAssets('os')">OS<i class="sort-ind" data-k="os"></i></th>
-                <th class="th-sort" onclick="sortAssets('bios_version')">BIOS<i class="sort-ind" data-k="bios_version"></i></th>
-                <th class="th-sort" onclick="sortAssets('bmc_version')">BMC<i class="sort-ind" data-k="bmc_version"></i></th>
-                <th class="th-sort" onclick="sortAssets('raid_version')">RAID<i class="sort-ind" data-k="raid_version"></i></th>
+                <th class="th-sort as-c-host" onclick="sortAssets('hostname')">Hostname<i class="sort-ind" data-k="hostname"></i></th>
+                <th class="th-sort as-c-sn" onclick="sortAssets('serial')">S/N<i class="sort-ind" data-k="serial"></i></th>
+                <th class="th-sort as-c-ip" onclick="sortAssets('ip_address')">IP<i class="sort-ind" data-k="ip_address"></i></th>
+                <th class="th-sort as-c-ct" onclick="sortAssets('contact')">담당자<i class="sort-ind" data-k="contact"></i></th>
+                <th class="th-sort as-c-opt" onclick="sortAssets('bmc_ip')">BMC IP<i class="sort-ind" data-k="bmc_ip"></i></th>
+                <th class="th-sort as-c-opt" onclick="sortAssets('os')">OS<i class="sort-ind" data-k="os"></i></th>
+                <th class="th-sort as-c-opt" onclick="sortAssets('bios_version')">BIOS<i class="sort-ind" data-k="bios_version"></i></th>
+                <th class="th-sort as-c-opt" onclick="sortAssets('bmc_version')">BMC<i class="sort-ind" data-k="bmc_version"></i></th>
+                <th class="th-sort as-c-opt" onclick="sortAssets('raid_version')">RAID<i class="sort-ind" data-k="raid_version"></i></th>
+                <th class="as-wide as-fill" aria-hidden="true"></th>
               </tr>
             </thead>
             <tbody id="asset-tbody"></tbody>
@@ -1053,33 +1065,33 @@ function renderAssets() {
   const assets = allAssets.filter(a => a.project_id === selectedProjectId && igShown(a)).sort(assetCmp);
   document.getElementById('bc-asset-count').textContent = assets.length ? `${assets.length}대` : '';
   document.querySelectorAll('#asset-panel .sort-ind').forEach(el => {
-    if (el.closest('#asset-table')) el.closest('th').classList.toggle('as-wide', !['hostname', 'serial', 'ip_address'].includes(el.dataset.k));
+    if (el.closest('#asset-table')) el.closest('th').classList.toggle('as-wide', !['hostname', 'serial', 'ip_address'].includes(el.dataset.k));   // 폰은 Hostname·S/N·IP만
     el.textContent = el.dataset.k === assetSort.key ? (assetSort.dir > 0 ? '▲' : '▼') : '';
   });
   document.getElementById('asset-empty').style.display = assets.length ? 'none' : '';
-  // 값이 하나도 없는 열은 숨김 (OS·펌웨어를 아직 모르는 설치 건에서 '-'만 늘어서지 않게)
+  // 기본 열(Hostname·S/N·IP·담당자)은 값이 없어도 늘 보임 — 고객사마다 열이 달라지면 매번 찾아야 함.
+  // 보조 열(BMC IP·OS·펌웨어)만 값이 하나도 없으면 숨김 (설치 전 건에서 '-'만 늘어서지 않게)
   const show = k => assets.some(a => a[k]);
-  const OPT = ['ip_address', 'bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
-  OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) || (k === 'ip_address' && show('bmc_ip')) ? '' : 'none'; });
-  // 담당자 열 (PC): 서버마다 담당자를 적은 프로젝트에서만 (모두 지역 담당자뿐이면 지역 줄에 이미 보이므로 숨김).
-  // 서버 담당자가 빈 줄은 지역 담당자를 흐리게 + '지역' 표시. 폰은 열 대신 서버에 적은 담당자만 Hostname 아래 작은 글자로
-  const showCt = assets.some(a => a.contact || a.contact_phone);
-  document.querySelector('#asset-table .sort-ind[data-k="contact"]').closest('th').style.display = showCt ? '' : 'none';
+  const OPT = ['bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
+  OPT.forEach(k => { document.querySelector(`#asset-table .sort-ind[data-k="${k}"]`).closest('th').style.display = show(k) ? '' : 'none'; });
+  // 담당자 열 (PC): 서버에 적은 담당자, 없으면 지역 담당자를 흐리게 + '지역' 표시, 둘 다 없으면 '-'.
+  // 폰은 열 대신 서버에 적은 담당자만 Hostname 아래 작은 글자로
   const ctTd = a => {
-    if (!showCt) return '';
     const c = igContact(a), tel = igTelHref(c.phone);
     if (!c.name && !c.phone) return '<td class="as-wide">-</td>';
     return `<td class="as-wide as-ct${c.own ? '' : ' as-ct-group'}"${c.own ? '' : ' title="서버 담당자가 없어 지역 담당자를 보여 줍니다"'}>${escHtml(c.name || '-')}${c.own ? '' : '<span class="as-ct-tag">지역</span>'}${tel ? `<a class="as-work" href="tel:${escHtml(tel)}" onclick="event.stopPropagation()">${escHtml(igTelText(c.phone))}</a>` : ''}</td>`;
   };
-  const td = (a, k) => k === 'ip_address' ? (show(k) || show('bmc_ip') ? `<td class="mono-cell as-ip">${escHtml(a[k] || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>` : '')
-    : show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}">${escHtml(a[k] || '-')}</td>` : '';
+  const ipTd = a => `<td class="mono-cell as-ip">${escHtml(a.ip_address || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>`;
+  const td = (a, k) => show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}" title="${escHtml(a[k] || '')}">${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
     return `<tr onclick="viewAsset('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
-      <td class="${FS.isKo(a.hostname) ? '' : 'mono-cell'}" style="font-weight:600;">${escHtml(a.hostname || '-')}${(() => { const w = a.work_name && a.work_name !== a.hostname ? escHtml(a.work_name) : '', b = icBadge(a) ? `<span class="ig-nb">${escHtml(icBadge(a))}</span>` : '', wb = [w, b].filter(Boolean).join(' · '), c = igContact(a), ct = c.own ? `<span class="as-ct-sub">${wb ? ' · ' : ''}담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : ''; return (wb || ct) ? `<span class="as-work${wb ? '' : ' as-ct-only'}">${wb}${ct}</span>` : ''; })()}</td>
+      <td class="${FS.isKo(a.hostname) ? '' : 'mono-cell'}" style="font-weight:600;" title="${escHtml([a.hostname, a.work_name].filter(Boolean).join(' — '))}">${escHtml(a.hostname || '-')}${(() => { const w = a.work_name && a.work_name !== a.hostname ? escHtml(a.work_name) : '', b = icBadge(a) ? `<span class="ig-nb">${escHtml(icBadge(a))}</span>` : '', wb = [w, b].filter(Boolean).join(' · '), c = igContact(a), ct = c.own ? `<span class="as-ct-sub">${wb ? ' · ' : ''}담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : ''; return (wb || ct) ? `<span class="as-work${wb ? '' : ' as-ct-only'}">${wb}${ct}</span>` : ''; })()}</td>
       <td class="mono-cell as-sn">${escHtml(a.serial || '-')}</td>
+      ${ipTd(a)}
       ${ctTd(a)}
       ${OPT.map(k => td(a, k)).join('')}
+      <td class="as-wide as-fill"></td>
     </tr>`;
   }).join('');
 }

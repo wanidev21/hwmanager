@@ -3,7 +3,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, collectionGroup, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
 
 let env;
 const ALLOWED = 'member@example.com';
@@ -38,6 +38,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'kb_articles/k1'), { title: '내 KB', user_id: 'u-member' });
     await setDoc(doc(db, 'audit_logs/a1'), { action: '등록', by: 'u-member' });
     await setDoc(doc(db, 'parts/p1'), { name: 'GPU', status: '요청' });
+    await setDoc(doc(db, 'worklogs/u-member_2026-12-18'), { user_id: 'u-member', date: '2026-12-18', memo: '오늘' });
   });
 });
 
@@ -112,4 +113,63 @@ test('변경 이력: 본인 이름으로 추가만, 수정·삭제는 관리자�
   await assertFails(addDoc(collection(member(), 'audit_logs'), { action: '수정', by: 'u-member2' }));
   await assertFails(updateDoc(doc(member(), 'audit_logs/a1'), { action: '삭제' }));
   await assertFails(deleteDoc(doc(admin(), 'audit_logs/a1')));
+});
+
+// ── 업무일지 (2026-12-18) ──
+test('업무일지: 내 진행 기록을 모든 티켓에서 한 번에 조회 (컬렉션 그룹), 허용 계정만', async () => {
+  await assertSucceeds(getDocs(query(collectionGroup(member(), 'logs'), where('by', '==', 'u-member'))));
+  for (const db of [anon(), stranger(), unverified()]) {
+    await assertFails(getDocs(query(collectionGroup(db, 'logs'), where('by', '==', 'u-member'))));
+  }
+  // 컬렉션 그룹으로는 내 기록만 (조건 없이 전부, 남의 기록 조회 불가 — 티켓 안의 기록은 위 규칙대로 팀 모두 읽음)
+  await assertFails(getDocs(collectionGroup(member(), 'logs')));
+  await assertFails(getDocs(query(collectionGroup(member2(), 'logs'), where('by', '==', 'u-member'))));
+  await assertSucceeds(getDocs(collection(member2(), 'tickets/t1/logs')));
+  // 읽기만 넓힘 — 쓰기 규칙은 그대로 (남의 이름으로 기록 불가)
+  await assertFails(addDoc(collection(member2(), 'tickets/t1/logs'), { text: 'x', by: 'u-member' }));
+});
+
+test('업무일지 메모: 본인 것만, 문서 id는 <내 uid>_<날짜>, 메모는 글자(5000자 이내)', async () => {
+  await assertSucceeds(getDoc(doc(member(), 'worklogs/u-member_2026-12-18')));
+  await assertFails(getDoc(doc(member2(), 'worklogs/u-member_2026-12-18')));
+  await assertSucceeds(setDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { memo: '고침' }, { merge: true }));
+  await assertSucceeds(setDoc(doc(member(), 'worklogs/u-member_2026-12-19'), { user_id: 'u-member', date: '2026-12-19', memo: '새 날' }));
+  // 남의 uid 자리에 먼저 만들어 두기(그 사람이 그날 메모를 못 쓰게) 차단
+  await assertFails(setDoc(doc(member2(), 'worklogs/u-member_2026-12-20'), { user_id: 'u-member2', date: '2026-12-20', memo: 'x' }));
+  // id의 날짜와 date 칸이 다르면 차단
+  await assertFails(setDoc(doc(member(), 'worklogs/u-member_2026-12-21'), { user_id: 'u-member', date: '2026-12-22', memo: 'x' }));
+  await assertFails(setDoc(doc(member(), 'worklogs/u-member_2026-12-23'), { user_id: 'u-member', date: '2026-12-23', memo: 'x'.repeat(5001) }));
+  await assertFails(updateDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { user_id: 'u-member2' }));
+  await assertFails(deleteDoc(doc(member2(), 'worklogs/u-member_2026-12-18')));
+  await assertSucceeds(getDocs(query(collection(member(), 'worklogs'), where('user_id', '==', 'u-member'))));
+  await assertFails(getDocs(collection(member(), 'worklogs')));
+  await assertFails(getDocs(query(collection(member2(), 'worklogs'), where('user_id', '==', 'u-member'))));
+});
+
+test('업무일지 메모: 앱이 쓰는 merge 저장의 생성·수정 경계', async () => {
+  const set = (db, id, d) => setDoc(doc(db, 'worklogs/' + id), d, { merge: true });
+  // 처음 쓰는 날 (merge 생성) — 앱은 user_id·date·memo·updated_at을 함께 씀
+  await assertSucceeds(set(member(), 'u-member_2026-12-24', { user_id: 'u-member', date: '2026-12-24', memo: 'a', updated_at: new Date() }));
+  await assertFails(set(member(), 'u-member_2026-12-25', { memo: 'user_id·date 없음' }));
+  // 남의 메모: 덮어쓰기·사칭 생성 불가
+  await assertFails(set(member2(), 'u-member_2026-12-18', { memo: '덮어쓰기' }));
+  await assertFails(updateDoc(doc(member2(), 'worklogs/u-member_2026-12-18'), { memo: '덮어쓰기' }));
+  await assertFails(set(member2(), 'u-member_2026-12-26', { user_id: 'u-member', date: '2026-12-26', memo: '사칭' }));
+  // 날짜 형식·실제 날짜
+  await assertFails(set(member(), 'u-member_20261227', { user_id: 'u-member', date: '20261227', memo: 'x' }));
+  await assertFails(set(member(), 'u-member_2026-99-99', { user_id: 'u-member', date: '2026-99-99', memo: 'x' }));
+  // 수정 경로: 길이·형식·날짜 바꾸기
+  await assertFails(updateDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { memo: 'x'.repeat(5001) }));
+  await assertFails(updateDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { memo: 12 }));
+  await assertFails(updateDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { date: '2026-12-19' }));
+  // updated_at은 시각만 (앱은 serverTimestamp)
+  await assertSucceeds(set(member(), 'u-member_2026-12-18', { memo: 'b', updated_at: serverTimestamp() }));
+  await assertFails(set(member(), 'u-member_2026-12-18', { memo: 'b', updated_at: 'x'.repeat(6000) }));
+  await assertFails(set(member(), 'u-member_2026-12-18', { memo: 'b', updated_at: { a: 1 } }));
+  // 정해진 칸 밖의 큰 값으로 글자 수 제한 우회 불가
+  await assertFails(updateDoc(doc(member(), 'worklogs/u-member_2026-12-18'), { extra: 'x'.repeat(6000) }));
+  for (const db of [anon(), stranger(), unverified()]) {
+    await assertFails(getDoc(doc(db, 'worklogs/u-member_2026-12-18')));
+  }
+  await assertSucceeds(deleteDoc(doc(member(), 'worklogs/u-member_2026-12-24')));
 });

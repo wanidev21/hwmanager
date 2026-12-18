@@ -38,8 +38,8 @@ TEST_UID = 'smoke-test'
 TEST_EMAIL = 'smoke@hwmanager.test'
 SESSION = 'hwm-smoke'
 
-PAGES = ['overview', 'customers', 'tickets', 'parts', 'jobs', 'warranty', 'calendar', 'delivery', 'kb', 'tech']
-PC_ONLY = {'calendar', 'delivery'}   # 폰에서는 메뉴 없음 (열면 홈으로)
+PAGES = ['overview', 'customers', 'tickets', 'parts', 'jobs', 'warranty', 'calendar', 'delivery', 'kb', 'worklog']
+PC_ONLY = {'calendar', 'delivery', 'worklog'}   # 폰에서는 메뉴 없음 (열면 홈으로)
 VIEWPORTS = {'pc': (1366, 800), 'phone': (390, 844)}
 
 AB = shutil.which('agent-browser') or 'agent-browser'

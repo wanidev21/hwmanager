@@ -317,6 +317,13 @@ window.FS = {
       return !cur.exists;
     }));
   },
+  // 정해진 id 문서에 바꾼 칸만 쓰기 (없으면 만듦, 서버 응답을 기다리지 않음). 예: 업무일지 하루 메모 worklogs/<uid>_<날짜>
+  setNow(collection, id, data) {
+    const now = firebase.firestore.FieldValue.serverTimestamp();
+    // Promise: 서버가 받으면 true, 거절되면 false(토스트). 오프라인이면 연결될 때까지 끝나지 않음 — 기다리지 말 것
+    return _track(_db.collection(collection).doc(id).set({ ...data, updated_at: now }, { merge: true }))
+      .then(() => true, e => { _writeFailed(e); return false; });
+  },
   updateNow(collection, id, data) {
     const now = firebase.firestore.FieldValue.serverTimestamp();
     _track(_db.collection(collection).doc(id).update({ ...data, updated_at: now })).catch(_writeFailed);
@@ -369,6 +376,7 @@ window.FS = {
   // 여러 컬렉션 실시간 구독. 모든 컬렉션의 첫 데이터가 도착한 뒤,
   // 이후 어느 쪽이든 변경될 때마다 cb([docs, docs, ...]) 호출.
   // specs: [['customers'], ['kb_articles', [['user_id', '==', uid]]], ...]
+  //   컬렉션 그룹(모든 티켓의 logs 등): ['logs', 조건, { group: true }] — 문서마다 _parent(부모 문서 id, 예: 티켓 id)를 붙임
   // 반환값(stop)으로 개별 해제 가능. 페이지 전환 시 index.html이 unwatchAll() 호출.
   watch(specs, cb) {
     const results = new Array(specs.length);
@@ -384,21 +392,27 @@ window.FS = {
         try { cb(results.slice()); } catch (e) { console.error('[FS.watch] render error', e); }
       });
     };
-    const unsubs = specs.map(([collection, conditions = []], i) => {
-      let ref = _db.collection(collection);
+    const unsubs = specs.map(([collection, conditions = [], opt = {}], i) => {
+      let ref = opt.group ? _db.collectionGroup(collection) : _db.collection(collection);
       for (const [field, op, value] of conditions) {
         ref = ref.where(field, op, value);
       }
-      return ref.onSnapshot(snap => {
+      // opt.meta: 캐시에서 온 결과인지(fromCache)도 알려 줌 — 서버 확인 전 빈 목록을 '없음'으로 믿으면 안 되는 화면용(업무일지 메모)
+      return ref.onSnapshot(opt.meta ? { includeMetadataChanges: true } : {}, snap => {
         // 로컬 쓰기 직후 serverTimestamp가 null이 되지 않도록 추정값 사용
-        results[i] = snap.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: 'estimate' }) }));
+        results[i] = snap.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: 'estimate' }),
+          ...(opt.group ? { _parent: doc.ref.parent.parent ? doc.ref.parent.parent.id : '' } : {}) }));
+        if (opt.meta) results[i].fromCache = snap.metadata.fromCache;
         loaded[i] = true;
         emit();
       }, err => {
         console.error(`[FS.watch] ${collection}`, err);
         if (window.Toast) Toast.error('데이터 동기화 오류: ' + (err.code || err.message));
-        // 오류 난 컬렉션은 빈 목록으로 보고 나머지라도 그림 (기다리다 화면이 로딩 상태로 멈추지 않도록)
-        if (!loaded[i]) { results[i] = []; loaded[i] = true; emit(); }
+        // 오류 난 컬렉션은 빈 목록으로 보고 나머지라도 그림 (기다리다 화면이 로딩 상태로 멈추지 않도록).
+        // 목록에 failed 표시 — '없음'과 '못 읽음'을 구분해야 하는 화면용 (예: 업무일지 메모를 빈 칸으로 보고 덮어쓰지 않게)
+        // 첫 데이터 뒤의 오류면 마지막 값은 그대로 두고 failed만 붙여 알림 (구독은 끝났으므로 화면이 쓰기를 막을 수 있게)
+        if (!loaded[i]) { results[i] = Object.assign([], { failed: true }); loaded[i] = true; emit(); }
+        else { results[i] = Object.assign(results[i].slice(), { failed: true }); emit(); }
       });
     });
 

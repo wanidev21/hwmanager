@@ -1,4 +1,4 @@
-const CACHE = 'hwm-v50';
+const CACHE = 'hwm-v51';
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
@@ -7,7 +7,7 @@ const SDK = [
 // 화면 조각 — 설치 때 미리 저장해, 업데이트 직후 신호 없는 전산실에서도 한 번도 안 연 화면이 열리도록
 // (새 화면을 만들면 여기에도 추가. 없는 파일이 있으면 설치가 실패하므로 실제 파일만)
 const PAGES = ['overview', 'tickets', 'jobs', 'parts', 'customers', 'warranty', 'delivery', 'calendar',
-  'kb', 'tech', 'users', 'audit'].map(p => `/pages/${p}.html`);
+  'kb', 'worklog', 'users', 'audit'].map(p => `/pages/${p}.html`);
 // 화면 조각에서 기능별로 나눈 스크립트 (static/js/pages/ — 파일을 추가·삭제하면 여기도)
 const PAGE_JS = ['delivery-paste', 'delivery-print', 'delivery-bulk', 'tickets-draft', 'tickets-kb', 'tickets-export',
   'customers-io', 'customers-spec', 'customers-bom', 'customers-groups', 'customers-split', 'customers-install', 'customers-copy', 'customers-cells', 'customers-grid', 'customers-sheet', 'customers-lenovo', 'jobs-templates', 'install-jobs'].map(f => `/static/js/pages/${f}.js`);

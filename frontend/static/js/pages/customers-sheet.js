@@ -53,17 +53,19 @@ const ssE = ceGrid({
   render: () => ssRender(),
   // 한 열만 붙이면 P/N과 설명의 짝이 어긋날 수 있음 (저장한 뒤에는 줄이 구분 순서로 바뀌어 있음)
   pasted: s => {
-    // 레노버 P/N뿐인 표를 분류 없이 붙임 → 이름으로 짐작할 수밖에 없어 부속까지 들어감
-    const got = ssRows.slice(s.i0, s.i1 + 1).filter(r => r.pn && r.desc && !r.cat);
-    if (s.c1 > s.c0 && got.length > 4 && got.filter(r => LV_PN.test(r.pn)).length >= got.length * .8) {
-      Toast.warn('레노버 부품 표라면 Commodity Type 열까지 함께 복사하세요 — 필요한 부품만 골라 넣을 수 있습니다 (Ctrl+Z로 되돌리기)', 8000);
-      return;
-    }
+    ssAskRaw(ssRows.slice(s.i0, s.i1 + 1));
     const k = s.c0 === s.c1 && s.i1 - s.i0 > 1 && SS_COLS[s.c0][0], other = { pn: 'desc', desc: 'pn' }[k];
     if (other && ssRows.slice(s.i0, s.i1 + 1).some(r => r[other])) Toast.warn('P/N과 설명이 줄마다 맞는지 확인하세요 — 저장한 표는 구분 순서로 정렬되어 원본과 줄 순서가 다릅니다', 7000);
   },
   table: (plain, html) => ssPasteTable(html.some(sbIsHead) ? html : plain),
 });
+// 분류 없이 붙은 레노버 부품 목록(열을 나눠 붙여도)이면 쓸 부품을 고르는 창으로. 넣지 않고 닫으면 붙인 줄이 그대로 남음
+const ssRawNote = 'Commodity Type 열이 없어 설명만 보고 골랐습니다 — 넣을 부품이 맞는지 확인하세요';
+function ssAskRaw(pasted) {   // 붙인 자리의 줄만 (따로 적어 둔 줄은 건드리지 않게)
+  const raw = pasted.filter(r => (r.pn || r.desc) && !r.cat && !r.off);
+  if (ssLock(ssAsset(ssId)) || !lvRaw(raw) || raw.filter(r => r.qty).length < raw.length * .8) return;
+  lvOpen([{ id: ssId, raw, rows: raw.map(r => ({ pn: r.pn, desc: r.desc, type: '', qty: r.qty })) }], [ssRawNote]);
+}
 // 머리글(파트·설명·수량)이 있는 부품 표: 이 서버의 스펙을 표의 내용으로 바꿈
 function ssPasteTable(rows) {
   const lenovo = lvRows(rows);   // 레노버 부품 표는 쓸 부품을 고르는 창으로 (머리글 없이 복사해도)
@@ -79,6 +81,11 @@ function ssPasteTable(rows) {
   const { groups, skipped } = sbFromRows(rows, sbAutoMap(rows));
   if (!groups.length) { Toast.warn('부품 줄을 찾지 못했습니다'); return true; }
   if (groups.length > 1) { Toast.warn(`여러 건의 스펙(${groups.map(g => g.name || '제목 없음').slice(0, 3).join(', ')})이 들어 있는 표입니다 — 이 서버의 부품 줄만 복사해 붙여 주세요`, 6000); return true; }
+  const its = groups[0].items;
+  if (!its.some(it => it.rawCat) && lvRaw(its)) {   // 분류 없는 레노버 목록: 표를 바꾸지 않고 고르는 창부터
+    lvOpen([{ id: ssId, rows: its.map(it => ({ pn: it.pn, desc: it.desc, type: '', qty: it.qty ? String(it.qty) : it.rawQty })) }], [ssRawNote]);
+    return true;
+  }
   const had = ssRows.filter(r => r.pn || r.desc).length, all = groups[0].items, take = all.slice(0, SS_MAX), out = [groups[0].name, ...skipped].filter(Boolean);
   ssE.keep();
   ssRows = ssEdit[ssId].rows = take.map(it => ({ ...ssBlank(), pn: it.pn, desc: it.desc, qty: it.qty ? String(it.qty) : it.rawQty, cat: it.rawCat }));

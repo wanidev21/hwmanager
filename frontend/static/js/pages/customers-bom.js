@@ -180,6 +180,8 @@ function sbParse(map) {
   sbMap = isTable ? (map || sbAutoMap(sbRows)) : null;
   const res = isTable ? sbFromRows(sbRows, sbMap) : sbFromText(text);
   sbGroups = res.groups; sbCur = 0;
+  // 분류 없이 옮긴 레노버 부품 목록: 부속은 꺼 둠 (Commodity Type이 있으면 sbFromRows에서 정함)
+  if (isTable && !(sbMap.type >= 0)) sbGroups.filter(g => !g.items.some(it => it.rawCat) && lvRaw(g.items)).forEach(g => g.items.forEach(it => { it.on = lvKind('', it.desc).tier === 1; }));
   document.getElementById('sb-note').textContent = !text.trim() ? '' : !sbGroups.length ? '부품 줄을 찾지 못했습니다'
     : (isTable ? '' : '표가 아닌 글이라 줄마다 P/N과 수량을 추정했습니다. ') + '수량은 서버 1대 기준으로 들어갑니다.'
       + (res.skipped.length ? ` 넣지 않은 줄 ${res.skipped.length}개: ${res.skipped.slice(0, 3).join(' / ').slice(0, 160)}` : '');

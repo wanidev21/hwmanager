@@ -4,7 +4,7 @@
 // 파일 이름의 S/N으로 서버를 찾고, 쓸 부품만 골라 스펙 표에 넣음 (저장은 스펙 표의 [저장]). 여러 서버의 파일은 같은 부품끼리 한 줄로 모아 한 번만 고름
 // 넣을지와 종류를 정하는 순서: Commodity Type → 설명 → '확인 필요'. 저장된 같은 P/N에서는 이름만. P/N 옆 [검색]은 제조사와 P/N만 보냄
 const LV_HEAD = { desc: 'description', type: 'commodity type', pn: 'part number', qty: 'installed qty' };
-let lvFiles = [];   // [{ id: 서버, rows: 부품 줄, sn: 맞춘 S/N, at: 파일로 넣었을 때만 파일 이름의 시각 }]
+let lvFiles = [];   // [{ id: 서버, rows: 부품 줄, sn: 맞춘 S/N, at: 파일로 넣었을 때만 파일 이름의 시각, raw: 이미 표에 붙은 줄(고른 것으로 바꿈) }]
 let lvParts = [];   // [{ pn, src: 엑셀의 설명, desc, on, key, cat, flag, known, tier, qty: { 서버 id: 수량 } }]
 let lvNotes = [], lvMore = false, lvEdited = false, lvBusy = false;
 
@@ -52,8 +52,13 @@ function lvKind(type, desc) {
   if (/^ELECTRONIC CARDS/.test(T)) return g.key === 'gpu' ? k('gpu', '', 1, false) : has(/back\s*plane/i) ? etc('Backplane', 2) : etc('기타', 3);
   if (/^MECHANICAL/.test(T)) return has(/\brails?\b/i) && !has(/\bCMA\s+for\b|cable\s*management/i) ? k('rail') : etc('기타', 3);
   if (/^(LABELS|ACCKIT|CAPACITORS|SYSTEM BOARDS)/.test(T)) return etc('기타', 3);
+  // 분류 없이 P/N·설명만 있는 표: 껍데기·고정 부품과 내부 케이블·메인보드·CMA는 접고, 설명으로 모르는 것은 보이게
+  if (!T && (['메인보드', 'CMA'].includes(g.cat) || has(/^mechanical\b|\bmiscellaneous\b|\bfasteners?\b|^super\s*cap|\bEIA\b|\bcable,?\s*internal\b/i))) return etc(g.cat || '기타', 3);
+  if (!T && g.cat === 'Transceiver') return k('etc', g.cat, 1, false);
   return g.sure && g.key !== 'etc' ? k(g.key, '', 1, false) : k('etc', g.cat, 2, false);   // 처음 보는 종류: 버리지 않고 확인
 }
+// Commodity Type 없이 P/N·설명만 옮긴 레노버 부품 목록인지: 레노버 P/N이 대부분이고 더미·라벨 같은 부속이 섞여 있음 (쓸 부품만 추린 표는 아님)
+const lvRaw = items => items.length > 4 && items.filter(r => LV_PN.test(r.pn) && r.desc).length >= items.length * .8 && items.some(r => lvKind('', r.desc).tier === 3);
 // 디스크는 모델만으로 용량·종류가 안 읽히면 '종류 · 용량 · 모델'로
 const lvDisk = t => { const x = spParseDisk(t); return x.capacity + '|' + x.type; };
 const lvName = (key, r) => key !== 'disks' || lvDisk(r.model) === r.capacity + '|' + r.type ? r.model : [r.type, r.capacity, r.model].map(x => x || '-').join(' · ');
@@ -163,7 +168,7 @@ function lvRender() {
   if (!lvFiles.length) return;
   const rest = lvParts.filter(p => p.tier === 3 && !p.on).length, on = lvParts.filter(p => p.on), ask = lvParts.filter(p => lvFlag(p) && (p.on || p.tier < 3)).length;
   document.getElementById('lv-info').innerHTML = `<b>${lvFiles.map(f => FS.esc(ssName(ssAsset(f.id) || {}))).join(', ')}</b>${lvFiles.length > 1 ? ` (${lvFiles.length}대 — 고른 내용이 모두에 들어갑니다)` : ''}`;
-  const had = lvFiles.filter(f => lvNow(f.id).some(r => r.pn || r.desc)).map(f => ssName(ssAsset(f.id) || {}));
+  const had = lvFiles.filter(f => lvNow(f.id).some(r => (r.pn || r.desc) && !(f.raw || []).includes(r))).map(f => ssName(ssAsset(f.id) || {}));
   document.getElementById('lv-note').textContent = lvNotes.join('\n');
   document.getElementById('lv-had').textContent = had.length ? `이미 스펙이 있는 서버(${had.join(', ')})는 여기서 고른 부품 종류만 바뀌고 나머지는 남습니다` : '';
   document.getElementById('lv-table').innerHTML = `<table class="sb-table"><thead><tr><th>넣기</th><th>구분</th><th>P/N</th><th>설명</th><th>수량</th><th>참고</th></tr></thead><tbody>${lvParts.map((p, i) => p.tier === 3 && !p.on && !lvMore ? '' :
@@ -198,7 +203,7 @@ function lvApply() {
     if (!a || a.project_id !== ssPid || ssLock(a) || ssSn(a) !== f.sn || (f.at !== undefined && ssServers().filter(x => ssSn(x) === f.sn).length > 1)) { gone.push(f.id); return; }
     if (!mine.length) return;
     const e = ssStart(a), kinds = new Set(mine.map(p => { const c = lvCat(p.cat), k = p.key === 'etc' ? sbKind(c, '').key : p.key; return lvGroup(k, c); }));
-    const stay = e.rows.filter(r => { const [k, l] = Object.entries(ssSpec([r]))[0] || []; return k ? !kinds.has(lvGroup(k, l[0].cat)) : r.qty || r.cat; });   // 적다 만 줄은 남겨 저장할 때 알림
+    const stay = e.rows.filter(r => { if ((f.raw || []).includes(r)) return false; const [k, l] = Object.entries(ssSpec([r]))[0] || []; return k ? !kinds.has(lvGroup(k, l[0].cat)) : r.qty || r.cat; });   // 적다 만 줄은 남겨 저장할 때 알림
     e.undo.push(e.rows.map(r => ({ ...r })));
     if (e.undo.length > 50) e.undo.shift();
     e.rows = [...mine.map(p => ({ ...ssBlank(), pn: p.pn, desc: p.desc, qty: lvNum(p, f.id), cat: p.key === 'etc' ? lvCat(p.cat) : SP_PARTS.find(x => x.key === p.key).label })), ...stay];

@@ -2,7 +2,7 @@
 // 선언만 하는 파일 (CLAUDE.md §7.1). 접두어 lv. 스펙 표는 customers-sheet.js, 부품 해석은 customers-bom.js, 구성 모양은 customers-spec.js
 //
 // 파일 이름의 S/N으로 서버를 찾고, 쓸 부품만 골라 스펙 표에 넣음 (저장은 스펙 표의 [저장]). 여러 서버의 파일은 같은 부품끼리 한 줄로 모아 한 번만 고름
-// 종류를 정하는 순서: 앱에 저장된 같은 P/N → Commodity Type → 설명 → '확인 필요'. P/N 옆 [검색]은 제조사와 P/N만 보냄
+// 넣을지와 종류를 정하는 순서: Commodity Type → 설명 → '확인 필요'. 저장된 같은 P/N에서는 이름만. P/N 옆 [검색]은 제조사와 P/N만 보냄
 const LV_HEAD = { desc: 'description', type: 'commodity type', pn: 'part number', qty: 'installed qty' };
 let lvFiles = [];   // [{ id: 서버, rows: 부품 줄, sn: 맞춘 S/N, at: 파일로 넣었을 때만 파일 이름의 시각 }]
 let lvParts = [];   // [{ pn, src: 엑셀의 설명, desc, on, key, cat, flag, known, tier, qty: { 서버 id: 수량 } }]
@@ -10,9 +10,12 @@ let lvNotes = [], lvMore = false, lvEdited = false, lvBusy = false;
 
 // Commodity Type 값이 든 열 (머리글 없이 복사한 표를 알아봄). 없으면 -1
 const LV_TYPE = /^(PROCESSORS|MEMORY|DRIVES AND STORAGE|TRANSCEIVERS|LINE CORDS|CHASSIS|ADAPTERS|POWER AND COOLING|CABLES|ELECTRONIC CARDS|MECHANICAL( PART| ASSEMBLY)?|LABELS|ACCKIT|CAPACITORS|SYSTEM BOARDS)( - .+)?$/;
+const LV_PN = /^\d{2}[A-Z]{1,2}\d{3,4}$/i;   // 레노버 부품 번호 (03NY513·46M6205)
 function lvTypeCol(rows) {
   for (let c = 0, w = Math.max(0, ...rows.map(r => r.length)); c < w; c++) {
     const v = rows.map(r => sbCell(r[c])).filter(Boolean), hit = v.filter(x => LV_TYPE.test(x));
+    // 몇 줄만 복사했어도 모든 줄이 'Commodity Type · 레노버 P/N · 수량'이면 맞음
+    if (c && v.length && rows.filter(r => r.some(x => sbCell(x))).every(r => LV_TYPE.test(sbCell(r[c])) && LV_PN.test(sbCell(r[c + 1])) && spQty(r[c + 2]))) return c;
     if (hit.length > 2 && hit.length >= v.length * .8 && hit.some(x => x.includes(' - '))) return c;
   }
   return -1;
@@ -54,30 +57,24 @@ function lvKind(type, desc) {
 // 디스크는 모델만으로 용량·종류가 안 읽히면 '종류 · 용량 · 모델'로
 const lvDisk = t => { const x = spParseDisk(t); return x.capacity + '|' + x.type; };
 const lvName = (key, r) => key !== 'disks' || lvDisk(r.model) === r.capacity + '|' + r.type ? r.model : [r.type, r.capacity, r.model].map(x => x || '-').join(' · ');
-// 앱에 저장된 P/N → { key, cat, name } (나중에 고친 서버의 이름). 종류가 서로 다르게 저장돼 있으면 clash
+// 앱에 저장된 P/N → { name } (나중에 고친 서버의 이름)
 function lvKnown() {
   const map = new Map(), time = a => a.updated_at && a.updated_at.toMillis ? a.updated_at.toMillis() : +new Date(a.updated_at || 0) || 0;
   allAssets.filter(a => a.spec).sort((a, b) => time(a) - time(b)).forEach(a => Object.entries(spClean(a.spec)).forEach(([key, rows]) => rows.filter(r => r.pn && !icHas([r])).forEach(r => {
-    const id = r.pn.toUpperCase(), was = map.get(id);
-    map.set(id, { key, cat: !was || was.cat === r.cat ? r.cat || '' : null, name: lvName(key, r) || (was && was.name) || '', clash: !!was && (was.clash || was.key !== key) });
+    const name = lvName(key, r);
+    if (name) map.set(r.pn.toUpperCase(), { name });
   })));
   return map;
 }
 // 저장된 이름이 엑셀 설명과 같은 부품을 말하는지 (숫자가 든 낱말이나 4글자 넘는 낱말이 하나라도 같으면). 줄이 밀려 저장된 기록이 다른 서버로 퍼지지 않게
 const lvWords = t => new Set((String(t).toLowerCase().match(/[a-z0-9가-힣.]+/g) || []).filter(w => (/\d/.test(w) ? w.length > 2 : w.length > 3) && !/^(thinksystem|lenovo)$/.test(w)));
 const lvSame = (a, b) => { const x = lvWords(a), y = [...lvWords(b)]; return !x.size || !y.length || y.some(w => x.has(w)); };
-// 부품 한 줄을 넣을지·종류·이름
+// 부품 한 줄을 넣을지·종류·이름. 넣을지와 종류는 엑셀의 분류로만 정하고(부속까지 저장한 적이 있어도 기준이 흔들리지 않게), 저장된 P/N에서는 고쳐 둔 이름만 가져옴
 function lvPick(r, known) {
-  const k = lvKind(r.type, r.desc), w = r.pn && known.get(r.pn.toUpperCase());
-  const out = { on: k.tier === 1, tier: k.tier, key: k.key, cat: k.cat, desc: r.desc || (w && w.name) || '', flag: k.sure ? '' : '종류 확인', known: false };
-  if (!w) return out;
-  if (w.clash) return { ...out, tier: Math.min(2, k.tier), flag: '종류가 다르게 저장된 P/N' };
-  if (r.desc && w.name && !lvSame(w.name, r.desc)) return { ...out, flag: [out.flag, '저장된 이름이 엑셀과 달라 엑셀 값을 씀'].filter(Boolean).join(' · ') };
-  // '기타'로만 저장된 것보다 엑셀의 종류가 정확함. 접어 두는 부품(내부 케이블 등)은 이름까지 같을 때만 저장된 대로
-  if (w.key === 'etc' && ((w.cat || '기타') === '기타' || (k.tier === 3 && r.desc && w.name !== r.desc))) return out;
+  const k = lvKind(r.type, r.desc), w = r.pn && known.get(r.pn.toUpperCase()), name = (w && w.name) || '';
   // 디스크 이름은 엑셀과 용량·종류가 같게 읽힐 때만 (이름에 용량이 없거나 잘못 저장된 값이 퍼지지 않게)
-  const name = w.key === 'disks' && !(r.desc && lvDisk(w.name) === lvDisk(r.desc)) ? r.desc : w.name || out.desc;
-  return { on: true, tier: 1, key: w.key, cat: w.key === 'etc' ? w.cat || (k.key === 'etc' && k.cat) || '기타' : '', desc: name, flag: '', known: true };
+  const use = name && (!r.desc || (lvSame(name, r.desc) && (k.key !== 'disks' || lvDisk(name) === lvDisk(r.desc))));
+  return { on: k.tier === 1, tier: k.tier, key: k.key, cat: k.cat, desc: use ? name : r.desc, flag: k.sure ? '' : '종류 확인', known: !!use };
 }
 
 async function lvFilesIn(list) {   // 고르거나 끌어다 놓은 파일들
@@ -176,7 +173,7 @@ function lvRender() {
       <td class="lv-pn"><span class="mono">${FS.esc(p.pn || '-')}</span>${p.pn ? ` <a href="https://www.google.com/search?q=${FS.esc(encodeURIComponent('Lenovo ' + p.pn))}" target="_blank" rel="noopener noreferrer" aria-label="${FS.esc(p.pn)} 검색 (새 탭)">검색 ↗</a>` : ''}</td>
       <td class="lv-desc"><input type="text" class="form-input" value="${FS.esc(p.desc)}" oninput="lvSet(${i}, 'desc', this.value)" aria-label="${i + 1}번째 부품 설명" autocomplete="off" spellcheck="false">${p.known && p.desc !== p.src ? `<div class="text-hint">엑셀: ${FS.esc(p.src)}</div>` : ''}</td>
       <td class="lv-q">${FS.esc(lvQty(p))}</td>
-      <td>${lvFlag(p) ? `<span class="sb-flag">${FS.esc(lvFlag(p))}</span>` : p.known ? '<span class="text-hint">저장된 P/N</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+      <td>${lvFlag(p) ? `<span class="sb-flag">${FS.esc(lvFlag(p))}</span>` : p.known && p.desc !== p.src ? '<span class="text-hint">저장된 이름</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
   const more = document.getElementById('lv-more');
   more.style.display = rest || lvMore ? '' : 'none';
   more.textContent = lvMore ? '더미·라벨 등 접기' : `더미·라벨·내부 케이블 등 ${rest}줄 보기`;

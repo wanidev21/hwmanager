@@ -53,6 +53,12 @@ const ssE = ceGrid({
   render: () => ssRender(),
   // 한 열만 붙이면 P/N과 설명의 짝이 어긋날 수 있음 (저장한 뒤에는 줄이 구분 순서로 바뀌어 있음)
   pasted: s => {
+    // 레노버 P/N뿐인 표를 분류 없이 붙임 → 이름으로 짐작할 수밖에 없어 부속까지 들어감
+    const got = ssRows.slice(s.i0, s.i1 + 1).filter(r => r.pn && r.desc && !r.cat);
+    if (s.c1 > s.c0 && got.length > 4 && got.filter(r => LV_PN.test(r.pn)).length >= got.length * .8) {
+      Toast.warn('레노버 부품 표라면 Commodity Type 열까지 함께 복사하세요 — 필요한 부품만 골라 넣을 수 있습니다 (Ctrl+Z로 되돌리기)', 8000);
+      return;
+    }
     const k = s.c0 === s.c1 && s.i1 - s.i0 > 1 && SS_COLS[s.c0][0], other = { pn: 'desc', desc: 'pn' }[k];
     if (other && ssRows.slice(s.i0, s.i1 + 1).some(r => r[other])) Toast.warn('P/N과 설명이 줄마다 맞는지 확인하세요 — 저장한 표는 구분 순서로 정렬되어 원본과 줄 순서가 다릅니다', 7000);
   },

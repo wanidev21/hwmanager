@@ -2,7 +2,7 @@
 // 선언만 하는 파일 (CLAUDE.md §7.1). 접두어 ss. 표 동작은 customers-cells.js, 부품 해석은 customers-bom.js(sbItem·sbSpecRows), 구성 모양은 customers-spec.js
 //
 // 서버 표에서 스펙 없이 등록 → 여기서 S/N마다 스펙을 넣음. 열은 메일의 부품 표와 같은 순서(파트·설명·수량) + 구분(비우면 설명으로 추정)
-// 여러 서버를 오가며 고치고 한 번에 저장. 다른 서버에서 자동으로 가져오지 않음 (같은 스펙이면 표를 복사해 붙임)
+// 여러 서버를 오가며 고치고 한 번에 저장. 다른 서버에서 자동으로 가져오지 않음 — 같은 스펙이면 '다른 서버에도 넣기'로 넣을 서버를 직접 고름
 const SS_COLS = [['pn', 'P/N', 150], ['desc', '설명', 430], ['qty', '수량', 70], ['cat', '구분', 140]];
 const SS_MAX = 200;
 let ssPid = null, ssId = null;
@@ -129,6 +129,7 @@ function ssRender() {
     `<tr${r.off ? ' class="ss-off"' : ''}><td class="gr-no">${i + 1}</td>${SS_COLS.map(([k, l], c) => `<td><input type="text" class="form-input${r.src && r[k] !== (k === 'qty' ? String(r.src.row.qty || '') : r.src[k]) || (!r.src && r[k]) ? ' gr-new' : ''}" data-ce="${i}-${c}" aria-label="${i + 1}번째 줄 ${l}" value="${FS.esc(r[k])}"${
       k === 'cat' ? ` list="ss-cats" placeholder="${FS.esc(ssHint(r))}"` : k === 'qty' ? ' inputmode="numeric"' : k === 'pn' ? ' data-ime="sn"' : ''}${lock ? ' readonly' : ''} autocomplete="off" spellcheck="false" oninput="ssSet(this,${i},${c})"></td>`).join('')}</tr>`).join('')}</tbody>`;
   document.getElementById('ss-add').style.display = lock ? 'none' : '';
+  document.getElementById('ss-copy').style.display = ssServers().length > 1 ? '' : 'none';
   ssMem(); ssList();
 }
 function ssMem() {   // 메모리 합계 (컨사인먼트 포함)
@@ -142,6 +143,71 @@ function ssSet(el, i, c) {
   el.classList.add('gr-new');
   if (k === 'desc') { const cat = document.querySelector(`#ss-wrap [data-ce="${i}-3"]`); if (cat) cat.placeholder = ssHint(r); }
   ssMem(); ssList();
+}
+
+// ── 이 스펙을 다른 서버에도 넣기 ── 고른 서버의 표를 이 표의 내용으로 바꿈. 저장은 스펙 표의 [저장]에서 한 번에
+// 컨사인먼트는 서버마다 설치 완료 때 따로 반영되므로 빼고, 설치 때 교체된 출하 부품은 교체 전으로
+let ssCpOn = new Set();
+const ssCpRows = () => ssRows.filter(r => (r.pn || r.desc || r.qty || r.cat) && !ssMark(r)).map(r => {
+  const row = r.src && { ...r.src.row };
+  if (row) delete row.removed;
+  return { ...ssBlank(), pn: r.pn, desc: r.desc, qty: r.qty, cat: r.cat, src: row ? { ...r.src, row } : null };
+});
+const ssCpList = () => ssServers().filter(a => a.id !== ssId);
+const ssCpCount = a => ssEdit[a.id] ? ssEdit[a.id].rows.filter(r => (r.pn || r.desc) && !r.off).length : ssCount(spOf(a));
+function ssCpOpen() {
+  if (FS.pcOnly('스펙 넣기')) return;
+  const rows = ssCpRows(), bad = ssRows.findIndex(r => !ssMark(r) && ((r.qty && !spQty(r.qty)) || (!r.pn && !r.desc && (r.qty || r.cat))));
+  if (!rows.some(r => r.pn || r.desc)) { Toast.info('이 서버의 스펙이 비어 있습니다 — 먼저 부품을 넣으세요'); return; }
+  if (bad >= 0) { ssE.focus(bad, 1); Toast.error(`${bad + 1}번째 줄의 P/N·설명과 수량을 먼저 확인하세요`); return; }   // 잘못된 줄이 여러 서버로 퍼지지 않게
+  ssCpOn = new Set();
+  const a = ssAsset(ssId);
+  document.getElementById('sc-sum').textContent = `${ssName(a)}의 부품 ${rows.length}줄을 고른 서버에 그대로 넣습니다`;
+  ssCpRender();
+  document.getElementById('sc-modal').style.display = 'flex';
+}
+function ssCpClose() { document.getElementById('sc-modal').style.display = 'none'; ssCpOn = new Set(); }
+function ssCpRender() {
+  const groups = allProjects.find(p => p.id === ssPid)?.groups || {};
+  let last = null;
+  document.getElementById('sc-list').innerHTML = ssCpList().map(a => {
+    const g = igOf(a) ? a.group_id : '', head = Object.keys(groups).length && g !== last ? `<div class="ss-g">${FS.esc(g ? igLabel(groups[g]) : '지역 없음')}</div>` : '';
+    last = g;
+    const lock = ssLock(a), n = ssCpCount(a);
+    return `${head}<label class="sc-row${lock ? ' off' : ''}"><input type="checkbox" data-sc="${a.id}"${ssCpOn.has(a.id) ? ' checked' : ''}${lock ? ' disabled' : ''} onchange="ssCpPick('${a.id}', this.checked)">
+      <span><b>${FS.esc(ssName(a))}</b><small>${FS.esc([a.work_name || a.hostname, a.model].filter(Boolean).join(' · '))}</small></span>
+      <span class="sc-st">${lock ? '설치 완료' : n ? `부품 ${n}줄 (덮어씀)` : '스펙 없음'}</span></label>`;
+  }).join('');
+  ssCpBtn();
+}
+function ssCpBtn() {
+  const btn = document.getElementById('sc-ok'), n = ssCpOn.size;
+  btn.disabled = !n; btn.textContent = n ? `${n}대에 넣기` : '넣기';
+}
+function ssCpPick(id, on) { ssCpOn[on ? 'add' : 'delete'](id); ssCpBtn(); }
+function ssCpEmpty() {   // 스펙 없는 서버 모두 (이미 고른 것은 그대로)
+  const list = ssCpList().filter(a => !ssLock(a) && !ssCpCount(a));
+  if (!list.length) { Toast.info('스펙이 없는 서버가 없습니다'); return; }
+  list.forEach(a => ssCpOn.add(a.id));
+  ssCpRender();
+}
+function ssCpNone() { ssCpOn = new Set(); ssCpRender(); }
+function ssCpApply() {
+  if (FS.pcOnly('스펙 넣기') || !ssPid) return;
+  let n = 0, gone = 0;
+  ssCpOn.forEach(id => {
+    const a = ssAsset(id);
+    if (!a || a.project_id !== ssPid || id === ssId || ssLock(a)) { gone++; return; }   // 고르는 사이 바뀜
+    const e = ssStart(a);
+    e.undo.push(e.rows.map(r => ({ ...r })));   // 그 서버를 열고 Ctrl+Z로 되돌릴 수 있게
+    if (e.undo.length > 50) e.undo.shift();
+    e.rows = ssCpRows();
+    n++;
+  });
+  ssCpClose();
+  ssList();
+  if (n) Toast.success(`서버 ${n}대에 넣었습니다 — 아래 [저장]을 눌러야 저장됩니다`, 5000);
+  if (gone) Toast.warn(`그사이 삭제·이동되었거나 설치 완료된 서버 ${gone}대에는 넣지 않았습니다`, 6000);
 }
 
 async function ssSave() {

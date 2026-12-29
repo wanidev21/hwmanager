@@ -7,7 +7,7 @@
 //   컨사인먼트가 있는 서버만 장착·인식(사무실에서 장착하면 재포장도) 항목이 생기고, 완료할 때 그 부품을 spec에 넣음
 const IC_MARK = '컨사인먼트';   // 고객 제공 부품 표시 (장애 때 구분, 두 번 넣지 않기 위한 표시이기도 함)
 const IC_KIND = { memory: '메모리', disks: '디스크', etc: '기타 부품' };
-let icGroup = null, icAsset = null, icBusy = false;   // 창에 보이는 그룹 또는 서버 하나
+let icGroup = null, icAsset = null, icBusy = false;   // 창에 보이는 그룹 또는 서버 하나 (서버 하나면 같은 지역의 서버를 이전·다음으로 넘김)
 
 // ── 현장 정보: 직배송처럼 사전에 모르는 값을 현장에서 칸마다 적음 (폰·PC, 설치 전후 모두 — 사전 값도 확정이 아니라 고칠 수 있음)
 // 라벨이 미리 깔린 양식에 값만 적고, 칸을 떠날 때 그 칸만 저장 (오프라인 가능). 누가 언제 적었는지는 install.field.<칸>
@@ -27,6 +27,7 @@ function icInfoLeave() {
 }
 // 이름을 모를 때 넣어 둔 임시 Hostname(업무명 그대로·'이름 미정')은 빈 칸으로 보임
 const icTempHost = a => !a.hostname || a.hostname === a.work_name || a.hostname === '이름 미정';
+const icName = a => icTempHost(a) ? a.serial || a.hostname || '-' : a.hostname;   // 이름을 모르는 서버는 S/N으로 구분
 const icInfoVal = (a, k) => k === 'hostname' && icTempHost(a) ? '' : String(a[k] || '');
 const icInfoEmpty = a => IC_INFO_ALL.filter(([k]) => !icInfoVal(a, k)).map(([, l]) => l);
 function icInfoHtml(a) {
@@ -41,7 +42,7 @@ function icInfoHtml(a) {
   return `<details class="ic-info"${open ? ' open' : ''} ontoggle="icInfoOpen.set('${a.id}', this.open)">
     <summary>현장 정보 <small>${n}/${IC_INFO_ALL.length} · 칸을 떠나면 저장</small></summary>
     ${IC_INFO.map(([t, fs]) => `<div class="ic-info-sec"><h5>${t}</h5><div class="ic-info-row">${fs.map(fld).join('')}</div></div>`).join('')}
-    <label class="ic-fld ic-fld-memo"><span>메모</span><textarea class="form-textarea" rows="2" data-ic="${a.id}-f-memo" onchange="icInfoSet('${a.id}','memo',this)">${FS.esc(a.memo || '')}</textarea></label>
+    <label class="ic-fld ic-fld-memo"><span>메모</span><textarea class="form-textarea" rows="2" placeholder="이 서버에 저장 (장애로 등록되지 않음)" data-ic="${a.id}-f-memo" onchange="icInfoSet('${a.id}','memo',this)">${FS.esc(a.memo || '')}</textarea></label>
   </details>`;
 }
 // 칸을 떠날 때 저장. ime.js가 떠날 때 고치는 값(한글 상태로 친 IP 등)을 받도록 그 뒤에 읽음
@@ -171,9 +172,10 @@ function icPlan(a) {
 }
 
 // ── 창 ──
+const icSort = (a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }) || (a.serial || '').localeCompare(b.serial || '') || a.id.localeCompare(b.id);
 function icServers() {
   return allAssets.filter(a => icAsset ? a.id === icAsset : icGroup && a.group_id === icGroup)
-    .sort((a, b) => (a.hostname || '').localeCompare(b.hostname || '', 'ko', { numeric: true }) || (a.serial || '').localeCompare(b.serial || ''));
+    .sort(icSort);
 }
 function icOpen(groupId, assetId) {
   icGroup = groupId || null; icAsset = assetId || null;
@@ -192,7 +194,33 @@ function icLog() {
   window.hwPageFilter = { page: 'jobs', jobId: j.id, view: '전체' };
   loadPage('jobs');
 }
-function icClose() { document.getElementById('ic-modal').style.display = 'none'; icGroup = icAsset = null; }
+// 폰에서 서버를 눌렀을 때: 설치 전이면 상세를 거치지 않고 바로 설치 확인 (메모가 장애로 가지 않게). 그 밖에는 장비 상세
+function icTap(id) {
+  if (FS.isField() && FS.installPending(allAssets.find(x => x.id === id), allProjects)) icOpen(null, id); else viewAsset(id);
+}
+// 서버 하나를 볼 때 이전·다음으로 넘길 서버 (같은 지역)
+function icMates() {
+  const a = icAsset && allAssets.find(x => x.id === icAsset);
+  return a && igOf(a) ? allAssets.filter(x => x.project_id === a.project_id && x.group_id === a.group_id).sort(icSort) : [];
+}
+// 쓰던 칸을 떠나게 해 저장시킴 (iOS는 버튼을 눌러도 칸에 커서가 남아, 그대로 다시 그리면 쓴 값이 저장되지 않음)
+function icBlur() { const el = document.activeElement; if (el && el.dataset && el.dataset.ic) el.blur(); }
+function icGo(step) {
+  const list = icMates(), a = list[list.findIndex(x => x.id === icAsset) + step];
+  if (!a) return;
+  icBlur();
+  icAsset = a.id;
+  icRender();
+  document.querySelector('#ic-modal .modal-body').scrollTop = 0;
+}
+function icDetail() { const id = icAsset; icClose(); viewAsset(id); }
+function icIncident() {   // 설치 중 불량 등 정말 장애일 때만
+  const a = allAssets.find(x => x.id === icAsset);
+  if (!a) return;
+  icBlur();
+  avFieldNote(a);
+}
+function icClose() { icBlur(); document.getElementById('ic-modal').style.display = 'none'; icGroup = icAsset = null; }
 function icRender() {
   const modal = document.getElementById('ic-modal');
   if (!modal || modal.style.display !== 'flex') return;
@@ -201,6 +229,12 @@ function icRender() {
   const doneN = list.filter(a => icState(a).done).length;
   document.getElementById('ic-sum').textContent = [g && igLabel(g), list.length > 1 && `설치 완료 ${doneN}/${list.length}대`].filter(Boolean).join(' · ');
   document.getElementById('ic-job').style.display = icGroup && g ? '' : 'none';
+  const mates = icMates(), at = mates.findIndex(x => x.id === icAsset), nav = document.getElementById('ic-nav');
+  nav.style.display = mates.length > 1 ? '' : 'none';
+  document.getElementById('ic-prev').disabled = at <= 0;
+  document.getElementById('ic-next').disabled = at >= mates.length - 1;
+  document.getElementById('ic-pos').textContent = `${at + 1} / ${mates.length}대 · 설치 완료 ${mates.filter(x => icState(x).done).length}`;
+  document.getElementById('ic-one').style.display = icAsset ? '' : 'none';
   document.getElementById('ic-log').style.display = icLogJob(list[0]) ? '' : 'none';
   const box = document.getElementById('ic-list'), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ic : '';
   // 현장 정보 칸에 쓰는 중이면 다시 그리지 않고 칸을 떠날 때 그림 — 쓰는 도중 칸을 바꿔 끼우면 한글 조합 중인 마지막 글자가 빠짐
@@ -210,11 +244,19 @@ function icRender() {
   modal.style.setProperty('--ic-top', (modal.querySelector('.modal-header')?.offsetHeight || 0) + 'px');   // 고정되는 서버 제목 줄이 창 머리줄 아래에
   if (focus) box.querySelector(`[data-ic="${focus}"]`)?.focus();   // 다시 그려도 키보드 위치 유지
 }
+// 부품 구성 (접어 둠). 설치 전에는 출고 스펙 — '출고 스펙 확인'을 하려면 무엇이 들어 있어야 하는지 보여야 함
+const icSpecOpen = new Set();   // 펼친 서버 (다시 그려도 유지)
+function icSpecHtml(a, done) {
+  const rows = spTableRows(a), n = rows.filter(r => !r.off).length, t = done ? '부품 구성' : '출고 스펙';
+  if (!rows.length) return `<div class="ic-sub" style="margin-top:8px;">${t}: 입력된 부품이 없습니다</div>`;
+  return `<details class="ic-info"${icSpecOpen.has(a.id) ? ' open' : ''} ontoggle="icSpecOpen[this.open ? 'add' : 'delete']('${a.id}')"><summary>${t} <small>부품 ${n}줄</small></summary>
+    <div class="ic-spec">${avPartsTable(rows)}</div></details>`;
+}
 function icServerHtml(a) {
   const ins = a.install || {}, s = icState(a), mem = igMemCheck(a);
   const odd = !!mem && mem.ok && icChoice(a).includes('memory') && icMode(a, 'memory') !== mem.mode;   // 용량 계산과 다른 선택
-  const head = `<div class="ic-head"><b>${FS.esc(a.hostname || '-')}</b><span class="ic-sn">S/N ${FS.esc(a.serial || '-')}</span>${FS.placeText(a) ? `<span class="ic-sub">${FS.esc(FS.placeText(a))}</span>` : ''}</div>`;
-  if (s.done) return `<div class="ic-srv ic-done">${head}${icInfoHtml(a)}<div class="ic-foot"><span>설치 완료 ${FS.esc(s.done)}${ins.done_by ? ' · ' + FS.esc(ins.done_by) : ''}</span>
+  const head = `<div class="ic-head"><b>${FS.esc(icName(a))}</b>${icName(a) === a.serial ? '' : `<span class="ic-sn">S/N ${FS.esc(a.serial || '-')}</span>`}${a.work_name ? `<span class="ic-sub">${FS.esc(a.work_name)}</span>` : ''}${FS.placeText(a) ? `<span class="ic-sub">${FS.esc(FS.placeText(a))}</span>` : ''}</div>`;
+  if (s.done) return `<div class="ic-srv ic-done">${head}${icSpecHtml(a, true)}${icInfoHtml(a)}<div class="ic-foot"><span>설치 완료 ${FS.esc(s.done)}${ins.done_by ? ' · ' + FS.esc(ins.done_by) : ''}</span>
     <button class="btn btn-sm pc-only" onclick="icUndo('${a.id}')">완료 취소</button></div></div>`;
   const parts = (a.consign || []).length ? `<div class="ic-parts"><b>컨사인먼트</b> ${a.consign.map(c => `<span class="ig-nb">${FS.esc(`${c.label} ×${c.qty}${igCsHow(c)}`)}</span>`).join('')}${
     mem ? `<div class="${mem.ok && !odd ? 'ic-sub' : 'sb-flag'}">${FS.esc(mem.text)}${odd ? ' — 아래에서 고른 것과 다릅니다' : ''}</div>` : ''}</div>` : '';
@@ -222,7 +264,7 @@ function icServerHtml(a) {
   const total = [sum.after && `<div class="ic-sub">메모리 합계 ${FS.esc(igMemText(sum))}</div>`, warn && `<div class="sb-flag">${FS.esc(warn)}</div>`].filter(Boolean).join('');
   const choice = icChoice(a).map(k => `<label class="ic-mode">기존 ${IC_KIND[k]} <select class="form-select" data-ic="${a.id}-m-${k}" onchange="icSetMode('${a.id}','${k}',this.value)">
     ${[['', '고르세요'], ['add', '유지하고 추가'], ['replace', '빼고 교체']].map(([v, l]) => `<option value="${v}"${icMode(a, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`).join('');
-  return `<div class="ic-srv">${head}${parts}${total}${icInfoHtml(a)}
+  return `<div class="ic-srv">${head}${icSpecHtml(a)}${parts}${total}${icInfoHtml(a)}
     <div class="ic-checks">${icItems(a).map(([k, l]) => {
       const c = (ins.checks || {})[k];
       return `<button type="button" class="ic-check${c ? ' on' : ''}" data-ic="${a.id}-${k}" aria-pressed="${!!c}" onclick="icToggle('${a.id}','${k}')"${c ? ` title="${FS.esc([c.by, c.at].filter(Boolean).join(' · '))}"` : ''}>
@@ -253,7 +295,7 @@ async function icDone(id) {
   const shown = JSON.stringify([pl.after, left]);
   icBusy = true;
   const empty = icInfoEmpty(a);   // 비어 있어도 완료는 됨 — 알리기만
-  const date = await Dialog.prompt([`'${a.hostname || a.serial}' 설치를 완료합니다.`, left.length && `체크하지 않은 항목: ${left.join(', ')}`,
+  const date = await Dialog.prompt([`'${icName(a)}' 설치를 완료합니다.`, left.length && `체크하지 않은 항목: ${left.join(', ')}`,
     empty.length && `현장 정보 빈 칸: ${empty.join(', ')} (나중에 채워도 됩니다)`,
     pl.text.length && `장비 구성에 반영:\n${pl.text.join('\n')}`, '설치한 날 (YYYY-MM-DD)'].filter(Boolean).join('\n\n'), FS.localDate(), { maxLength: 10 });
   icBusy = false;
@@ -270,7 +312,7 @@ async function icDone(id) {
   icWrite(a, { 'install.done_at': date, 'install.done_by': icBy(), 'install.before': pl.before, 'install.after': pl.after, 'install.date_set': !a.install_date,
     ...(a.install_date ? {} : { install_date: date }), ...(keys.length ? spPatch(a, pl.spec, keys) : {}) });
   FS.audit('수정', '장비', id, a.hostname, `설치 완료 (${date})${pl.text.length ? ' · ' + pl.text.join(' / ') : ''}`);
-  Toast.success(`설치 완료: ${a.hostname || a.serial}`);
+  Toast.success(`설치 완료: ${icName(a)}`);
 }
 // 완료할 때 바뀐 줄만 되돌림: 넣은 줄은 빼고, 교체 표시는 풀고, (예전 방식으로) 지운 출하 줄은 다시 넣음.
 // 완료 뒤 직접 더하거나 고친 줄은 그대로. lost = 되돌릴 줄을 찾지 못한 것이 있음

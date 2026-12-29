@@ -66,26 +66,20 @@
   .ov-job-when { width:66px; flex-shrink:0; display:flex; flex-direction:column; gap:4px; }
   .ov-job-when .ov-tag { text-align:center; }
   .ov-job-time { font-family:var(--font-mono); font-size:11px; color:var(--text-sub); }
-  .ov-prep { display:flex; align-items:center; gap:8px; }
-  .ov-prep-bar { flex:1; height:6px; background:var(--border); }
-  .ov-prep-bar span { display:block; height:100%; background:var(--selected-bg); }
-  .ov-prep-n { font-size:12px; font-variant-numeric:tabular-nums; color:var(--text); }
   .ov-warn { display:block; padding-left:1px; font-size:12px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ov-warn::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; }
   .ov-warn.w-over { color:var(--primary-text); }
   .ov-warn.w-over::before { background:var(--primary); }
-  .ov-warn.w-today::before { background:var(--signal); outline:1px solid #111111; }
 
   .ov-allclear { padding:22px 16px; text-align:center; font-size:13px; color:var(--text-sub); }
 
-  /* 폰 전용: 내 작업 (현장 가기 전 확인 — 장비 접속 정보·다음 준비 항목까지) */
+  /* 폰 전용: 내 작업 (현장 가기 전 확인 — 장비 접속 정보까지) */
   .ov-mine { display:none; margin-bottom:16px; }
   .ov-net { display:flex; flex-wrap:wrap; gap:2px 14px; font-family:var(--font-mono); font-size:12px; color:var(--text); }
   .ov-net > span { display:inline-flex; align-items:center; min-width:0; max-width:100%; }
   .ov-addr { min-width:0; overflow-wrap:anywhere; }   /* 긴 주소(IPv6 등)는 줄바꿈 — 복사 버튼은 밖에 두어 항상 보이게 */
   .ov-net .copy-btn { margin-top:0; margin-bottom:0; }   /* 두 줄로 나뉘어도 위아래 버튼의 누르는 영역이 겹치지 않도록 */
   .ov-net b { font-family:var(--font-body); font-size:11px; font-weight:600; color:var(--text-sub); margin-right:3px; }
-  .ov-next { font-size:12px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
   @media (min-width:769px) { .ov-search-wrap { display:none; } }
   /* PC 전용: 진행중 장애 표 · 고객사별 현황 (관리용). 폰은 '먼저 확인' */
@@ -241,29 +235,17 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
   const custMap = Object.fromEntries(customers.map(c => [c.id, c.name || c.id]));
   const openTickets = tickets.filter(t => t.status !== '완료');
 
-  // ── 다가오는 작업: 7일 이내 예정 (지난 날짜인데 완료 안 한 것 포함) + 준비 기한 경고 ──
+  // ── 다가오는 작업: 7일 이내 예정 (지난 날짜인데 완료 안 한 것 포함) ──
   const dayDiff = ds => Math.round((new Date(ds + 'T00:00:00') - today) / 86400000);
-  const shiftDate = (ds, n) => { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return FS.localDate(d); };
   const upcoming = jobs
     .filter(j => (j.status || '예정') === '예정' && j.date && dayDiff(j.date) <= 7)
     .sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99')));
-  const jobWarn = j => {
-    const urgent = Object.values(j.items || {})
-      .filter(it => !it.done && it.due_days !== null && it.due_days !== undefined)
-      .map(it => ({ text: it.text, d: dayDiff(shiftDate(j.date, -it.due_days)) }))
-      .filter(x => x.d <= 0).sort((a, b) => a.d - b.d);
-    if (!urgent.length) return null;
-    const x = urgent[0];
-    return { cls: x.d < 0 ? 'w-over' : 'w-today',
-             text: `${x.text} — ${x.d < 0 ? `${-x.d}일 지남` : '오늘까지'}${urgent.length > 1 ? ` 외 ${urgent.length - 1}건` : ''}` };
-  };
-  const jobsWarned = upcoming.filter(j => jobWarn(j)).length;
   const returning = parts.map(p => ({ p, due: Parts.due(p) })).filter(x => x.due);
 
   // ── 오늘의 이슈 수: 하단 탭 '홈' 배지와 같은 기준 (index.html _todayCounts)
-  //    긴급 미완료 장애 + 오늘·지난 예정 작업 또는 준비 기한 도래 + 반납 기한 3일 이내 부품
+  //    긴급 미완료 장애 + 오늘·지난 예정 작업 + 반납 기한 3일 이내 부품
   const issueUrgent = openTickets.filter(t => t.priority === '긴급').length;
-  const issueJobs = jobs.filter(j => (j.status || '예정') === '예정' && j.date && (dayDiff(j.date) <= 0 || jobWarn(j))).length;
+  const issueJobs = jobs.filter(j => (j.status || '예정') === '예정' && j.date && dayDiff(j.date) <= 0).length;
   const issueParts = returning.filter(x => x.due.d <= 3).length;
   const issues = issueUrgent + issueJobs + issueParts;
   const first = (FS.getCurrentUser()?.displayName || '').split(' ')[0];
@@ -272,7 +254,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     (issues ? `오늘의 이슈 <em>${issues}</em>건` : '오늘은 급한 이슈가 없습니다');
   // 아래 '미완료 장애' 수와 헷갈리지 않도록 무엇을 센 것인지 (팀 전체)
   document.getElementById('ov-why').textContent = issues
-    ? '팀 전체 · ' + [issueUrgent && `긴급 장애 ${issueUrgent}`, issueJobs && `오늘·지난 작업·준비 기한 ${issueJobs}`, issueParts && `반납 임박 부품 ${issueParts}`].filter(Boolean).join(' · ')
+    ? '팀 전체 · ' + [issueUrgent && `긴급 장애 ${issueUrgent}`, issueJobs && `오늘·지난 작업 ${issueJobs}`, issueParts && `반납 임박 부품 ${issueParts}`].filter(Boolean).join(' · ')
     : '';
 
   // ── 신호 3칸 ──
@@ -287,7 +269,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     </button>`;
   document.getElementById('ov-signals').innerHTML =
     sig(openTickets.length, '미완료 장애', sub, pri('긴급') > 0, "window.hwPageFilter={page:'tickets',status:'처리중'};loadPage('tickets')") +
-    sig(upcoming.length, '7일 내 작업', jobsWarned ? `준비 급함 ${jobsWarned}건` : '', false, "loadPage('jobs')") +
+    sig(upcoming.length, '7일 내 작업', '', false, "loadPage('jobs')") +
     sig(returning.length, '부품 반납', overdueParts ? `${overdueParts}건 기한 지남` : '', overdueParts > 0, "loadPage('parts')");
 
   // ── 먼저 확인: 긴급·높음 장애 → 불량 부품 반납 기한(지남·3일 이내) → 30일 내 워런티 ──
@@ -427,8 +409,6 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
     const d = dayDiff(j.date);
     const tag = d === 0 ? '<span class="ov-tag t-urgent">오늘</span>'
       : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>` : '<span class="ov-tag t-soon">내일</span>';
-    const items = Object.values(j.items || {}).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
-    const next = items.find(it => !it.done);
     const notIn = j.ticket_id ? parts.filter(p => p.ticket_id === j.ticket_id && (p.status || '요청') === '요청').length : 0;
     const host = a.hostname || j.asset_host || j.group_name || '';
     const hostTxt = (j.title || '').includes(host) ? '' : host;   // 제목에 이미 있으면 빼서 자리를 아낌
@@ -444,7 +424,6 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
         <span class="ov-meta">${FS.esc([custMap[j.customer_id], hostTxt, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
         ${FS.placeText(a) ? `<span class="ov-meta ov-loc">${FS.esc(FS.placeText(a))}</span>` : ''}
         ${net ? `<span class="ov-net">${net}</span>` : ''}
-        ${items.length ? `<span class="ov-next">준비 ${items.filter(it => it.done).length}/${items.length}${next ? ' · 다음: ' + FS.esc(next.text) : ' · 준비 완료'}</span>` : ''}
         ${notIn ? `<span class="ov-warn w-over">부품 ${notIn}건 아직 입고 안 됨 — 작업 전 확인</span>` : ''}
       </div>
     </div>`;
@@ -452,15 +431,12 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
 
   document.getElementById('ov-upcoming-title').textContent = upcoming.some(j => dayDiff(j.date) < 0) ? '지난·다가오는 작업' : '다가오는 작업';
   document.getElementById('ov-jobs').innerHTML = upcoming.length ? upcoming.slice(0, 5).map(j => {
-    const items = Object.values(j.items || {});
-    const done = items.filter(it => it.done).length;
     const d = dayDiff(j.date);
     const tag = d === 0 ? '<span class="ov-tag t-urgent">D-DAY</span>'
       : d < 0 ? `<span class="ov-tag t-over">${-d}일 지남</span>`
       : `<span class="ov-tag${d <= 2 ? ' t-soon' : ''}">D-${d}</span>`;
     const host = (assets.find(a => a.id === j.asset_id) || {}).hostname || j.asset_host || j.group_name || '';
     const meta = [custMap[j.customer_id], host, j.assignee].filter(Boolean).join(' · ');
-    const w = jobWarn(j);
     return `<div class="ov-job" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
       <div class="ov-job-when">
         ${tag}
@@ -469,8 +445,6 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       <div class="ov-main" style="gap:5px;">
         <span class="ov-title">${FS.esc(j.title || '(제목 없음)')}</span>
         ${meta ? `<span class="ov-meta">${FS.esc(meta)}</span>` : ''}
-        ${items.length ? `<span class="ov-prep"><span class="ov-prep-bar"><span style="width:${Math.round(done / items.length * 100)}%;"></span></span><span class="ov-prep-n">준비 ${done}/${items.length}</span></span>` : ''}
-        ${w ? `<span class="ov-warn ${w.cls}">${FS.esc(w.text)}</span>` : ''}
       </div>
     </div>`;
   }).join('') + (upcoming.length > 5 ? `<div class="ov-allclear"><button class="btn btn-sm" onclick="loadPage('jobs')">작업 ${upcoming.length - 5}건 더 보기</button></div>` : '')

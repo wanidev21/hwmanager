@@ -463,6 +463,12 @@ window.FS = {
   fieldNotePending(t) {
     return !!t && t.field_note_open === true && t.status !== '완료';
   },
+  // 설치 전 서버인지 (지역에 있거나 컨사인먼트·설치 체크가 있고 아직 설치 완료 안 함) — 폰에서 누르면 상세 대신 설치 확인으로
+  installPending(a, projects) {
+    if (!a || (a.install || {}).done_at) return false;
+    const p = a.group_id && (projects || []).find(x => x.id === a.project_id);
+    return !!((p && p.groups && p.groups[a.group_id]) || (a.consign || []).length || a.install);
+  },
   pcOnly(what) {
     if (!FS.isField()) return false;
     if (window.Toast) Toast.info(`${what || '이 작업'}은(는) PC에서 할 수 있습니다`);

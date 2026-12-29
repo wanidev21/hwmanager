@@ -155,7 +155,7 @@
   </div>
 
   <!-- 전체 검색 (장비·고객사·프로젝트·티켓·작업) -->
-  <!-- 폰: 현장 메모 (홈·작업·장비·장애 화면). 장비 고르고 본 것을 적으면 '접수' 장애로 남김 → 사무실 PC에서 케이스·RMA 등 이어서 정리 -->
+  <!-- 폰: 현장 메모 (홈·작업·장비·장애 화면). 설치 전 서버를 고르면 설치 확인 화면으로, 그 밖의 장비는 본 것을 적으면 '접수' 장애로 남김 → 사무실 PC에서 케이스·RMA 등 이어서 정리 -->
   <button class="fab" id="fab-incident" aria-label="현장 메모"><i data-icon="plus" data-size="20"></i>현장 메모</button>
   <div class="modal-overlay" id="qi-modal" data-close="hwFieldNoteClose" style="display:none;">
     <div class="modal qi-panel">
@@ -176,11 +176,11 @@
         <div class="qi-note">
           <label for="qi-text">본 것 · 고객이 말한 것</label>
           <textarea id="qi-text" rows="5" placeholder="예) 전면 PSU2 주황 LED, 고객 오늘 오전부터 팬 소음" autocomplete="off"></textarea>
-          <div class="qi-help">첫 줄이 장애 제목이 됩니다. '접수' 상태로 남기고 케이스·부품은 PC에서 이어서 정리합니다.</div>
+          <div class="qi-help">장애 티켓으로 등록됩니다(첫 줄이 제목). 케이스·부품은 PC에서 이어서 정리합니다.</div>
         </div>
         <div class="qi-foot qi-foot-row">
           <button class="btn" id="qi-back">장비 다시 고르기</button>
-          <button class="btn btn-primary" id="qi-save">메모 남기기</button>
+          <button class="btn btn-primary" id="qi-save">장애로 남기기</button>
         </div>
       </div>
     </div>
@@ -263,7 +263,7 @@
       // 입력 창이 열려 있거나(작업 완료 창 등) 쓰던 내용이 있을 수 있는 화면이면 다시 그리지 않음 — 입력을 잃지 않도록.
       // 이때 폰에서 막아야 할 쓰기는 함수 입구의 FS.pcOnly()가 막고, 버튼은 다음 화면 갱신 때 바뀜
       // (티켓 정리 칸은 임시 저장이 있어 다시 그려도 '이어서 쓰기'로 복원됨)
-      const typing = ['tl-text', 'jb-new-text'].some(id => document.getElementById(id)?.value.trim())
+      const typing = document.getElementById('tl-text')?.value.trim()
         || (currentPage === 'delivery' && typeof dnHasUnsaved === 'function' && dnHasUnsaved());
       if ([...document.querySelectorAll('.modal-overlay')].some(_visible) || typing) return;
       const v = _viewState();
@@ -856,7 +856,7 @@
       box.innerHTML = hits.length ? hits.map(a => `
         <div class="gs-hit" data-asset="${a.id}">
           <span class="gs-title${FS.isKo(a.hostname || a.serial || '-') ? '' : ' mono'}">${FS.esc(a.hostname || a.serial || '-')}</span>
-          <span class="gs-meta">${FS.esc([cust(a.customer_id), FS.placeText(a), a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</span>
+          <span class="gs-meta">${FS.esc([FS.installPending(a, gsData.projects) && '설치 전', cust(a.customer_id), FS.placeText(a), a.serial && 'S/N ' + a.serial, a.ip_address, a.bmc_ip && 'BMC ' + a.bmc_ip].filter(Boolean).join(' · '))}</span>
         </div>`).join('') : '<div class="gs-hint">일치하는 장비가 없습니다</div>';
     }
     // 2단계: 고른 장비를 위에 보여 주고 메모 입력 (keepText: 장비만 다시 고른 경우 쓰던 글 유지)
@@ -864,7 +864,7 @@
       qiAsset = prefill || {};
       document.getElementById('qi-step-pick').style.display = 'none';
       document.getElementById('qi-step-note').style.display = '';
-      document.getElementById('qi-title').textContent = '현장 메모';
+      document.getElementById('qi-title').textContent = '장애 메모';
       const a = qiAsset;
       document.getElementById('qi-asset').innerHTML = a.asset_id
         ? `<span class="${FS.isKo(a.asset_host) ? 'ko-host' : 'mono'}" style="font-size:15px;font-weight:600;">${FS.esc(a.asset_host || '-')}</span><span class="qi-asset-meta">${FS.esc([a.customer_name, a.asset_serial && 'S/N ' + a.asset_serial].filter(Boolean).join(' · '))}</span>`
@@ -968,7 +968,7 @@
       _qiDraftClear();
       window._qiConfirmSent();
       qiModal.style.display = 'none';
-      if (navigator.onLine) Toast.success('현장 메모를 남겼습니다 — PC 장애 목록에서 이어서 정리하세요');
+      if (navigator.onLine) Toast.success('장애로 남겼습니다 — PC 장애 목록에서 이어서 정리하세요');
       else if (FS.persistenceOn) Toast.success('이 기기에 저장했습니다 — 연결되면 올라갑니다');
       else Toast.warn('연결되면 올라갑니다 — 이 브라우저는 기기 보관이 꺼져 있어, 올라가기 전에 앱을 닫으면 사라질 수 있습니다', 6000);
     }
@@ -992,6 +992,13 @@
     document.getElementById('qi-results').addEventListener('click', e => {
       const hit = e.target.closest('[data-asset]');
       const a = hit && gsData.assets.find(x => x.id === hit.dataset.asset);
+      // 설치 전 서버: 장애가 아니라 그 서버의 설치 확인 화면으로 (메모도 거기서 서버에 저장). 쓰던 글이 있으면 장비만 다시 고른 것이라 그대로
+      if (a && !qiText.value.trim() && FS.installPending(a, gsData.projects)) {
+        qiModal.style.display = 'none';
+        window.hwPageFilter = { page: 'customers', assetId: a.id };
+        loadPage('customers', { force: true });
+        return;
+      }
       if (a) _qiNote({ customer_id: a.customer_id || '', asset_id: a.id,
         customer_name: (gsData.customers.find(c => c.id === a.customer_id) || {}).name || '',
         asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' }, true);
@@ -1134,7 +1141,7 @@
     });
 
     // ── 급한 일 배지 ── 메뉴 옆 숫자 + 하단 탭 '홈' + 설치된 앱 아이콘(지원 기기)
-    // 장애: 처리 안 끝난 '긴급' / 작업: 오늘·지난 예정 작업, 준비 기한이 오늘이거나 지난 작업 / 부품: 반납 기한 3일 이내·지남
+    // 장애: 처리 안 끝난 '긴급' / 작업: 오늘·지난 예정 작업 / 부품: 반납 기한 3일 이내·지남
     // 워런티(30일 내 만료)는 메뉴 옆에만 표시 — 한 달 내내 아이콘 숫자로 남지 않도록 합계에서 제외
     let _badgeTimer = 0;
     function _scheduleBadges() { clearTimeout(_badgeTimer); _badgeTimer = setTimeout(_renderTodayBadges, 300); }
@@ -1144,8 +1151,7 @@
       const dstr = v => !v ? '' : typeof v === 'string' ? v : FS.localDate(v.toDate ? v.toDate() : new Date(v));
       return {
         tickets: gsData.tickets.filter(t => t.status !== '완료' && t.priority === '긴급').length,
-        jobs: gsData.jobs.filter(j => (j.status || '예정') === '예정' && j.date && (dd(j.date) <= 0 ||
-          Object.values(j.items || {}).some(it => !it.done && it.due_days != null && dd(j.date) - it.due_days <= 0))).length,
+        jobs: gsData.jobs.filter(j => (j.status || '예정') === '예정' && j.date && dd(j.date) <= 0).length,
         parts: gsData.parts.filter(p => { const d = Parts.due(p); return d && d.d <= 3; }).length,
         warranty: gsData.projects.filter(p => { const s = dstr(p.warranty_expire); if (!s) return false; const d = dd(s); return d >= 0 && d <= 30; }).length,
       };

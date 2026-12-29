@@ -253,11 +253,10 @@ function init() {
   FS.watch([['calendar_events', [['user_id', '==', uid]]], ['jobs']], ([events, jobs]) => {
     fsEvents = events;
     jobEvents = jobs.filter(j => j.date && j.status !== '취소').map(j => {
-      const items = Object.values(j.items || {});
       return {
         id: 'job:' + j.id, source: 'job', done: j.status === '완료',
         date: j.date, start_time: j.time || '', title: j.title || '',
-        meta: ['팀 작업', j.assignee, items.length ? `준비 ${items.filter(i => i.done).length}/${items.length}` : '', j.status === '완료' ? '완료' : '']
+        meta: ['팀 작업', j.assignee, j.status === '완료' ? '완료' : '']
           .filter(Boolean).join(' · '),
       };
     });

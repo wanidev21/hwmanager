@@ -238,7 +238,7 @@ function igMemSum(a) {
   out.skip = out.skip.map(r => r.model.replace(` (${IC_MARK})`, ''));
   return out;
 }
-const igMemText = m => m.after ? `${m.now || '0GB'} (컨사인먼트 포함 ${m.after})` : m.now;
+const igMemText = m => m.after ? m.now ? `${m.now} (컨사인먼트 포함 ${m.after})` : `${m.after} (컨사인먼트만, 출고 메모리 없음)` : m.now;
 const igMemWarn = m => [m.need && '기존 메모리를 유지할지 교체할지 고르면 설치 후 합계가 계산됩니다', m.skip.length && `'${m.skip.join("', '")}'은(는) 메모리 용량을 알 수 없어 합계에서 뺐습니다 — 종류가 메모리가 맞는지 확인하세요`].filter(Boolean).join(' / ');
 // 장비 상세의 '설치' 구역 (값이 있을 때만)
 // 서버 담당자: 서버에 이름이나 번호를 적었으면 서버 값만(지역 담당자와 섞지 않음 — 다른 사람의 이름·번호가 짝지어지지 않게),

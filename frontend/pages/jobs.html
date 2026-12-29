@@ -1,4 +1,4 @@
-<!-- 작업 일정: 예정된 현장 작업과 준비 체크리스트 (팀 공용). 준비 항목 기한 = 작업일 - N일 -->
+<!-- 작업 일정: 예정된 현장 작업 (팀 공용) -->
 <style>
   /* 작업의 부품 (연결 티켓) */
   .jb-parts { margin-top:12px; border:1px solid var(--ink); background:var(--surface); }
@@ -58,19 +58,11 @@
   .jb-meta { font-size:12px; color:var(--text-sub); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .jb-meta .mono { font-family:var(--font-mono); }
   .jb-warn { align-self:flex-start; max-width:100%; font-size:12px; font-weight:700; padding:2px 6px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  /* 준비 경고: 주황 채움 대신 글자색 + 작은 사각 표시 (목록이 온통 주황이 되지 않도록) */
+  /* 결과 입력 대기: 채움 대신 글자색 + 작은 사각 표시 */
   .jb-warn { display:block; padding:0 0 0 1px; }   /* flex면 긴 글이 … 없이 잘림 */
   .jb-warn::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; }
-  .jb-warn.w-over { color:var(--primary-text); }
-  .jb-warn.w-over::before { background:var(--primary); }
   .jb-warn.w-today { color:var(--text); }
   .jb-warn.w-today::before { background:var(--signal); outline:1px solid #111111; }
-  .jb-prog { width:64px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px; }
-  .jb-prog b { font-family:var(--font-mono); font-size:14px; }
-  .jb-prog small { font-size:var(--fs-xs); font-weight:700; color:var(--text-hint); }
-  .jb-bar { width:100%; height:6px; border:1px solid var(--ink); background:var(--surface); }
-  .jb-bar i { display:block; height:100%; background:var(--selected-bg); }
-  .jb-bar.full i { background:var(--success); }
 
   /* 상세 */
   .jb-field { border:1px solid var(--border); margin-bottom:12px; }
@@ -122,25 +114,6 @@
   .jb-pr-fw-h { font-size:13px; margin-bottom:12px; }
   .jb-memo { font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border-left:3px solid var(--ink); padding:8px 10px; margin-bottom:12px; }
   .jb-check-head { display:flex; justify-content:space-between; align-items:center; margin:16px 0 6px; font-size:14px; font-weight:700; }
-  .jb-items { border:1px solid var(--ink); background:var(--surface); }
-  .jb-item { display:flex; align-items:center; gap:4px; border-top:1px solid var(--border); }
-  .jb-item:first-child { border-top:none; }
-  .jb-item.i-over { background:color-mix(in srgb, var(--primary) 16%, var(--surface)); }
-  .jb-item.i-today { background:color-mix(in srgb, var(--signal) 30%, var(--surface)); }
-  .jb-check { width:46px; height:46px; flex-shrink:0; border:none; background:none; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text); }
-  .jb-box { width:22px; height:22px; border:2.5px solid var(--ink); background:var(--surface); display:flex; align-items:center; justify-content:center; }
-  .jb-item.done .jb-box { background:var(--selected-bg); color:var(--selected-text); }
-  html[data-theme="dark"] .jb-box { border-color:#BDB8AC; }
-  html[data-theme="dark"] .jb-item.done .jb-box { background:#ECEAE4; color:#111111; }
-  .jb-item-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; padding:8px 0; cursor:pointer; }
-  .jb-item-text { font-size:14px; font-weight:600; word-break:break-word; }
-  .jb-item.done .jb-item-text { text-decoration:line-through; color:var(--text-hint); font-weight:500; }
-  .jb-item-due { font-size:11px; color:var(--text-sub); }
-  .jb-item-due b { font-weight:700; }
-  .jb-item.i-over .jb-item-due b { color:var(--danger); }
-  .jb-item-del { width:40px; height:40px; flex-shrink:0; border:none; background:none; color:var(--text-hint); cursor:pointer; display:flex; align-items:center; justify-content:center; }
-  .jb-item-del:hover { color:var(--text); }
-  .jb-add { display:flex; gap:6px; margin-top:8px; }
   /* 작업 기록 (설치 작업, jobs-installlog.js) */
   .jbl-box { border:1px solid var(--border); background:var(--surface); padding:6px 8px 8px; }
   /* 상세 칸이 좁아(PC 약 400px) 두 줄: 날짜·시작·단계·빼기 / 내용 */
@@ -155,8 +128,7 @@
   .jbl-blank .form-input:not(:focus) { border-color:var(--border); }   /* 아직 안 적은 줄은 옅게 */
   .jbl-lhead { flex-direction:column; align-items:flex-start; gap:2px; } .jbl-lhead small { font-weight:400; }
   .jbl-row .form-input { min-width:0; padding-left:8px; padding-right:6px; }
-  .jbl-lrow { display:grid; grid-template-columns:minmax(0, 1fr) auto 36px; gap:6px; align-items:center; margin-bottom:4px; }
-  .jbl-intpl { font-size:var(--fs-sm); color:var(--text-sub); padding:0 6px; }
+  .jbl-lrow { display:grid; grid-template-columns:minmax(0, 1fr) 36px; gap:6px; align-items:center; margin-bottom:4px; }
   .jbl-add { margin-top:4px; }
   .jbl-view { border:1px solid var(--border); background:var(--surface); padding:6px 12px; font-size:var(--fs-base); }
   .jbl-vrow { display:grid; grid-template-columns:auto auto minmax(0, 1fr); gap:4px 10px; padding:6px 0; border-bottom:1px solid var(--border); }
@@ -165,35 +137,17 @@
   .jbl-vday { font-weight:700; padding:8px 0 4px; border-bottom:1px solid var(--ink); }
   .jbl-vl { padding:6px 0; }
 
-  .jb-add input { flex:1; min-width:0; }
-  .jb-add select { width:auto; flex-shrink:0; }
-  .jb-empty-items { padding:12px; font-size:12px; color:var(--text-hint); }
-
-  /* 준비 템플릿 */
-  .jb-tpl-layout { display:grid; grid-template-columns:180px minmax(0,1fr); gap:14px; }
-  .jb-tpl-list { display:flex; flex-direction:column; gap:4px; }
-  .jb-tpl-list button { text-align:left; padding:8px 10px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; }
-  .jb-tpl-list button.on { background:var(--selected-bg); color:var(--selected-text); }
-  html[data-theme="dark"] .jb-tpl-list button.on { background:#ECEAE4; color:#111111; }
-  .jb-tpl-row { display:flex; gap:6px; margin-bottom:6px; }
-  .jb-tpl-row input { flex:1; min-width:0; }
-  .jb-tpl-row select { width:auto; }
-  .jb-tpl-hint { font-size:12px; color:var(--text-hint); margin-top:6px; line-height:1.6; }
-
   @media (max-width:768px) {
     .jb-toolbar { flex-direction:column; align-items:stretch; }
     .jb-filters { display:grid !important; grid-template-columns:1fr auto; }
     .jb-filters input { grid-column:1 / -1; max-width:none !important; }
     .jb-seg button { flex:1; padding:0 6px; }
     .jb-mine { height:46px; }
-    .jb-tpl-btn { display:none; }   /* 템플릿 편집은 PC에서 */
     .jb-toolbar > div:last-child .btn-primary { flex:1; height:46px; }
     .jb-toolbar:has(~ .jb-layout.detail-open) { display:none; }   /* 상세를 열면 상세만 */
     .jb-layout { flex-direction:column; }
     .jb-list-col, .jb-detail-col { flex:none; width:100%; }
     .jb-layout.detail-open .jb-list-col { display:none; }
-    .jb-add input, .jb-add select { height:44px; font-size:16px; }
-    .jb-tpl-layout { grid-template-columns:minmax(0,1fr); }
   }
 </style>
 
@@ -201,11 +155,10 @@
   <div class="flex gap-2 jb-filters">
     <div class="jb-seg seg" id="jb-seg"></div>
     <button class="jb-mine" id="jb-mine" onclick="jbToggleMine()">내 담당</button>
-    <input type="search" class="form-input" id="jb-q" placeholder="작업·고객사·장비·준비 항목 검색" oninput="jbRenderList()" style="max-width:260px;">
+    <input type="search" class="form-input" id="jb-q" placeholder="작업·고객사·장비 검색" oninput="jbRenderList()" style="max-width:260px;">
   </div>
   <div class="flex gap-2">
     <button class="btn pc-only" onclick="loadPage('calendar')" title="개인 일정과 팀 작업을 달력으로 보기"><i data-icon="calendar" data-size="16"></i> 캘린더</button>
-    <button class="btn jb-tpl-btn pc-only" onclick="jbOpenTemplates()">준비 템플릿</button>
     <button class="btn btn-primary pc-only" onclick="jbOpenModal()">+ 작업 등록</button>
   </div>
 </div>
@@ -255,8 +208,7 @@
         <div class="form-group"><label class="form-label">시간</label><input type="time" class="form-input" id="f-jb-time"></div>
       </div>
       <div class="form-group"><label class="form-label">작업 종류</label>
-        <select class="form-select" id="f-jb-type" onchange="jbTypeHint()"></select>
-        <div class="jb-tpl-hint" id="jb-type-hint"></div>
+        <select class="form-select" id="f-jb-type"></select>
       </div>
       <div class="form-group"><label class="form-label">제목</label>
         <input type="text" class="form-input" id="f-jb-title" placeholder="비워 두면 '장비 + 작업 종류'로 자동">
@@ -308,7 +260,6 @@
   </div>
 </div>
 
-<!-- 준비 템플릿 관리 (PC) -->
 <!-- 작업 완료 → 펌웨어 버전 확인 (바뀐 값만 장비에 반영) -->
 <div class="modal-overlay" id="jb-fw-modal" style="display:none;" onclick="if(event.target===this)jbCloseFw()">
   <div class="modal" style="max-width:440px;">
@@ -327,45 +278,23 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="jb-tpl-modal" style="display:none;" onclick="if(event.target===this)jbCloseTemplates()">
-  <div class="modal" style="max-width:760px;">
-    <div class="modal-header">
-      <h3>준비 템플릿</h3>
-      <button class="modal-close" onclick="jbCloseTemplates()">×</button>
-    </div>
-    <div class="modal-body">
-      <div class="jb-tpl-layout">
-        <div>
-          <div class="jb-tpl-list" id="jb-tpl-list"></div>
-          <button class="btn btn-sm mt-2" style="width:100%;" onclick="jbTplNew()"><i data-icon="plus" data-size="14"></i> 새 템플릿</button>
-        </div>
-        <div id="jb-tpl-edit"></div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script src="/static/js/pages/install-jobs.js"></script>
-<script src="/static/js/pages/jobs-templates.js"></script>
 <script src="/static/js/pages/jobs-installlog.js"></script>
 <script>
 FS.requireAuth();
 
 let jbProjects = [];
-let jbJobs = [], jbTemplatesDb = [], jbCusts = [], jbAssets = [], jbTickets = [], jbPeople = [];
+let jbJobs = [], jbCusts = [], jbAssets = [], jbTickets = [], jbPeople = [];
 let jbView = '예정';          // '예정' | '완료' | '취소' | '전체'
 let jbMineOnly = false;
 let jbLoaded = false;   // 이번 방문에서 첫 데이터가 왔는지 (init에서 초기화)
 let jbSelectedId = null;
 let jbDetailFor = null;       // 상세 뼈대를 그린 작업 id
-let jbTplCur = null;          // 편집 중인 템플릿 { id, idx, name, items:[{text, due_days}] }
 let _jbSaving = false;
 
-// 준비 기한: 작업일 기준 며칠 전까지 (null = 기한 없음)
-const JB_DUES = [[null, '기한 없음'], [0, '당일'], [1, '1일 전'], [2, '2일 전'], [3, '3일 전'], [5, '5일 전'], [7, '1주 전'], [14, '2주 전']];
 function init() {
   jbLoaded = false;
-  jbSelectedId = null; jbDetailFor = null; jbTplCur = null;
+  jbSelectedId = null; jbDetailFor = null;
   let pendingOpen = null, pendingNew = null;
   if (window.hwPageFilter && window.hwPageFilter.page === 'jobs') {
     pendingOpen = window.hwPageFilter.jobId || null;     // 홈·티켓·캘린더에서 특정 작업, 또는 보던 작업
@@ -379,14 +308,13 @@ function init() {
   try { jbMineOnly = localStorage.getItem('hw-jobs-mine') === '1'; } catch (e) {}
   jbRenderSeg();
   window.beforePageLeave = async () => {
-    const typing = (document.getElementById('jb-new-text')?.value.trim()) || jbFormDirty();
-    return !typing || await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
+    return !jbFormDirty() || await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 이동하시겠습니까?', true);
   };
-  FS.watch([['jobs'], ['job_templates'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts'], ['projects']],
-    ([jobs, tpls, custs, assets, tickets, users, parts, projects]) => {
+  FS.watch([['jobs'], ['customers'], ['assets'], ['tickets'], ['users'], ['parts'], ['projects']],
+    ([jobs, custs, assets, tickets, users, parts, projects]) => {
       jbLoaded = true;
       jbProjects = projects;
-      jbJobs = jobs; jbTemplatesDb = tpls; jbAssets = assets; jbTickets = tickets; jbParts = parts;
+      jbJobs = jobs; jbAssets = assets; jbTickets = tickets; jbParts = parts;
       jbCusts = custs.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       // 담당자 추천: 팀원 이름 + 티켓·작업에 이미 쓴 담당자
       jbPeople = [...new Set([...users.map(u => u.displayName), ...tickets.map(t => t.assignee), ...jobs.map(j => j.assignee)]
@@ -400,7 +328,6 @@ function init() {
         if (jbJobs.some(j => j.id === jbSelectedId)) jbRenderDetail();
         else closeJobDetail();   // 다른 기기에서 삭제됨
       }
-      if (document.getElementById('jb-tpl-modal').style.display === 'flex') jbTplRenderList();
     });
 }
 
@@ -434,34 +361,6 @@ function jbDday(ds) {
   if (d === 0) return { text: 'D-DAY', cls: 'd-today' };
   if (d < 0) return { text: `D+${-d}`, cls: 'd-past' };
   return { text: `D-${d}`, cls: d <= 2 ? 'd-soon' : '' };
-}
-
-// ── 준비 항목 ──
-// items는 맵 { itemId: {text, due_days, done, order, ...} } — 체크 하나만 필드 단위로 바꿔 동시에 체크해도 서로 덮어쓰지 않음
-function jbItems(j) {
-  return Object.entries(j.items || {}).map(([id, it]) => ({ id, ...it }))
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-}
-function jbItemDue(j, it) { return (it.due_days === null || it.due_days === undefined || !j.date) ? null : jbShift(j.date, -it.due_days); }
-function jbItemState(j, it) {   // 'over' | 'today' | ''
-  if (it.done || j.status !== '예정') return '';
-  const due = jbItemDue(j, it);
-  if (!due) return '';
-  const d = jbDays(due);
-  return d < 0 ? 'over' : d === 0 ? 'today' : '';
-}
-function jbProgress(j) {
-  const items = jbItems(j);
-  return { done: items.filter(i => i.done).length, total: items.length };
-}
-// 가장 급한 준비 항목 경고 (기한 지남·오늘까지)
-function jbWarning(j) {
-  const urgent = jbItems(j).filter(it => jbItemState(j, it))
-    .sort((a, b) => jbItemDue(j, a).localeCompare(jbItemDue(j, b)));
-  if (!urgent.length) return null;
-  const it = urgent[0], d = jbDays(jbItemDue(j, it));
-  const more = urgent.length > 1 ? ` 외 ${urgent.length - 1}건` : '';
-  return { cls: d < 0 ? 'w-over' : 'w-today', text: `${it.text} — ${d < 0 ? `${-d}일 지남` : '오늘까지'}${more}` };
 }
 
 // ── 이름 ──
@@ -516,7 +415,7 @@ function jbMatch(j, view, q, me) {
   if (view === '취소' && st !== '취소') return false;
   if (jbMineOnly && me && (j.assignee || '') !== me) return false;
   if (!q) return true;
-  return [j.title, j.type, jbCustName(j.customer_id), jbHost(j), j.assignee, j.memo, j.ticket_title, ...jbItems(j).map(i => i.text)]
+  return [j.title, j.type, jbCustName(j.customer_id), jbHost(j), j.assignee, j.memo, j.ticket_title]
     .some(v => String(v || '').toLowerCase().includes(q));
 }
 function jbRenderSeg() {
@@ -569,8 +468,7 @@ function jbRenderList() {
     const st = j.status || '예정';
     const pend = st === '완료' ? jbResultPending(j) : [];
     const dd = st === '예정' ? jbDday(j.date) : pend.length ? { text: '결과 대기', cls: 'd-soon' } : { text: st, cls: '' };
-    const { done, total } = jbProgress(j);
-    const warn = pend.length ? { cls: 'w-today', text: `부품 결과 입력 대기 ${pend.length}건 — ${pend.map(p => p.name || '부품').join(', ')}` } : jbWarning(j);
+    const warn = pend.length ? { cls: 'w-today', text: `부품 결과 입력 대기 ${pend.length}건 — ${pend.map(p => p.name || '부품').join(', ')}` } : null;
     const host = jbHost(j);
     const meta = [jbCustName(j.customer_id), host ? `<span class="${FS.isKo(host) ? 'ko-host' : 'mono'}">${FS.esc(host)}</span>` : '', j.assignee]
       .map((v, i) => i === 1 ? v : FS.esc(v || '')).filter(Boolean).join(' · ');
@@ -585,8 +483,6 @@ function jbRenderList() {
         <span class="jb-meta">${meta || FS.esc(j.type || '')}</span>
         ${warn ? `<span class="jb-warn ${warn.cls}">${FS.esc(warn.text)}</span>` : ''}
       </div>
-      ${total ? `<div class="jb-prog"><small>준비</small><b>${done}/${total}</b>
-        <div class="jb-bar${done === total ? ' full' : ''}"><i style="width:${Math.round(done / total * 100)}%"></i></div></div>` : ''}
     </div>`;
   });
   document.getElementById('jb-list').innerHTML = html;
@@ -602,14 +498,6 @@ function jbShow(id, scroll) {
     jbDetailFor = id;
     document.getElementById('jb-detail').innerHTML = `
       <div id="jb-info"></div>
-      <div class="jb-check-head"><span id="jb-check-title">준비</span></div>
-      <div class="jb-items" id="jb-items"></div>
-      <div class="jb-add pc-only">
-        <input type="text" class="form-input" id="jb-new-text" placeholder="준비 항목 추가 (예: 콘솔 케이블)" autocomplete="off"
-          onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();jbAddItem();}">
-        <select class="form-select" id="jb-new-due">${JB_DUES.map(([v, l]) => `<option value="${v ?? ''}">${l}</option>`).join('')}</select>
-        <button class="btn btn-primary" onclick="jbAddItem()" aria-label="준비 항목 추가">${FS.icon('plus', 16)}</button>
-      </div>
       <div id="jb-log" onfocusout="jbLogLeave()"></div>
       <div id="jb-extra"></div>
       <div id="jb-foot"></div>
@@ -644,7 +532,7 @@ function jbRenderDetail() {
   const restHtml = `${j.memo ? `<div class="jb-memo">${FS.esc(j.memo)}</div>` : ''}
     ${j.result_note ? `<div class="jb-result"><b>작업 결과</b>${FS.esc(j.result_note)}</div>` : ''}
     ${jbPartsHtml(j, st)}`;
-  // 폰(현장): 정보 6칸 대신 한 줄(일시·장비·담당). 접속 정보·조치 계획 → 준비 체크 → 부품·메모 → 완료 버튼(아래 고정) 순
+  // 폰(현장): 정보 6칸 대신 한 줄(일시·장비·담당). 접속 정보·조치 계획 → 부품·메모 → 완료 버튼(아래 고정) 순
   const metaHtml = field
     ? `<div class="jb-meta-line"><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? ` · 완료 ${jbFmt(j.completed_at)}` : ''}
         · ${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '장비 없음')}${j.assignee ? ' · ' + FS.esc(j.assignee) : ''}${!ticket && j.ticket_title ? ' · 장애: ' + FS.esc(j.ticket_title) : ''}</div>`
@@ -652,7 +540,7 @@ function jbRenderDetail() {
       <div><span class="text-hint">일시</span><br><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? `<br><small class="text-hint">완료 ${jbFmt(j.completed_at)}</small>` : ''}</div>
       <div><span class="text-hint">작업 종류</span><br>${FS.esc(j.type || '-')}</div>
       <div><span class="text-hint">고객사</span><br>${FS.esc(jbCustName(j.customer_id) || '-')}</div>
-      <div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>
+      ${!j.asset_id && !j.asset_host && j.group_id ? '' : `<div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>`}
       <div><span class="text-hint">담당자</span><br>${FS.esc(j.assignee || '-')}</div>
       <div><span class="text-hint">장애 티켓</span><br>${ticket ? `<span class="jb-link" onclick="jbOpenTicket('${ticket.id}')">${FS.esc(ticket.title || '열기')}</span>` : FS.esc(j.ticket_title || '-')}</div>
     </div>`;
@@ -676,34 +564,6 @@ function jbRenderDetail() {
   document.getElementById('jb-extra').innerHTML = field ? restHtml : '';
   document.getElementById('jb-actbar').innerHTML = field ? actHtml : '';
   jbLogRender(j);   // 설치 작업의 작업 기록 (jobs-installlog.js)
-
-  const items = jbItems(j);
-  const { done, total } = jbProgress(j);
-  document.getElementById('jb-check-title').textContent = total ? `준비 ${done}/${total}` : '준비';
-  document.getElementById('jb-items').innerHTML = items.length ? items.map(it => {
-    const state = jbItemState(j, it);
-    const due = jbItemDue(j, it);
-    let dueText = '';
-    if (it.done) {
-      dueText = `완료${it.done_by_name ? ' · ' + FS.esc(it.done_by_name) : ''}${it.done_at ? ' · ' + jbFmt(FS.localDate(it.done_at.toDate ? it.done_at.toDate() : new Date(it.done_at))) : ''}`;
-    } else if (due) {
-      const label = (JB_DUES.find(([v]) => v === it.due_days) || [, `${FS.esc(it.due_days)}일 전`])[1];   // due_days는 문서 값 — 숫자가 아닐 수 있으므로 이스케이프
-      const d = jbDays(due);
-      const tail = state === 'over' ? ` — <b>${-d}일 지남</b>` : state === 'today' ? ' — <b>오늘까지</b>' : '';
-      dueText = `${label} · ${jbFmt(due)}까지${tail}`;
-    }
-    return `<div class="jb-item${it.done ? ' done' : ''}${state ? ' i-' + state : ''}">
-      <button class="jb-check" onclick="jbToggle('${j.id}','${it.id}')" aria-pressed="${!!it.done}" aria-label="${FS.esc(it.text)} 완료 표시">
-        <span class="jb-box">${it.done ? FS.icon('check', 15) : ''}</span>
-      </button>
-      <div class="jb-item-main" onclick="jbToggle('${j.id}','${it.id}')">
-        <span class="jb-item-text">${FS.esc(it.text)}</span>
-        ${dueText ? `<span class="jb-item-due">${dueText}</span>` : ''}
-      </div>
-      <button class="jb-item-del pc-only" onclick="jbDelItem('${j.id}','${it.id}')" aria-label="준비 항목 삭제">${FS.icon('trash', 16)}</button>
-    </div>`;
-  }).join('') : FS.isField() ? '' : `<div class="jb-empty-items">준비 항목이 없습니다 — 아래에서 추가하세요</div>`;
-  document.querySelector('.jb-check-head').style.display = !items.length && FS.isField() ? 'none' : '';   // 폰: 준비 항목이 없으면 머리도 숨김
 
   document.getElementById('jb-foot').innerHTML = `
     <div class="mt-3 pc-only">
@@ -758,7 +618,7 @@ function jbPartsHtml(j, st) {
   </div>`;
 }
 
-// 작업 완료 창: 작업한 날 · 덜 된 준비 항목 · 부품 결과 · 펌웨어 · 결과 메모를 한 번에 ('완료'를 누르면 바로 저장하지 않고 이 창부터)
+// 작업 완료 창: 작업한 날 · 설치 완료 안 한 서버 · 부품 결과 · 펌웨어 · 결과 메모를 한 번에 ('완료'를 누르면 바로 저장하지 않고 이 창부터)
 // mode 'complete' = 예정 → 완료 / 'result' = 이미 완료한 작업에 부품 결과만 나중에 입력
 let jbPrJobId = null, jbPrMode = null, jbPrBusy = false, jbPrFrom = null;   // jbPrFrom: 창을 열 때의 작업 상태
 let jbPrFwBase = null;   // 같은 창의 펌웨어 칸 기준값 (jbFwBase와 같은 형태). null이면 펌웨어 칸 없음
@@ -777,13 +637,11 @@ function jbOpenPr(jobId, mode = 'result') {
   dateEl.max = today;
   dateEl.value = complete ? (j.date && j.date < today ? j.date : today) : (j.completed_at || j.date || today);
   document.getElementById('jb-pr-date-l').textContent = complete ? '작업한 날 (완료일)' : '작업한 날 (부품 교체·판정일 — 반납 기한 기준)';
-  // 덜 된 준비 항목은 막지 않고 알려만 줌
-  const undone = complete ? jbItems(j).filter(i => !i.done) : [];
+  // 설치 완료로 표시하지 않은 서버는 막지 않고 알려만 줌
   const prep = document.getElementById('jb-pr-prep');
   const notInstalled = complete ? jbGroupServers(j).filter(a => !(a.install && a.install.done_at)).length : 0;
-  prep.style.display = undone.length || notInstalled ? '' : 'none';
-  prep.textContent = undone.length ? `체크하지 않은 준비 항목 ${undone.length}개: ${undone.slice(0, 4).map(i => i.text).join(', ')}${undone.length > 4 ? ' 외' : ''}` : '';
-  if (notInstalled) prep.textContent += `${undone.length ? ' / ' : ''}설치 완료로 표시하지 않은 서버 ${notInstalled}대 (작업을 완료해도 서버별 체크는 그대로 남습니다)`;
+  prep.style.display = notInstalled ? '' : 'none';
+  prep.textContent = notInstalled ? `설치 완료로 표시하지 않은 서버 ${notInstalled}대 (작업을 완료해도 서버별 체크는 그대로 남습니다)` : '';
   // 펌웨어: 장비가 연결돼 있으면 완료할 때 늘, 나중 입력 때는 아직 기록이 없을 때만
   const a = jbAssets.find(x => x.id === j.asset_id);
   const fw = a && (complete || !j.fw_changes);
@@ -913,51 +771,6 @@ async function jbSavePr() {
 function jbOpenAsset(assetId) { window.hwPageFilter = { page: 'customers', assetId }; loadPage('customers'); }
 function jbOpenTicket(ticketId) { window.hwPageFilter = { page: 'tickets', ticketId }; loadPage('tickets'); }
 
-// ── 준비 항목 체크·추가·삭제 (오프라인이어도 바로 반영) ──
-function jbToggle(jobId, itemId) {
-  const j = jbJobs.find(x => x.id === jobId);
-  const it = j?.items?.[itemId];
-  if (!it) return;
-  const done = !it.done;
-  const patch = { [`items.${itemId}.done`]: done };
-  if (done) {
-    patch[`items.${itemId}.done_by_name`] = jbMe() || FS.getCurrentUser()?.email || '';
-    patch[`items.${itemId}.done_at`] = firebase.firestore.Timestamp.now();
-  }
-  FS.updateNow('jobs', jobId, patch);
-  it.done = done;   // 스냅샷 전 즉시 반영
-  jbRenderDetail(); jbRenderList();
-}
-
-function jbAddItem() {
-  if (FS.pcOnly('준비 항목 추가')) return;
-  const j = jbJobs.find(x => x.id === jbSelectedId);
-  const el = document.getElementById('jb-new-text');
-  const text = el.value.trim();
-  if (!j) return;
-  if (!text) { el.focus(); return; }
-  const dueVal = document.getElementById('jb-new-due').value;
-  const order = Math.max(-1, ...jbItems(j).map(i => i.order ?? 0)) + 1;
-  const id = jbNewItemId();
-  const item = { text, due_days: dueVal === '' ? null : Number(dueVal), done: false, order };
-  FS.updateNow('jobs', j.id, { [`items.${id}`]: item });
-  j.items = { ...(j.items || {}), [id]: item };
-  el.value = '';
-  el.focus();   // 연달아 추가
-  jbRenderDetail(); jbRenderList();
-}
-
-async function jbDelItem(jobId, itemId) {
-  if (FS.pcOnly('준비 항목 삭제')) return;
-  const j = jbJobs.find(x => x.id === jobId);
-  const it = j?.items?.[itemId];
-  if (!it) return;
-  if (!await Dialog.confirm(`'${it.text}' 항목을 삭제하시겠습니까?`, true)) return;
-  FS.updateNow('jobs', jobId, { [`items.${itemId}`]: firebase.firestore.FieldValue.delete() });
-  delete j.items[itemId];
-  jbRenderDetail(); jbRenderList();
-}
-
 // 티켓에 연결된 작업은 티켓 진행 기록에 자동으로 남김 (티켓 상세에서 흐름이 이어지도록)
 function jbLogTicket(ticketId, text) {
   const u = FS.getCurrentUser();
@@ -1067,10 +880,8 @@ function jbFwSummary(j, st, assetOk) {
 }
 
 // ── 등록·수정 ──
-function jbTemplates() {
-  const list = jbTemplatesDb.length ? jbTemplatesDb : IJ_TEMPLATES;
-  return [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.name || '').localeCompare(b.name || ''));
-}
+// 작업 종류: 기본 + 지금까지 쓴 종류
+const jbTypes = () => [...new Set([...IJ_TYPES, ...jbJobs.map(j => j.type).filter(Boolean)])];
 
 // ── 장비 검색 상자 ──
 let jbComboList = [], jbComboSel = 0, jbSelLabel = '';
@@ -1173,14 +984,6 @@ function jbTicketPicked() {
   jbFillTickets(t.id);
   jbFillGroups();
 }
-function jbTypeHint() {
-  const hint = document.getElementById('jb-type-hint');
-  if (document.getElementById('jb-edit-id').value) { hint.textContent = '준비 항목은 상세 화면에서 추가·삭제합니다'; return; }
-  const tpl = jbTemplates().find(t => t.name === document.getElementById('f-jb-type').value);
-  const items = (tpl?.items || []).filter(i => i.text);
-  hint.textContent = items.length ? `준비 항목 ${items.length}개가 들어갑니다: ${items.map(i => i.text).join(', ')}` : '준비 항목 없이 시작 (상세 화면에서 추가)';
-}
-
 function jbOpenModal(id, prefill) {
   if (FS.pcOnly('작업 등록·수정')) return;
   const j = id ? jbJobs.find(x => x.id === id) : null;
@@ -1188,9 +991,8 @@ function jbOpenModal(id, prefill) {
   document.getElementById('jb-modal-title').textContent = j ? '작업 수정' : '작업 등록';
   document.getElementById('jb-edit-id').value = j ? j.id : '';
   const typeSel = document.getElementById('f-jb-type');
-  const names = jbTemplates().map(t => t.name);
-  if (j?.type && !names.includes(j.type)) names.push(j.type);
-  typeSel.innerHTML = names.map(n => `<option value="${FS.esc(n)}">${FS.esc(n)}</option>`).join('') + '<option value="">기타 (빈 목록)</option>';
+  const names = jbTypes();
+  typeSel.innerHTML = names.map(n => `<option value="${FS.esc(n)}">${FS.esc(n)}</option>`).join('') + '<option value="">기타</option>';
   // 티켓에서 넘어온 경우 넘겨받은 값보다 최신 티켓의 고객사·장비를 씀 (그사이 티켓을 고쳤을 수 있음)
   const pt = !j && prefill?.ticket_id ? jbTickets.find(x => x.id === prefill.ticket_id) : null;
   const src = j || (pt ? { ...prefill, customer_id: pt.customer_id || '', asset_id: pt.asset_id || '' } : prefill) || {};
@@ -1204,7 +1006,6 @@ function jbOpenModal(id, prefill) {
   document.getElementById('f-jb-title').value = j ? (j.title || '') : '';
   document.getElementById('f-jb-assignee').value = j ? (j.assignee || '') : (prefill?.assignee || jbMe());
   document.getElementById('f-jb-memo').value = src.memo || '';
-  jbTypeHint();
   jbFormBase = jbFormSnap();
 }
 const JB_FORM_IDS = ['f-jb-group', 'f-jb-ticket', 'f-jb-asset', 'f-jb-asset-q', 'f-jb-customer', 'f-jb-date', 'f-jb-time', 'f-jb-type', 'f-jb-title', 'f-jb-assignee', 'f-jb-memo'];
@@ -1274,11 +1075,10 @@ function jbSave() {
   }
   _jbSaving = true;
   setTimeout(() => { _jbSaving = false; }, 800);
-  const items = jbItemsFromTemplate(jbTemplates().find(x => x.name === type));
-  const newId = FS.addNow('jobs', { ...data, status: '예정', items, ...FS.creator() });
+  const newId = FS.addNow('jobs', { ...data, status: '예정', ...FS.creator() });
   FS.audit('등록', '작업', newId, title, `${date}${data.asset_host ? ' · ' + data.asset_host : ''}`);
   jbLogTicket(ticketId, `작업 일정 등록: ${title} (${jbWhen(data)}${data.assignee ? ' · ' + data.assignee : ''})`);
-  if (!jbJobs.some(x => x.id === newId)) jbJobs.push({ id: newId, ...data, status: '예정', items });
+  if (!jbJobs.some(x => x.id === newId)) jbJobs.push({ id: newId, ...data, status: '예정' });
   jbCloseModal(true);
   if (jbView === '완료' || jbView === '취소') jbSetView('예정');   // 방금 등록한 작업이 목록에 보이도록
   Toast.success('작업이 등록되었습니다');

@@ -824,7 +824,7 @@ html[data-theme="dark"] .toast.toast-warn  { background: var(--signal); color: #
 .toast.toast-info .toast-icon { color: var(--signal); }
 .toast.toast-out     { animation: toast-out 0.18s ease forwards; }
 .toast-icon { display: flex; flex-shrink: 0; margin-top: 1px; }
-.toast-msg  { flex: 1; }
+.toast-msg  { flex: 1; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* ── 다크모드 토글 ── */
 .theme-toggle {

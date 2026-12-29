@@ -973,19 +973,18 @@ function tkAddPart(ticketId) {
   // RMA 번호는 티켓의 케이스(SR) 번호와 다른 경우가 많아 미리 채우지 않음
 }
 
-// ── 작업 일정 (부품 교체 방문 등): 이 티켓으로 잡은 작업과 준비 진행 ──
+// ── 작업 일정 (부품 교체 방문 등): 이 티켓으로 잡은 작업 ──
 function tkJobsBody(t) {
   const jobs = ticketJobs.filter(j => j.ticket_id === t.id)
     .sort((a, b) => ((a.status || '예정') !== '예정') - ((b.status || '예정') !== '예정') || (a.date || '').localeCompare(b.date || ''));
-  if (!jobs.length) return '<div class="td-hint">현장 작업이 필요하면 고객과 일정을 잡으세요 — 준비 체크리스트가 함께 만들어집니다</div>';
+  if (!jobs.length) return '<div class="td-hint">현장 작업이 필요하면 고객과 일정을 잡으세요</div>';
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const dday = ds => { const d = Math.round((new Date(ds + 'T00:00:00') - today) / 86400000); return d === 0 ? 'D-DAY' : d < 0 ? `D+${-d}` : `D-${d}`; };
   const ddCls = s => s === 'D-DAY' ? 'badge-danger' : s.startsWith('D+') ? 'badge-late' : +s.slice(2) <= 2 ? 'badge-soon' : 'badge-high';   // 작업 화면과 같은 기준
   return jobs.map(j => {
-    const items = Object.values(j.items || {});
     const st = j.status || '예정';
     return `<div class="td-related-item" onclick="window.hwPageFilter={page:'jobs',jobId:'${j.id}'};loadPage('jobs')">
-      <span>${FS.esc(j.title || '')}<span class="tk-host">${FS.esc(j.date || '')}${j.time ? ' ' + FS.esc(j.time) : ''}${items.length ? ` · 준비 ${items.filter(i => i.done).length}/${items.length}` : ''}</span></span>
+      <span>${FS.esc(j.title || '')}<span class="tk-host">${FS.esc(j.date || '')}${j.time ? ' ' + FS.esc(j.time) : ''}</span></span>
       <span class="badge ${st !== '예정' ? 'badge-gray' : j.date ? ddCls(dday(j.date)) : 'badge-info'}">${st === '예정' && j.date ? dday(j.date) : FS.esc(st)}</span>
     </div>`;
   }).join('');
@@ -1087,7 +1086,7 @@ function tkRelatedHtml(t) {
   return `<div class="td-related">
     <div class="td-related-head">
       <span>같은 장비의 장애 ${others.length ? others.length + '건' : ''}</span>
-      <button class="btn btn-sm" onclick="tkNewForSameAsset('${t.id}')">${FS.icon('plus', 14)} ${FS.isField() ? '새 현장 메모' : '같은 장비에 장애 추가'}</button>
+      <button class="btn btn-sm" onclick="tkNewForSameAsset('${t.id}')">${FS.icon('plus', 14)} ${FS.isField() ? '새 장애 메모' : '같은 장비에 장애 추가'}</button>
     </div>
     ${others.slice(0, 6).map(x => `<div class="td-related-item" onclick="showDetail('${x.id}', true)">
       <span>${FS.esc(x.title || '')}</span>

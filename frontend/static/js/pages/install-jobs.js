@@ -4,32 +4,10 @@
 // 지역의 설치 예정일(projects.groups.<id>.install_date)을 넣으면 그 지역의 '신규 설치' 작업을 하나 만들고, 날짜를 바꾸면 같이 옮김.
 // 지역 작업 = 같은 project_id·group_id의 '신규 설치' 중 장비·장애 티켓을 고르지 않은 것 (서버 하나만 따로 잡은 작업은 옮기지 않음)
 const IJ_TYPE = '신규 설치';
-let ijJobs = [], ijTpls = [];   // 장비·고객사 화면이 구독한 작업·준비 템플릿
+let ijJobs = [];   // 장비·고객사 화면이 구독한 작업
 let ijLast = Promise.resolve();   // 앞의 등록이 끝난 뒤 다음 변경을 처리 (날짜를 연달아 바꿔도 두 건이 되지 않게)
 
-// 처음 쓸 때의 기본 템플릿 (준비 템플릿에서 고치면 팀 공용으로 저장됨)
-const IJ_TEMPLATES = [
-  { name: '부품 교체', items: [
-    ['출입 신청', 3], ['교체 부품 수령 · P/N 확인', 2], ['작업계획서 · 작업 승인', 2],
-    ['고객 담당자 일정 · 작업 시간 확인', 1], ['공구 · 정전기 방지 밴드', 0] ] },
-  { name: '펌웨어 업데이트', items: [
-    ['대상 버전 · 릴리스 노트 확인', 5], ['출입 신청', 3], ['작업계획서 · 롤백 계획', 2],
-    ['서비스 중단 시간 고객 확인', 2], ['펌웨어 파일 USB 준비', 1] ] },
-  { name: '신규 설치', items: [
-    ['반입 장비 · 수량 확인', 3], ['출입 · 장비 반입 신청', 3], ['랙 위치 · 전원 · 케이블 확인', 2],
-    ['IP · hostname 정보 받기', 2], ['납품확인서 준비', 1] ] },
-  { name: '정기 점검', items: [
-    ['출입 신청', 3], ['이전 점검 이슈 확인', 1], ['점검표 준비', 1] ] },
-].map((t, i) => ({ id: null, idx: i, name: t.name, order: i, items: t.items.map(([text, due_days]) => ({ text, due_days })) }));
-function jbNewItemId() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function jbItemsFromTemplate(tpl) {
-  const out = {};
-  (tpl?.items || []).forEach((it, i) => {
-    if (!String(it.text || '').trim()) return;
-    out[jbNewItemId() + i] = { text: it.text.trim(), due_days: it.due_days ?? null, done: false, order: i };
-  });
-  return out;
-}
+const IJ_TYPES = ['부품 교체', '펌웨어 업데이트', IJ_TYPE, '정기 점검'];   // 작업 종류 (등록 창)
 
 // 지역의 대수 합·가장 이른 설치 예정일 → 프로젝트의 대수·설치일 (값이 있을 때만, 바뀐 것만 — 지역에 값이 없던 예전 프로젝트는 그대로)
 function igRollup(groups) {
@@ -74,9 +52,9 @@ async function ijLook(gid) {
 // 작업 제목: 같은 날 같은 지역에 프로젝트가 여럿일 수 있어 프로젝트 제목으로 (지역이 여럿이면 지역도)
 const ijTitle = (p, g) => [p.name, Object.keys(p.groups || {}).length > 1 && (g.site || g.name), IJ_TYPE].filter(Boolean).join(' ');
 async function ijCreate(p, gid, date) {
-  const g = p.groups[gid], tpl = (ijTpls.length ? ijTpls : IJ_TEMPLATES).find(t => t.name === IJ_TYPE);
+  const g = p.groups[gid];
   const data = { title: ijTitle(p, g), type: IJ_TYPE, date, time: '', customer_id: p.customer_id || '', asset_id: '', asset_host: '', project_id: p.id, group_id: gid,
-    group_name: [g.batch, g.site, g.name].filter(Boolean).join(' · '), ticket_id: '', ticket_title: '', assignee: '', memo: '', status: '예정', items: jbItemsFromTemplate(tpl), ...FS.creator() };
+    group_name: [g.batch, g.site, g.name].filter(Boolean).join(' · '), ticket_id: '', ticket_title: '', assignee: '', memo: '', status: '예정', ...FS.creator() };
   let n = 0, id;
   do id = `install-${gid}-${n++}`; while (ijJobs.some(j => j.id === id));   // 두 사람이 동시에 저장해도 한 건
   try { if (!await FS.addOnce('jobs', id, data)) return false; }

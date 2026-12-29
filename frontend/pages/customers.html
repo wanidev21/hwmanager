@@ -228,6 +228,17 @@
 .ic-mode { display:flex; align-items:center; gap:6px; }
 .ic-mode .form-select { width:auto; }
 /* 현장 정보: 라벨이 깔린 양식에 값만 (UEFI [    ]) */
+.ic-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:var(--fs-base); }
+.ic-nav .btn { min-width:88px; min-height:44px; justify-content:center; }
+.ic-one { display:flex; justify-content:space-between; gap:8px; }
+.ic-one .btn { color:var(--text-sub); }
+.ic-spec { padding:4px 12px 8px; }
+.sc-list { max-height:46vh; overflow:auto; border:1px solid var(--border); margin-top:8px; }
+.sc-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); cursor:pointer; font-size:var(--fs-base); }
+.sc-row:hover { background:var(--surface-2); }
+.sc-row.off { cursor:default; color:var(--text-hint); }
+.sc-row small { display:block; color:var(--text-sub); font-size:var(--fs-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sc-st { font-size:var(--fs-sm); color:var(--text-sub); white-space:nowrap; }
 .ic-info { margin-top:10px; border:1px solid var(--border); background:var(--surface); }
 .ic-info > summary { cursor:pointer; padding:8px 12px; font-size:var(--fs-base); font-weight:600; min-height:36px; display:flex; align-items:center; gap:8px; }
 .ic-info > summary small { font-weight:400; color:var(--text-sub); }
@@ -585,10 +596,9 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
     <div class="modal-footer">
       <button class="btn btn-ghost pc-only" id="av-del" style="color:var(--danger);margin-right:auto;">삭제</button>
       <button class="btn" id="av-install" style="display:none;">설치 확인</button>
-      <button class="btn pc-only" id="av-copy">복사해서 추가</button>
       <button class="btn pc-only" id="av-ticket">장애 등록</button>
       <button class="btn pc-only btn-primary" id="av-edit">수정</button>
-      <button class="btn btn-primary field-only" id="av-note">현장 메모</button>
+      <button class="btn btn-primary field-only" id="av-note">장애 메모</button>
     </div>
   </div>
 </div>
@@ -666,24 +676,11 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 <div class="modal-overlay" id="ic-modal" data-view-layer style="display:none;" onclick="if(event.target===this)icClose()">
   <div class="modal" style="max-width:820px;">
     <div class="modal-header"><h3>서버별 설치 확인</h3><button class="modal-close" onclick="icClose()" aria-label="닫기">×</button></div>
-    <div class="modal-body"><div class="sb-note" id="ic-sum" style="margin-top:0;"></div><div id="ic-list" onfocusout="icInfoLeave()"></div></div>
+    <div class="modal-body"><div class="ic-nav" id="ic-nav" style="display:none;"><button type="button" class="btn" id="ic-prev" onclick="icGo(-1)">‹ 이전</button><b id="ic-pos"></b><button type="button" class="btn" id="ic-next" onclick="icGo(1)">다음 ›</button></div><div class="sb-note" id="ic-sum" style="margin-top:0;"></div><div id="ic-list" onfocusout="icInfoLeave()"></div><div class="ic-one field-only" id="ic-one" style="display:none;"><button type="button" class="btn btn-ghost" onclick="icDetail()">장비 상세</button><button type="button" class="btn btn-ghost" onclick="icIncident()">장애로 남기기</button></div></div>
     <div class="modal-footer"><button class="btn pc-only" id="ic-job" style="margin-right:auto;" onclick="igJob(icGroup)">작업 일정 잡기</button><button class="btn pc-only" id="ic-log" style="display:none;" onclick="icLog()">작업 기록</button><button class="btn" onclick="icClose()">닫기</button></div>
   </div>
 </div>
 
-<!-- 서버 복사해서 추가 (customers-copy.js) -->
-<div class="modal-overlay" id="cp-modal" data-close="cpClose" style="display:none;" onclick="if(event.target===this)cpClose()">
-  <div class="modal" style="max-width:640px;">
-    <div class="modal-header"><h3>서버 복사해서 추가</h3><button class="modal-close" onclick="cpClose()" aria-label="닫기">×</button></div>
-    <div class="modal-body">
-      <div class="sb-note" id="cp-sum" style="margin-top:0;"></div>
-      <div class="form-group" style="max-width:160px;"><label class="form-label" for="cp-n">추가할 대수</label><input type="number" class="form-input" id="cp-n" min="1" max="50" step="1" inputmode="numeric" oninput="cpCount(this)"></div>
-      <div class="sb-note">S/N을 엑셀에서 여러 줄 복사해 첫 칸에 붙여 넣으면 아래로 채워집니다(모자라면 대수도 늘어남). 스펙·컨사인먼트·업무명·위치·OS·펌웨어·담당자는 그대로 복사하고, IP·BMC IP·메모·설치 기록은 비워 둡니다.</div>
-      <div id="cp-rows"></div>
-    </div>
-    <div class="modal-footer"><button class="btn" onclick="cpClose()">취소</button><button class="btn btn-primary" id="cp-save" onclick="cpSave()">추가</button></div>
-  </div>
-</div>
 
 <!-- 지역 -->
 <div class="modal-overlay" id="gt-modal" data-close="gtClose" style="display:none;" onclick="if(event.target===this)gtClose()">
@@ -743,19 +740,33 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   <div class="modal" style="max-width:1240px;">
     <div class="modal-header"><h3 id="ss-title">스펙 표</h3><button class="modal-close" onclick="ssClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
-      <details class="sb-help"><summary>왼쪽에서 서버를 고르고 부품 표를 첫 칸에 붙여 넣으세요 (수량 = 서버 1대 기준) · <span class="sb-help-btn">조작법</span></summary><div>구분은 비우면 설명을 보고 정합니다. 같은 스펙의 서버가 또 있으면 표의 줄 번호(1, 2, 3…)를 끌어 모두 고르고 복사한 뒤, 다른 서버를 골라 첫 칸에 붙여 넣으면 됩니다. Ctrl+Z로 되돌립니다.</div></details>
+      <details class="sb-help"><summary>왼쪽에서 서버를 고르고 부품 표를 첫 칸에 붙여 넣으세요 (수량 = 서버 1대 기준) · <span class="sb-help-btn">조작법</span></summary><div>구분은 비우면 설명을 보고 정합니다. 같은 스펙의 서버가 또 있으면 표 아래 [이 스펙을 다른 서버에도 넣기]에서 서버를 고르세요. Ctrl+Z로 되돌립니다.</div></details>
       <div class="sb-opts"><button type="button" class="btn btn-sm" onclick="document.getElementById('lv-file').click()">레노버 엑셀 넣기</button><input type="file" id="lv-file" accept=".xlsx" multiple hidden onchange="lvFilesIn(this.files); this.value=''"><span class="text-hint">S/N만 받았을 때: support.lenovo.com 부품 엑셀(.xlsx) 선택 또는 이 창에 끌어 놓기 (여러 대 한 번에 가능)</span></div>
       <div class="ss-cols">
         <div id="ss-list" class="ss-list"></div>
         <div class="ss-main">
           <div id="ss-head" class="ss-head"></div>
           <div class="gr-wrap" id="ss-wrap"><table class="gr-table" id="ss-table"></table></div>
-          <div class="sb-opts"><button type="button" class="btn btn-sm" id="ss-add" onclick="ssE.addRow()">+ 줄 추가</button><span id="ss-mem" class="text-hint"></span></div>
+          <div class="sb-opts"><button type="button" class="btn btn-sm" id="ss-add" onclick="ssE.addRow()">+ 줄 추가</button><button type="button" class="btn btn-sm" id="ss-copy" onclick="ssCpOpen()">이 스펙을 다른 서버에도 넣기</button><span id="ss-mem" class="text-hint"></span></div>
         </div>
       </div>
       <datalist id="ss-cats"></datalist>
     </div>
     <div class="modal-footer"><button class="btn" onclick="ssClose()">취소</button><button class="btn btn-primary" id="ss-save" onclick="ssSave()">저장</button></div>
+  </div>
+</div>
+
+<!-- 스펙 표 → 다른 서버에도 넣기 (스펙 표 위에 뜸) -->
+<div class="modal-overlay" id="sc-modal" data-close="ssCpClose" style="display:none;" onclick="if(event.target===this)ssCpClose()">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header"><h3>다른 서버에도 넣기</h3><button class="modal-close" onclick="ssCpClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <div class="sb-note" id="sc-sum" style="margin-top:0;"></div>
+      <div class="sb-opts"><button type="button" class="btn btn-sm" onclick="ssCpEmpty()">스펙 없는 서버 모두 선택</button><button type="button" class="btn btn-ghost btn-sm" onclick="ssCpNone()">선택 해제</button></div>
+      <div class="sc-list" id="sc-list"></div>
+      <div class="sb-note">컨사인먼트 부품은 넣지 않습니다. 넣은 뒤 스펙 표의 [저장]을 눌러야 저장됩니다.</div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="ssCpClose()">취소</button><button class="btn btn-primary" id="sc-ok" onclick="ssCpApply()">넣기</button></div>
   </div>
 </div>
 
@@ -801,7 +812,6 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 <script src="/static/js/pages/customers-groups.js"></script>
 <script src="/static/js/pages/customers-split.js"></script>
 <script src="/static/js/pages/customers-install.js"></script>
-<script src="/static/js/pages/customers-copy.js"></script>
 <script src="/static/js/pages/customers-cells.js"></script>
 <script src="/static/js/pages/customers-grid.js"></script>
 <script src="/static/js/pages/customers-sheet.js"></script>
@@ -857,8 +867,9 @@ function init() {
     document.getElementById('cust-search').value = pending.q || '';
     window.hwPageFilter = null;
   }
-  FS.watch([['customers'], ['projects'], ['assets'], ['jobs'], ['job_templates']], ([custs, projs, assets, jobs, tpls]) => {
-    ijJobs = jobs; ijTpls = tpls;
+  window.beforePageLeave = () => { icBlur(); return true; };   // 설치 확인의 쓰던 칸을 저장하고 떠남
+  FS.watch([['customers'], ['projects'], ['assets'], ['jobs']], ([custs, projs, assets, jobs]) => {
+    ijJobs = jobs;
     allCustomers = custs;
     allProjects  = projs;
     allAssets    = assets;
@@ -890,7 +901,7 @@ function init() {
     icRender();
     if (pending) {
       const p = pending; pending = null;
-      if (p.assetId && allAssets.some(a => a.id === p.assetId)) jumpToAsset(p.assetId);
+      if (p.assetId && allAssets.some(a => a.id === p.assetId)) jumpToAsset(p.assetId, p.detail);
       else if (p.projectId && allProjects.some(x => x.id === p.projectId)) {
         selectedCustomerId = allProjects.find(x => x.id === p.projectId).customer_id;
         renderCustomers();
@@ -907,11 +918,12 @@ function init() {
 // 화면 상태 (뒤로 가기로 돌아왔을 때 복원 — index.html)
 function pageViewState() {
   const avOpen = avAssetId && document.getElementById('asset-view-modal').style.display === 'flex';
-  const a = avOpen ? allAssets.find(x => x.id === avAssetId) : null;
+  const icOne = !avOpen && icAsset && document.getElementById('ic-modal').style.display === 'flex';   // 서버 하나의 설치 확인
+  const a = avOpen || icOne ? allAssets.find(x => x.id === (avOpen ? avAssetId : icAsset)) : null;
   const p = allProjects.find(x => x.id === selectedProjectId);
   const c = allCustomers.find(x => x.id === selectedCustomerId);
   return {
-    filter: { customerId: selectedCustomerId, projectId: selectedProjectId, groupId: igFilter || null, assetId: a ? a.id : null, q: document.getElementById('cust-search').value },
+    filter: { customerId: selectedCustomerId, projectId: selectedProjectId, groupId: igFilter || null, assetId: a ? a.id : null, detail: !!(a && avOpen), q: document.getElementById('cust-search').value },
     key: a ? 'asset:' + a.id : '',
     label: a ? (a.hostname || '장비') : p ? (p.name || '프로젝트') : c ? (c.name || '고객사') : '고객사·자산',
   };
@@ -975,7 +987,7 @@ function closeCustomerPanel() {
 }
 
 // 장비 검색 결과 → 해당 고객사·프로젝트의 장비 목록 + 상세
-function jumpToAsset(id) {
+function jumpToAsset(id, detail) {   // detail: 장비 상세로 (폰의 설치 전 서버도)
   const a = allAssets.find(x => x.id === id);
   if (!a) return;
   selectedCustomerId = a.customer_id;
@@ -984,7 +996,7 @@ function jumpToAsset(id) {
   renderCustomers();
   showPanel('assets');
   renderAssets();
-  viewAsset(id);
+  if (detail) viewAsset(id); else icTap(id);
 }
 
 // ── 패널 전환 ────────────────────────────────────────────────────────────────
@@ -1110,7 +1122,7 @@ function renderAssets() {
   const ipTd = a => `<td class="mono-cell as-ip">${escHtml(a.ip_address || '-')}${a.bmc_ip ? `<span class="as-work as-bmc">BMC ${escHtml(a.bmc_ip)}</span>` : ''}</td>`;
   const td = (a, k) => show(k) ? `<td class="as-wide${k === 'os' ? '' : ' mono-cell'}" title="${escHtml(a[k] || '')}">${escHtml(a[k] || '-')}</td>` : '';
   document.getElementById('asset-tbody').innerHTML = assets.map((a, i) => {
-    return `<tr onclick="viewAsset('${a.id}')">
+    return `<tr onclick="icTap('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
       <td class="${FS.isKo(a.hostname) ? '' : 'mono-cell'}" style="font-weight:600;" title="${escHtml([a.hostname, a.work_name].filter(Boolean).join(' — '))}">${escHtml(a.hostname || '-')}${(() => { const w = a.work_name && a.work_name !== a.hostname ? escHtml(a.work_name) : '', b = icBadge(a) ? `<span class="ig-nb">${escHtml(icBadge(a))}</span>` : '', wb = [w, b].filter(Boolean).join(' · '), c = igContact(a), ct = c.own ? `<span class="as-ct-sub">${wb ? ' · ' : ''}담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : ''; return (wb || ct) ? `<span class="as-work${wb ? '' : ' as-ct-only'}">${wb}${ct}</span>` : ''; })()}</td>
       <td class="mono-cell as-sn">${escHtml(a.serial || '-')}</td>
@@ -1128,24 +1140,35 @@ function viewAsset(id) {
   if (!a) { Toast.error('이미 삭제된 항목입니다'); return; }
   avAssetId = id;
   document.getElementById('av-body').innerHTML = `<div id="av-info" style="display:contents;">${avInfoHtml(a)}</div>`;
-  document.getElementById('av-copy').onclick = () => { closeAssetView(); cpOpen(id); };
   document.getElementById('av-edit').onclick = () => { closeAssetView(); openAssetModal(id); };
   document.getElementById('av-del').onclick = () => deleteAsset(id);
   const ic = document.getElementById('av-install');
   ic.style.display = icRelevant(a) ? '' : 'none';
   ic.onclick = () => icOpen(null, id);
+  // 폰: 설치 전 서버의 주 버튼은 설치 확인 (장애 메모를 먼저 누르지 않게)
+  const pre = FS.isField() && FS.installPending(a, allProjects);
+  ic.classList.toggle('btn-primary', pre);
+  document.getElementById('av-note').classList.toggle('btn-primary', !pre);
   document.getElementById('av-ticket').onclick = () => {
     window.hwPageFilter = { page: 'tickets', newFor: { customer_id: a.customer_id, asset_id: a.id,   // 이름도 넘겨 등록 창을 바로 채움
       customer_name: (allCustomers.find(c => c.id === a.customer_id) || {}).name || '',
       asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' } };
     loadPage('tickets');
   };
-  // 폰(현장): 화면을 옮기지 않고 이 장비로 현장 메모
-  document.getElementById('av-note').onclick = () => window.hwFieldNote({ customer_id: a.customer_id || '', asset_id: a.id,
-    customer_name: (allCustomers.find(c => c.id === a.customer_id) || {}).name || '',
-    asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' });
+  document.getElementById('av-note').onclick = () => avFieldNote(a);
   document.getElementById('asset-view-modal').style.display = 'flex';
   avLoadTickets(id);
+}
+// 폰(현장): 화면을 옮기지 않고 이 장비로 장애 메모 (장애 티켓으로 등록됨)
+function avFieldNote(a) {
+  window.hwFieldNote({ customer_id: a.customer_id || '', asset_id: a.id,
+    customer_name: (allCustomers.find(c => c.id === a.customer_id) || {}).name || '',
+    asset_host: a.hostname || '', asset_serial: a.serial || '', asset_model: a.model || '' });
+}
+// 부품 표 (장비 상세·설치 확인 공용). hw = spTableRows(장비)
+function avPartsTable(hw) {
+  return `<table class="av-parts">
+    <thead><tr><th>구분</th><th>설명</th><th>P/N</th><th>수량</th></tr></thead><tbody>${hw.map(r => `<tr${r.off ? ' class="av-off" title="컨사인먼트로 교체된 출하 부품 (기록으로 남김)"' : ''}><td class="av-p-cat">${FS.esc(r.label)}</td><td class="av-p-text">${r.off ? `<s>${FS.esc(r.text)}</s> <span class="av-off-tag">교체됨</span>` : FS.esc(r.text)}</td><td class="av-p-pn">${r.off ? `<s>${FS.esc(r.pn)}</s>` : FS.esc(r.pn)}</td><td class="av-p-qty">${r.off ? `<s>${FS.esc(r.qty)}</s>` : FS.esc(r.qty)}</td></tr>`).join('')}</tbody></table>`;
 }
 // 장비 상세의 정보 칸 (열어 둔 동안 다른 기기에서 바뀌면 실시간 구독에서 다시 그림)
 function avInfoHtml(a) {
@@ -1169,8 +1192,7 @@ function avInfoHtml(a) {
   const line = ([l, v]) => `<div class="av-line"><span>${FS.esc(l)}</span><b>${l === ctL ? ctHtml() : FS.esc(v)}${AV_COPY.includes(l) ? FS.copyBtn(v, l) : ''}</b></div>`;
   const block = ([t, f]) => `<section class="av-block"><h4>${FS.esc(t)}</h4>${f.map(line).join('')}</section>`;
   const where = `<div class="av-where">${FS.esc([c?.name, p?.name].filter(Boolean).join(' › '))}</div>`;
-  const parts = `<section class="av-block"><h4>하드웨어 구성${mem ? `<small>메모리 합계 ${FS.esc(mem)}</small>` : ''}</h4>${mw ? `<div class="sb-flag">${FS.esc(mw)}</div>` : ''}${hw.length ? `<table class="av-parts">
-    <thead><tr><th>구분</th><th>설명</th><th>P/N</th><th>수량</th></tr></thead><tbody>${hw.map(r => `<tr${r.off ? ' class="av-off" title="컨사인먼트로 교체된 출하 부품 (기록으로 남김)"' : ''}><td class="av-p-cat">${FS.esc(r.label)}</td><td class="av-p-text">${r.off ? `<s>${FS.esc(r.text)}</s> <span class="av-off-tag">교체됨</span>` : FS.esc(r.text)}</td><td class="av-p-pn">${r.off ? `<s>${FS.esc(r.pn)}</s>` : FS.esc(r.pn)}</td><td class="av-p-qty">${r.off ? `<s>${FS.esc(r.qty)}</s>` : FS.esc(r.qty)}</td></tr>`).join('')}</tbody></table>`
+  const parts = `<section class="av-block"><h4>하드웨어 구성${mem ? `<small>메모리 합계 ${FS.esc(mem)}</small>` : ''}</h4>${mw ? `<div class="sb-flag">${FS.esc(mw)}</div>` : ''}${hw.length ? avPartsTable(hw)
     : '<div class="av-where">입력된 부품이 없습니다</div>'}</section>`;
   if (FS.isField()) {
     // 폰(현장): 랙에서 찾고 접속하는 정보와 메모만 위에, 나머지는 접어 둠

@@ -152,8 +152,8 @@ FLOW_SEARCH = r"""
   if (first) first.click();
   const t0 = Date.now();
   while (Date.now() - t0 < 8000) {
-    const m = document.getElementById('asset-view-modal');
-    if (m && m.style.display === 'flex') return { q, hits, opened: true };
+    // 폰에서 설치 전 서버는 장비 상세 대신 설치 확인이 열림
+    if (['asset-view-modal', 'ic-modal'].some(id => { const m = document.getElementById(id); return m && m.style.display === 'flex'; })) return { q, hits, opened: true };
     await new Promise(r => setTimeout(r, 200));
   }
   return { q, hits, opened: false };

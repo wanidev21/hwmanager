@@ -1,9 +1,9 @@
 // 작업 일정 — 설치 작업의 '작업 기록' (복기용 시간표 + 다음에 챙길 것)
-// pages/jobs.html의 일부를 기능별로 나눈 파일 (CLAUDE.md §7.1). 선언만 하고, 조각의 변수(jbJobs·jbTemplatesDb 등)는 함수 안에서만 쓴다. 접두어 jbLog
+// pages/jobs.html의 일부를 기능별로 나눈 파일 (CLAUDE.md §7.1). 선언만 하고, 조각의 변수(jbJobs 등)는 함수 안에서만 쓴다. 접두어 jbLog
 //
 // 설치를 끝낸 뒤 PC에서 되짚어 적는 기록 (현장 입력은 설치 확인 창의 '현장 정보'). 폰은 보기만
 // 데이터: jobs.install_log = { rows: { <id>: { date, time, step, text, order } }, lessons: { <id>: { text, order } } }
-//   늘 'install_log.rows.<id>.<칸>' 경로로 씀 (준비 항목 items와 같은 방식 — 규칙 변경 없음, 오프라인 가능)
+//   늘 'install_log.rows.<id>.<칸>' 경로로 씀 (규칙 변경 없음, 오프라인 가능)
 //   시각은 시작만(끝 시각은 적지 않음). 날짜는 줄마다 (여러 날 걸리는 설치), 없으면 작업 날짜. 화면은 날짜 머리줄로 묶음
 const JB_LOG_STEPS = ['입고', '랙 마운트', '케이블링', '전원·부팅', '펌웨어 확인', 'RAID 구성', 'OS 셋업', '네트워크 설정', '고객 확인', '정리·반출'];
 let jbLogLater = false;      // 쓰는 중이라 미룬 다시 그리기 (쓰는 도중 칸을 바꿔 끼우면 한글 조합 중인 글자가 빠짐)
@@ -30,10 +30,6 @@ function jbLogVirtual(j) {   // 저장된 줄이 하나도 없을 때 깔아 두
   if (!jbLogVirt[j.id]) jbLogVirt[j.id] = JB_LOG_STEPS.map((step, i) => ({ id: 's' + i, step, order: i, virt: true }));
   return jbLogVirt[j.id];
 }
-// 준비 템플릿('신규 설치')에 이미 있는 줄인지
-function jbLogTpl() { return jbTemplates().find(t => t.name === IJ_TYPE); }
-const jbLogInTpl = text => !!(jbLogTpl()?.items || []).some(i => (i.text || '').trim() === text.trim());
-
 // ── 그리기 ── #jb-log (작업을 바꿀 때만 뼈대를 새로 만드는 상세 안에 있음)
 function jbLogRender(j) {
   const box = document.getElementById('jb-log');
@@ -67,8 +63,6 @@ function jbLogRender(j) {
       <input type="text" class="form-input jbl-text" value="${FS.esc(r.text || '')}" placeholder="한 일·특이사항" aria-label="내용" onchange="jbLogSet('${j.id}','${r.id}','text',this)"></div>`;
   const lesson = l => `<div class="jbl-lrow">
       <input type="text" class="form-input" value="${FS.esc(l.text || '')}" placeholder="예: C13-C14 전원 케이블 따로 준비" aria-label="다음에 챙길 것" onchange="jbLogLessonSet('${j.id}','${l.id}',this)">
-      ${l.text && jbLogInTpl(l.text) ? '<span class="jbl-intpl">준비 템플릿에 있음</span>'
-        : `<button type="button" class="btn btn-sm" ${l.text ? '' : 'disabled'} onclick="jbLogToTpl('${j.id}','${l.id}')">준비 템플릿에 추가</button>`}
       <button type="button" class="btn btn-ghost btn-sm" aria-label="빼기" onclick="jbLogLessonDrop('${j.id}','${l.id}')">${FS.icon('close', 14)}</button></div>`;
   box.innerHTML = `<div class="jb-check-head"><span>작업 기록 <small class="text-hint" style="font-weight:400;">설치를 되짚어 시작 시각과 한 일을 적음 · 칸을 떠나면 저장${multi ? ` · ${dayKeys.length}일` : ''}</small></span>
       ${rows.length > 1 ? `<button type="button" class="btn btn-sm" title="시각이 없는 줄은 그날의 맨 아래로" onclick="jbLogSort('${j.id}')">시각순 정렬</button>` : ''}</div>
@@ -76,7 +70,7 @@ function jbLogRender(j) {
       ${dayKeys.map(day).join('')}
       <button type="button" class="btn btn-sm jbl-add" onclick="jbLogNextDay('${j.id}')">+ 다음 날 추가</button>
     </div>
-    <div class="jb-check-head jbl-lhead"><span>다음에 챙길 것</span><small class="text-hint">'준비 템플릿에 추가'를 누르면 다음 설치 작업의 준비 항목에 들어감</small></div>
+    <div class="jb-check-head jbl-lhead"><span>다음에 챙길 것</span><small class="text-hint">다음 설치 때 볼 메모</small></div>
     <div class="jbl-box">${lessons.map(lesson).join('')}
       <button type="button" class="btn btn-sm jbl-add" onclick="jbLogLessonAdd('${j.id}')">+ 추가</button></div>`;
 }
@@ -207,36 +201,4 @@ async function jbLogLessonDrop(jobId, id) {
   if (!cur) return;
   if (cur.text && !await Dialog.confirm(`'${cur.text}'을(를) 뺄까요?`, true)) return;
   jbLogW(j, { [`install_log.lessons.${id}`]: firebase.firestore.FieldValue.delete() });
-}
-// '신규 설치' 준비 템플릿 끝에 한 줄 추가 (기한 없음). 템플릿을 아직 저장한 적이 없으면 기본 템플릿을 함께 저장 (jobs-templates.js와 같은 방식)
-async function jbLogToTpl(jobId, id) {
-  if (FS.pcOnly('준비 템플릿 관리')) return;
-  const j = jbLogJob(jobId), l = j && ((j.install_log || {}).lessons || {})[id];
-  const text = l && (l.text || '').trim(), t = jbLogTpl();
-  if (!text) return;
-  if (!t) { Toast.error(`'${IJ_TYPE}' 준비 템플릿이 없습니다 — 준비 템플릿 관리에서 만들어 주세요`); return; }
-  if (jbLogInTpl(text)) { Toast.info('이미 준비 템플릿에 있습니다'); return; }
-  if (!await Dialog.confirm(`'${IJ_TYPE}' 준비 템플릿에 추가할까요?\n\n${text}\n\n앞으로 만드는 설치 작업의 준비 항목에 들어갑니다 (이미 있는 작업은 그대로).`)) return;
-  const db = firebase.firestore();
-  if (t.id) {   // 저장된 템플릿: 최신 문서를 읽어 끝에 붙임 (확인 창을 연 사이 다른 곳에서 추가한 항목을 덮지 않게, 온라인 전용)
-    const ref = db.collection('job_templates').doc(t.id);
-    db.runTransaction(async tx => {
-      const cur = await tx.get(ref), items = ((cur.exists && cur.data().items) || []).map(i => ({ text: i.text, due_days: i.due_days ?? null }));
-      if (items.some(i => (i.text || '').trim() === text)) return false;
-      tx.update(ref, { items: [...items, { text, due_days: null }], updated_at: firebase.firestore.FieldValue.serverTimestamp() });
-      return true;
-    }).then(added => {
-      if (!added) { Toast.info('이미 준비 템플릿에 있습니다'); return; }
-      Toast.success('준비 템플릿에 추가했습니다');
-      FS.audit('수정', '준비 템플릿', ref.id, t.name, `항목 추가: ${text}`);
-    }).catch(e => Toast.error((e.code === 'unavailable' ? '인터넷에 연결된 상태에서 추가할 수 있습니다' : '템플릿 저장 실패: ' + (e.code || e.message))));
-    return;
-  }
-  const batch = db.batch();   // 아직 저장한 적 없는 기본 템플릿: 기본 템플릿을 함께 저장 (jobs-templates.js와 같은 방식)
-  jbTplSeedBatch(batch, t.idx);
-  const ref = db.collection('job_templates').doc();
-  const items = [...(t.items || []).map(i => ({ text: i.text, due_days: i.due_days ?? null })), { text, due_days: null }];
-  batch.set(ref, { name: t.name, items, order: t.order ?? t.idx ?? 0, updated_at: firebase.firestore.FieldValue.serverTimestamp(), ...FS.creator() }, { merge: true });
-  batch.commit().then(() => Toast.success('준비 템플릿에 추가했습니다')).catch(e => Toast.error('템플릿 저장 실패: ' + (e.code || e.message)));
-  FS.audit('수정', '준비 템플릿', ref.id, t.name, `항목 추가: ${text}`);
 }

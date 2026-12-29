@@ -5,14 +5,13 @@
 
 // ── 품목 표 붙여넣기 (PC): 엑셀·공급사 견적서에서 복사한 표(탭 구분)를 한 번에 품목 행으로 ──
 // 첫 줄이 머리글이면 열 이름으로 자동 지정, 아니면 화면 순서(품목명·P/N·분류·수량·단위·비고). 열마다 바꿀 수 있음
-const DN_PASTE_FIELDS = [['description', '품목명'], ['pn', 'P/N'], ['model', '분류'], ['qty', '수량'], ['unit', '단위'], ['note', '비고'], ['', '사용 안 함']];
+const DN_PASTE_FIELDS = [['description', '품목명'], ['pn', 'P/N'], ['model', '분류'], ['qty', '수량'], ['unit', '단위'], ['', '사용 안 함']];
 const DN_PASTE_HEADER = [
   ['description', /^(품목\s*명?|품명|제품\s*명|description|desc\.?|item(\s*name)?|모델\s*명|model\s*name)$/i],
   ['pn', /^(p\s*\/?\s*n|part\s*(no\.?|number|#)|부품\s*번호|fru(\s*(no\.?|#))?)$/i],
   ['model', /^(분류|구분|category|type|규격|모델\s*\/\s*규격)$/i],
   ['qty', /^(수량|qty\.?|quantity|q'?ty)$/i],
   ['unit', /^(단위|unit|uom)$/i],
-  ['note', /^(비고|메모|note|remarks?|comments?)$/i],
 ];
 let dnPasteRows = [], dnPasteMap = [];
 let dnPasteHeaderForce = null;   // null = 자동 판정, true/false = '첫 줄은 머리글' 직접 지정
@@ -70,13 +69,13 @@ function dnPasteParse() {
   const hdrBox = document.getElementById('dn-paste-hdr');
   if (hdrBox) { hdrBox.checked = hasHeader; hdrBox.disabled = !rows.length; }
   dnPasteRows = hasHeader ? rows.slice(1) : rows;
-  const order = ['description', 'pn', 'model', 'qty', 'unit', 'note'];
+  const order = ['description', 'pn', 'model', 'qty', 'unit'];
   dnPasteMap = [...Array(cols)].map((_, i) => hasHeader && auto ? (head[i] || '') : (order[i] || ''));
   // 같은 항목이 두 열에 지정되면 뒤의 것은 '사용 안 함'
   const used = new Set();
   dnPasteMap = dnPasteMap.map(f => (f && used.has(f)) ? '' : (used.add(f), f));
   document.getElementById('dn-paste-headnote').textContent = rows.length
-    ? (hasHeader ? '첫 줄을 머리글로 보고 열을 맞췄습니다' : '머리글이 없어 화면 순서(품목명·P/N·분류·수량·단위·비고)로 맞췄습니다') + ' — 열 위의 선택으로 바꿀 수 있습니다'
+    ? (hasHeader ? '첫 줄을 머리글로 보고 열을 맞췄습니다' : '머리글이 없어 화면 순서(품목명·P/N·분류·수량·단위)로 맞췄습니다') + ' — 열 위의 선택으로 바꿀 수 있습니다'
     : '';
   dnPasteRender();
 }
@@ -90,18 +89,18 @@ function dnPasteItems() {
       const v = (r[i] || '').replace(/\s*[\r\n]+\s*/g, ' ').trim();   // 칸 안 줄바꿈은 공백으로 (입력칸은 한 줄)
       if (!f || !v) return;
       if (f === 'qty') {
-        // 정수(쉼표 허용)만 수량으로. 2x8·1.5 같은 값은 바꾸지 않고 비고에 남김
+        // 정수(쉼표 허용)만 수량으로. 2x8·1.5 같은 값은 버리지 않고 품목명 뒤 괄호에 남김 (비고 칸은 없앰)
         if (/^\d{1,3}(,\d{3})+$|^\d+$/.test(v) && parseInt(v.replace(/,/g, ''), 10) > 0) o.qty = parseInt(v.replace(/,/g, ''), 10);
         else extra.push('수량 ' + v);
       } else if (f === 'unit') {
-        if (unitOf(v)) o.unit = unitOf(v); else extra.push('단위 ' + v);   // 목록에 없는 단위는 비고로
+        if (unitOf(v)) o.unit = unitOf(v); else extra.push('단위 ' + v);   // 목록에 없는 단위도 품목명 뒤 괄호에
       } else if (f === 'model') o.model = modelOf(v);
       else o[f] = o[f] ? o[f] + ' ' + v : v;
     });
-    if (extra.length) o.note = [o.note, ...extra].filter(Boolean).join(' · ');
+    if (extra.length) o.description = `${o.description} (${extra.join(' · ')})`.trim();
     if (!o.model) o.model = dnGuessModel(o.description + ' ' + o.pn);
     return o;
-  }).filter(o => o.description || o.pn || o.note);
+  }).filter(o => o.description || o.pn);
 }
 function dnPasteRender() {
   const box = document.getElementById('dn-paste-preview');

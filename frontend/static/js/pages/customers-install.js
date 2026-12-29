@@ -9,6 +9,83 @@ const IC_MARK = '컨사인먼트';   // 고객 제공 부품 표시 (장애 때 
 const IC_KIND = { memory: '메모리', disks: '디스크', etc: '기타 부품' };
 let icGroup = null, icAsset = null, icBusy = false;   // 창에 보이는 그룹 또는 서버 하나
 
+// ── 현장 정보: 직배송처럼 사전에 모르는 값을 현장에서 칸마다 적음 (폰·PC, 설치 전후 모두 — 사전 값도 확정이 아니라 고칠 수 있음)
+// 라벨이 미리 깔린 양식에 값만 적고, 칸을 떠날 때 그 칸만 저장 (오프라인 가능). 누가 언제 적었는지는 install.field.<칸>
+// [구역, [[장비 칸, 이름, data-ime, inputmode]]]
+const IC_INFO = [
+  ['서버', [['hostname', 'Hostname', 'en'], ['model', '모델명'], ['machine_type', 'M/T', 'sn']]],
+  ['네트워크', [['ip_address', 'IP', 'en', 'decimal'], ['bmc_ip', 'BMC IP', 'en', 'decimal']]],
+  ['Rack', [['location', '위치', 'ko'], ['rack', 'Rack', 'sn'], ['rack_unit', 'Unit', 'sn']]],
+  ['펌웨어 · OS', [['bios_version', 'UEFI', 'en'], ['bmc_version', 'XCC', 'en'], ['raid_version', 'RAID', 'en'], ['os', 'OS']]],
+];
+const IC_INFO_ALL = IC_INFO.flatMap(([, f]) => f);
+const icInfoOpen = new Map();   // 서버마다 펼침 여부 (실시간 갱신으로 다시 그려도 유지). 정하지 않았으면 설치 전 서버는 펼침
+let icLater = false;            // 쓰는 중이라 미룬 다시 그리기
+// 칸을 떠난 뒤 미뤄 둔 것을 그림 (저장(icInfoSet, 30ms 뒤)이 먼저 반영되도록 그보다 늦게, 다음 칸으로 옮겼으면 그 칸을 떠날 때)
+function icInfoLeave() {
+  setTimeout(() => { const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ic || '' : ''; if (icLater && !f.includes('-f-')) icRender(); }, 60);
+}
+// 이름을 모를 때 넣어 둔 임시 Hostname(업무명 그대로·'이름 미정')은 빈 칸으로 보임
+const icTempHost = a => !a.hostname || a.hostname === a.work_name || a.hostname === '이름 미정';
+const icInfoVal = (a, k) => k === 'hostname' && icTempHost(a) ? '' : String(a[k] || '');
+const icInfoEmpty = a => IC_INFO_ALL.filter(([k]) => !icInfoVal(a, k)).map(([, l]) => l);
+function icInfoHtml(a) {
+  const n = IC_INFO_ALL.length - icInfoEmpty(a).length, f = (a.install || {}).field || {};
+  const fld = ([k, l, ime, im]) => {
+    const who = f[k] ? ` title="${FS.esc([f[k].by, f[k].at].filter(Boolean).join(' · '))}"` : '';
+    const ph = k === 'hostname' && a.hostname && icTempHost(a) ? ` placeholder="${FS.esc('임시: ' + a.hostname)}"` : '';
+    return `<label class="ic-fld"${who}><span>${l}</span><input class="form-input" type="text" autocomplete="off" data-ic="${a.id}-f-${k}"${ime ? ` data-ime="${ime}"` : ''}${im ? ` inputmode="${im}"` : ''}${ph}
+      value="${FS.esc(icInfoVal(a, k))}" onchange="icInfoSet('${a.id}','${k}',this)"></label>`;
+  };
+  const open = icInfoOpen.has(a.id) ? icInfoOpen.get(a.id) : !(a.install || {}).done_at;
+  return `<details class="ic-info"${open ? ' open' : ''} ontoggle="icInfoOpen.set('${a.id}', this.open)">
+    <summary>현장 정보 <small>${n}/${IC_INFO_ALL.length} · 칸을 떠나면 저장</small></summary>
+    ${IC_INFO.map(([t, fs]) => `<div class="ic-info-sec"><h5>${t}</h5><div class="ic-info-row">${fs.map(fld).join('')}</div></div>`).join('')}
+    <label class="ic-fld ic-fld-memo"><span>메모</span><textarea class="form-textarea" rows="2" data-ic="${a.id}-f-memo" onchange="icInfoSet('${a.id}','memo',this)">${FS.esc(a.memo || '')}</textarea></label>
+  </details>`;
+}
+// 칸을 떠날 때 저장. ime.js가 떠날 때 고치는 값(한글 상태로 친 IP 등)을 받도록 그 뒤에 읽음
+let icSaving = 0;   // 칸을 떠나 저장을 기다리는 수 (설치 완료가 방금 적은 값을 보도록)
+// 한글 자판으로 친 IP·펌웨어 등은 저장 값에서도 영문으로 (ime.js가 칸을 떠날 때 고치기 전에 창이 다시 그려져도)
+function icInfoNorm(el, v) {
+  const ime = el.dataset.ime;
+  if ((ime === 'en' || ime === 'sn') && /[ㄱ-ㅣ]/.test(v)) { v = imeToEn(v); if (ime === 'sn') v = v.toUpperCase(); }
+  return v;
+}
+function icInfoSet(id, k, el) {
+  icSaving++;
+  setTimeout(async () => {
+    try {
+      let a = allAssets.find(x => x.id === id);
+      if (!a) return;
+      const cur = x => k === 'memo' ? String(x.memo || '') : icInfoVal(x, k);
+      const v = icInfoNorm(el, el.value.trim()), base = el.defaultValue.trim(), was = cur(a);
+      if (v !== el.value.trim()) el.value = v;
+      if (v === was) { el.defaultValue = v; return; }
+      if (k === 'hostname' && !v) { Toast.error('Hostname은 비울 수 없습니다'); el.value = was; return; }
+      const label = k === 'memo' ? '메모' : IC_INFO_ALL.find(x => x[0] === k)[1];
+      // 쓰는 사이 다른 곳에서 같은 칸을 바꿨으면 (쓰는 동안은 창을 다시 그리지 않아 화면에 안 보였음) 덮어쓸지 확인
+      if (was !== base && !await Dialog.confirm(`${label}이(가) 그사이 다른 곳에서 '${was || '(빈 칸)'}'(으)로 바뀌었습니다.\n'${v || '(빈 칸)'}'(으)로 바꿀까요?`)) {
+        el.value = el.defaultValue = was; return;
+      }
+      a = allAssets.find(x => x.id === id) || a;
+      el.defaultValue = v;   // 다시 그리기 전에 이 칸을 또 고쳐도 내가 저장한 값을 기준으로
+      FS.updateNow('assets', id, { [k]: v, [`install.field.${k}`]: { at: FS.localDate(), by: icBy() } });
+      FS.audit('수정', '장비', id, k === 'hostname' ? v : a.hostname, k === 'memo' ? '현장 정보: 메모' : `현장 정보: ${label} ${cur(a) || '(빈 칸)'} → ${v || '(빈 칸)'}`);
+      if (k === 'hostname') icRelink(id, v);
+    } finally { icSaving--; }
+  }, 30);
+}
+// 연결 문서(장애·작업·부품)의 장비 이름 갱신. 오프라인이면 기기 캐시에 있는 것만 바뀌므로 연결되면 서버 기준으로 한 번 더
+function icRelink(id, host) {
+  const run = h => FS.relinkName(['tickets', 'jobs', 'parts'], 'asset_id', id, { asset_host: h }).catch(e => console.warn('장비 이름 갱신 실패', e));
+  run(host);
+  if (navigator.onLine) return;
+  window.addEventListener('online', async () => {
+    try { const a = await FS.getOne('assets', id); if (a && a.hostname) run(a.hostname); } catch (e) { console.warn('장비 이름 갱신 실패', e); }
+  }, { once: true });
+}
+
 const icBy = () => { const u = FS.getCurrentUser(); return (u && (u.displayName || u.email)) || ''; };
 const icRelevant = a => !!(igOf(a) || (a.consign || []).length || a.install);
 function icItems(a) {
@@ -103,6 +180,18 @@ function icOpen(groupId, assetId) {
   document.getElementById('ic-modal').style.display = 'flex';
   icRender();
 }
+// 이 지역의 설치 작업(취소 제외, 가장 최근) — 설치를 끝낸 뒤 '작업 기록'을 적으러 감 (jobs-installlog.js)
+function icLogJob(a) {
+  if (!icGroup || !a) return null;
+  return ijOf(ijJobs, a.project_id, icGroup).filter(j => j.status !== '취소' && ijWhole(j)).sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0] || null;
+}
+function icLog() {
+  const j = icLogJob(icServers()[0]);
+  if (!j) return;
+  icClose();
+  window.hwPageFilter = { page: 'jobs', jobId: j.id, view: '전체' };
+  loadPage('jobs');
+}
 function icClose() { document.getElementById('ic-modal').style.display = 'none'; icGroup = icAsset = null; }
 function icRender() {
   const modal = document.getElementById('ic-modal');
@@ -112,15 +201,20 @@ function icRender() {
   const doneN = list.filter(a => icState(a).done).length;
   document.getElementById('ic-sum').textContent = [g && igLabel(g), list.length > 1 && `설치 완료 ${doneN}/${list.length}대`].filter(Boolean).join(' · ');
   document.getElementById('ic-job').style.display = icGroup && g ? '' : 'none';
+  document.getElementById('ic-log').style.display = icLogJob(list[0]) ? '' : 'none';
   const box = document.getElementById('ic-list'), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ic : '';
+  // 현장 정보 칸에 쓰는 중이면 다시 그리지 않고 칸을 떠날 때 그림 — 쓰는 도중 칸을 바꿔 끼우면 한글 조합 중인 마지막 글자가 빠짐
+  if (focus && focus.includes('-f-')) { icLater = true; return; }
+  icLater = false;
   box.innerHTML = list.map(icServerHtml).join('');
+  modal.style.setProperty('--ic-top', (modal.querySelector('.modal-header')?.offsetHeight || 0) + 'px');   // 고정되는 서버 제목 줄이 창 머리줄 아래에
   if (focus) box.querySelector(`[data-ic="${focus}"]`)?.focus();   // 다시 그려도 키보드 위치 유지
 }
 function icServerHtml(a) {
   const ins = a.install || {}, s = icState(a), mem = igMemCheck(a);
   const odd = !!mem && mem.ok && icChoice(a).includes('memory') && icMode(a, 'memory') !== mem.mode;   // 용량 계산과 다른 선택
-  const head = `<div class="ic-head"><b>${FS.esc(a.hostname || '-')}</b><span class="ic-sn">S/N ${FS.esc(a.serial || '-')}</span>${a.location ? `<span class="ic-sub">${FS.esc(a.location)}</span>` : ''}</div>`;
-  if (s.done) return `<div class="ic-srv ic-done">${head}<div class="ic-foot"><span>설치 완료 ${FS.esc(s.done)}${ins.done_by ? ' · ' + FS.esc(ins.done_by) : ''}</span>
+  const head = `<div class="ic-head"><b>${FS.esc(a.hostname || '-')}</b><span class="ic-sn">S/N ${FS.esc(a.serial || '-')}</span>${FS.placeText(a) ? `<span class="ic-sub">${FS.esc(FS.placeText(a))}</span>` : ''}</div>`;
+  if (s.done) return `<div class="ic-srv ic-done">${head}${icInfoHtml(a)}<div class="ic-foot"><span>설치 완료 ${FS.esc(s.done)}${ins.done_by ? ' · ' + FS.esc(ins.done_by) : ''}</span>
     <button class="btn btn-sm pc-only" onclick="icUndo('${a.id}')">완료 취소</button></div></div>`;
   const parts = (a.consign || []).length ? `<div class="ic-parts"><b>컨사인먼트</b> ${a.consign.map(c => `<span class="ig-nb">${FS.esc(`${c.label} ×${c.qty}${igCsHow(c)}`)}</span>`).join('')}${
     mem ? `<div class="${mem.ok && !odd ? 'ic-sub' : 'sb-flag'}">${FS.esc(mem.text)}${odd ? ' — 아래에서 고른 것과 다릅니다' : ''}</div>` : ''}</div>` : '';
@@ -128,7 +222,7 @@ function icServerHtml(a) {
   const total = [sum.after && `<div class="ic-sub">메모리 합계 ${FS.esc(igMemText(sum))}</div>`, warn && `<div class="sb-flag">${FS.esc(warn)}</div>`].filter(Boolean).join('');
   const choice = icChoice(a).map(k => `<label class="ic-mode">기존 ${IC_KIND[k]} <select class="form-select" data-ic="${a.id}-m-${k}" onchange="icSetMode('${a.id}','${k}',this.value)">
     ${[['', '고르세요'], ['add', '유지하고 추가'], ['replace', '빼고 교체']].map(([v, l]) => `<option value="${v}"${icMode(a, k) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`).join('');
-  return `<div class="ic-srv">${head}${parts}${total}
+  return `<div class="ic-srv">${head}${parts}${total}${icInfoHtml(a)}
     <div class="ic-checks">${icItems(a).map(([k, l]) => {
       const c = (ins.checks || {})[k];
       return `<button type="button" class="ic-check${c ? ' on' : ''}" data-ic="${a.id}-${k}" aria-pressed="${!!c}" onclick="icToggle('${a.id}','${k}')"${c ? ` title="${FS.esc([c.by, c.at].filter(Boolean).join(' · '))}"` : ''}>
@@ -149,6 +243,7 @@ function icWrite(a, patch) { FS.updateNow('assets', a.id, patch); }   // 화면�
 
 async function icDone(id) {
   if (icBusy) return;
+  for (let i = 0; icSaving && i < 20; i++) await new Promise(r => setTimeout(r, 50));   // 방금 떠난 칸의 저장을 먼저
   const get = () => allAssets.find(x => x.id === id);
   let a = get();
   if (!a || (a.install || {}).done_at) return;
@@ -157,7 +252,9 @@ async function icDone(id) {
   const left = icItems(a).filter(([k]) => !((a.install || {}).checks || {})[k]).map(([, l]) => l);
   const shown = JSON.stringify([pl.after, left]);
   icBusy = true;
+  const empty = icInfoEmpty(a);   // 비어 있어도 완료는 됨 — 알리기만
   const date = await Dialog.prompt([`'${a.hostname || a.serial}' 설치를 완료합니다.`, left.length && `체크하지 않은 항목: ${left.join(', ')}`,
+    empty.length && `현장 정보 빈 칸: ${empty.join(', ')} (나중에 채워도 됩니다)`,
     pl.text.length && `장비 구성에 반영:\n${pl.text.join('\n')}`, '설치한 날 (YYYY-MM-DD)'].filter(Boolean).join('\n\n'), FS.localDate(), { maxLength: 10 });
   icBusy = false;
   if (date === null) return;

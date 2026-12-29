@@ -8,6 +8,8 @@ const GR_COLS = [   // [장비 문서의 칸, 이름, 폭, 머리글 패턴(띄�
   ['serial', 'S/N', 105, /^(s\/?n|시리얼(번호|넘버)?|serial(no\.?|number)?|제조번호)$/i],
   ['hostname', 'Hostname', 130, /^(hostname|호스트(명|네임))$/i],
   ['location', '위치', 80, /^(설치)?(위치|장소)$|^location$/i],
+  ['rack', 'Rack', 70, /^(rack|랙)(번호|no\.?)?$/i],
+  ['rack_unit', 'Unit', 60, /^(unit|유닛|rackunit|u위치|실장위치)$/i],
   ['ip_address', 'IP', 108, /^ip(주소)?$/i],
   ['bmc_ip', 'BMC IP', 108, /^bmcip(주소)?$/i],
   ['model', '모델', 120, /^(model|모델명?)$/i, 1],
@@ -15,12 +17,12 @@ const GR_COLS = [   // [장비 문서의 칸, 이름, 폭, 머리글 패턴(띄�
   ['contact', '담당자', 90, /^(현장|고객)?담당자?(명|이름)?$/i, 1],
   ['contact_phone', '담당자 연락처', 130, /^(현장|고객)?(담당자?)?(연락처|전화(번호)?|휴대폰)$/i, 1],
   ['os', 'OS', 120, /^os(버전|version)?$/i, 1],
-  ['bios_version', 'BIOS', 90, /^bios(버전|version)?$/i, 1],
-  ['bmc_version', 'BMC 버전', 90, /^bmc(버전|version)?$/i, 1],
-  ['raid_version', 'RAID 버전', 90, /^raid(버전|펌웨어|version)?$/i, 1],
+  ['bios_version', 'UEFI', 90, /^(uefi|bios)(버전|version)?$/i, 1],
+  ['bmc_version', 'XCC', 90, /^(xcc|bmc|imm)(버전|version)?$/i, 1],
+  ['raid_version', 'RAID', 90, /^raid(버전|펌웨어|version)?$/i, 1],
   ['memo', '메모', 180, /^(비고|메모|note|remarks?)$/i, 1],
 ];
-const GR_IME = { work_name: 'ko', location: 'ko', contact: 'ko', serial: 'sn', machine_type: 'sn', ip_address: 'en', bmc_ip: 'en', contact_phone: 'tel' };   // 칸에 맞춘 입력 (ime.js)
+const GR_IME = { work_name: 'ko', location: 'ko', rack: 'sn', rack_unit: 'sn', contact: 'ko', serial: 'sn', machine_type: 'sn', ip_address: 'en', bmc_ip: 'en', contact_phone: 'tel' };   // 칸에 맞춘 입력 (ime.js)
 const GR_BAND = /컨사인|consign|사급|지급\s*부품/i;
 const GR_NONAME = '이름 미정';   // 업무명·S/N도 모르는 서버의 Hostname (표에서는 빈 칸으로 보임)
 const GR_MAX = 500;

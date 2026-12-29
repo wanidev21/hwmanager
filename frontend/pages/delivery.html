@@ -50,8 +50,8 @@
 .item-table input[type=number] { text-align:center; }
 .item-table select { cursor:pointer; }
 
-/* ── 서명 ── */
-.sig-area { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:16px; }
+/* ── 확인자 (이름만, 서명은 인쇄한 용지에) ── */
+.sig-area { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
 /* ── 목록 행 / 미리보기 ── */
 #list-tbody tr { cursor:pointer; }
 .dn-list-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
@@ -64,13 +64,9 @@
 .dn-list-toolbar { display:flex; align-items:center; gap:10px; margin-bottom:20px; }
 .dn-list-toolbar #delivery-search { max-width:280px; }
 /* 납품확인서는 PC 전용 (폰에서는 index.html이 홈으로 보냄, 2026-11-19) */
-/* 서명 칸: 검정 펜으로 그리므로 다크모드에서도 흰 바탕 */
-.sig-box canvas {
-  border:1px solid var(--ink); border-radius:0;
-  cursor:crosshair; display:block; width:100%; background:#FFFFFF;
-  touch-action:none;   /* 서명 중 화면 스크롤 방지 */
-}
-.sig-box label { font-size:12px; font-weight:700; color:var(--text-sub); display:block; margin-bottom:6px; }
+.dni-pick { display:grid; grid-template-columns:1fr 200px; gap:10px; align-items:end; }
+.dni-title { font-weight:700; padding-bottom:10px; overflow-wrap:anywhere; }
+.dni-empty { cursor:default; color:var(--text-hint); }
 
 /* ── 자동완성 ── */
 .ac-wrap { position:relative; }
@@ -158,6 +154,11 @@
     font-size:18pt; font-weight:700; color:#e8540a;
     letter-spacing:-0.02em;
   }
+  .pd-brand-logo { display:block; height:15mm; width:auto; max-width:45mm; object-fit:contain; object-position:left center; }
+  /* 품목 표 아래 S/N 칸 */
+  .pd-serials { break-inside:avoid; border:1px solid #aaa; margin:-2mm 0 5mm; display:grid; grid-template-columns:22mm 1fr; font-size:8.5pt; }
+  .pd-serials-label { background:#f2f2f2; border-right:1px solid #aaa; padding:2mm 3mm; font-weight:600; text-align:center; display:flex; align-items:center; justify-content:center; }
+  .pd-serials-list { padding:2mm 3mm; font-family:'Consolas','Courier New',monospace; line-height:1.6; word-break:break-all; }
   .pd-brand-contact { font-size:6.8pt; color:#888; margin-top:1.5mm; white-space:nowrap; letter-spacing:0.01em; }
   .pd-doc-title {
     text-align:center;
@@ -213,7 +214,8 @@
     font-size:9pt; vertical-align:middle;
   }
   .pd-table td.c { text-align:center; }
-  .pd-table td.desc { font-weight:500; }
+  .pd-table td.desc { font-weight:500; white-space:nowrap; }   /* 품목명은 한 줄로 */
+  .pd-table td.desc.long { font-size:7.5pt; white-space:normal; overflow-wrap:anywhere; }   /* 아주 긴 이름만 작은 글자로 줄바꿈 */
   /* 빈 행 채우기 */
   .pd-table tbody tr.empty-row td { color:transparent; border-color:#eee; }
 
@@ -226,9 +228,9 @@
   }
 
   /* 서명 영역 */
-  .pd-sigs { display:grid; grid-template-columns:1fr 1fr; gap:8mm; }
+  .pd-sigs { display:grid; grid-template-columns:1fr 1fr; gap:8mm; break-inside:avoid; }
   .pd-sig {
-    border:1.5px solid #bbb;
+    border:1.5px solid #888;
     display:grid; grid-template-rows:auto auto 1fr auto;
     overflow:hidden;
   }
@@ -239,19 +241,16 @@
   }
   .pd-sig-name {
     text-align:center; font-size:10pt; font-weight:600;
-    padding:2.5mm; border-bottom:1px solid #ddd; color:#1a1a1a;
+    padding:2.5mm; border-bottom:1px solid #aaa; color:#1a1a1a;
   }
   .pd-sig-canvas {
     min-height:28mm; display:flex; align-items:center; justify-content:center;
     padding:2mm;
   }
-  .pd-sig-canvas img { max-width:100%; max-height:26mm; display:block; margin:auto; }
-  .pd-sig-canvas .sig-empty-line {
-    width:60%; height:1px; background:#ddd; margin:auto; margin-top:24mm;
-  }
+  .pd-sig-canvas { justify-content:flex-end; align-items:flex-end; padding:2mm 4mm; color:#666; font-size:9pt; }
   .pd-sig-date {
-    text-align:center; font-size:7.5pt; color:#999;
-    padding:2mm; border-top:1px solid #eee; background:#fafafa;
+    text-align:center; font-size:7.5pt; color:#555;
+    padding:2mm; border-top:1px solid #aaa; background:#fafafa;
   }
 
   /* 하단 푸터 */
@@ -340,13 +339,15 @@
     <div class="dn-grid4" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;">
       <div class="form-group">
         <label class="form-label">고객사</label>
-        <select class="form-select" id="h-customer"><option value="">고객사 선택</option></select>
+        <select class="form-select" id="h-customer" onchange="dnCustChanged()"><option value="">고객사 선택</option></select>
         <input type="text" class="form-input mt-1" id="h-customer-text" data-ime="ko" placeholder="직접 입력" style="display:none;">
         <button class="btn btn-ghost btn-sm" style="margin-top:4px;font-size:11px;" onclick="toggleCustomerInput()">직접 입력 전환</button>
       </div>
       <div class="form-group">
-        <label class="form-label">프로젝트명</label>
+        <label class="form-label" for="h-project-sel">프로젝트명</label>
+        <select class="form-select" id="h-project-sel" onchange="dnProjChanged()" style="display:none;"><option value="">프로젝트 선택</option></select>
         <input type="text" class="form-input" id="h-project" data-ime="ko" placeholder="예: 서버 증설 프로젝트">
+        <button type="button" class="btn btn-ghost btn-sm" id="h-project-servers" style="display:none;margin-top:4px;font-size:11px;" onclick="dniOpen()" title="이 프로젝트의 서버를 골라 품목·S/N을 다시 채움">서버 골라 품목 채우기</button>
       </div>
       <div class="form-group">
         <label class="form-label">납품일</label>
@@ -355,12 +356,6 @@
       <div class="form-group">
         <label class="form-label">문서번호</label>
         <input type="text" class="form-input" id="h-docno" placeholder="예: DN-2025-001">
-      </div>
-    </div>
-    <div style="margin-top:8px;">
-      <div class="form-group">
-        <label class="form-label">비고</label>
-        <input type="text" class="form-input" id="h-note" placeholder="특이사항 (선택)">
       </div>
     </div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
@@ -404,7 +399,6 @@
           <th style="width:140px;">모델/규격</th>
           <th style="width:70px;text-align:center;">수량</th>
           <th style="width:70px;text-align:center;">단위</th>
-          <th style="width:140px;">비고</th>
           <th style="width:110px;" title="이 품목이 들어간(설치된) 장비">장비</th>
           <th style="width:30px;"></th>
         </tr>
@@ -412,28 +406,42 @@
       <tbody id="item-tbody"></tbody>
     </table>
     </div>
+    <div class="form-group" style="margin-top:12px;">
+      <label class="form-label" for="h-serials">S/N <span class="text-hint" style="font-weight:400;">인쇄할 때 품목 표 아래 칸에 나옴 · 쉼표나 줄바꿈으로 구분</span></label>
+      <textarea class="form-input" id="h-serials" rows="2" data-ime="sn" spellcheck="false" placeholder="예: J9001AB1, J9001AB2" style="font-family:var(--font-mono);font-size:12px;"></textarea>
+    </div>
   </div>
 
   <div class="card">
-    <div class="card-header"><span class="card-title">서명</span></div>
+    <div class="card-header"><span class="card-title">확인자</span><span class="text-hint" style="font-size:12px;">이름만 적고, 서명은 인쇄한 용지에</span></div>
     <div class="sig-area">
-      <div class="sig-box">
-        <label>공급자 서명</label>
-        <div class="form-group"><input type="text" class="form-input" id="sig-supplier-name" data-ime="ko" placeholder="이름"></div>
-        <canvas id="canvas-supplier" width="400" height="110"></canvas>
-        <button class="btn btn-ghost btn-sm mt-1" onclick="clearCanvas('canvas-supplier');dnDirty=true;">지우기</button>
-      </div>
-      <div class="sig-box">
-        <label>인수자 서명</label>
-        <div class="form-group"><input type="text" class="form-input" id="sig-receiver-name" data-ime="ko" placeholder="이름"></div>
-        <canvas id="canvas-receiver" width="400" height="110"></canvas>
-        <button class="btn btn-ghost btn-sm mt-1" onclick="clearCanvas('canvas-receiver');dnDirty=true;">지우기</button>
-      </div>
+      <div class="form-group"><label class="form-label" for="sig-supplier-name">공급자</label><input type="text" class="form-input" id="sig-supplier-name" data-ime="ko" placeholder="이름"></div>
+      <div class="form-group"><label class="form-label" for="sig-receiver-name">인수자</label><input type="text" class="form-input" id="sig-receiver-name" data-ime="ko" placeholder="이름"></div>
     </div>
   </div>
 </div>
 
 <!-- ── 인쇄 전용 DOM (화면 숨김) ── -->
+<!-- 설치 건에서 불러오기 (PC 편집) -->
+<div class="modal-overlay" id="dni-modal" style="display:none;" data-close="dniClose">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal-header"><h3>서버 골라 품목 채우기</h3><button class="modal-close" onclick="dniClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <div class="dni-pick">
+        <div class="dni-title" id="dni-title"></div>
+        <div class="form-group"><label class="form-label" for="dni-group">지역</label><select class="form-select" id="dni-group" onchange="dniGroupChanged()"><option value="">전체</option></select></div>
+      </div>
+      <div class="text-hint" style="font-size:12px;margin:4px 0 8px;">품목(서버 모델마다 한 줄 + 같은 부품끼리 대수만큼 합계)과 납품일·S/N을 채웁니다. 이미 적힌 품목은 확인 후 바꿉니다. 컨사인먼트 부품은 빼고 출하 구성으로 만듭니다.</div>
+      <div class="dap-list" id="dni-list"></div>
+    </div>
+    <div class="modal-footer">
+      <span class="dap-count" id="dni-sum"></span>
+      <button class="btn" onclick="dniClose()">취소</button>
+      <button class="btn btn-primary" id="dni-apply" onclick="dniApply()">채우기</button>
+    </div>
+  </div>
+</div>
+
 <!-- 품목 → 장비 연결 (PC 편집) -->
 <div class="modal-overlay" id="dn-asset-modal" style="display:none;" onclick="if(event.target===this)dnCloseAssetPicker()">
   <div class="modal" style="max-width:560px;">
@@ -530,11 +538,14 @@
 <script src="/static/js/pages/delivery-paste.js"></script>
 <script src="/static/js/pages/delivery-print.js"></script>
 <script src="/static/js/pages/delivery-bulk.js"></script>
+<script src="/static/js/pages/customers-spec.js"></script>
+<script src="/static/js/pages/customers-install.js"></script>
+<script src="/static/js/pages/delivery-install.js"></script>
 <script>
 FS.requireAuth();
 
 const UNIT_OPTIONS = ['EA','대','개','식','set','Box','Roll','m','기타'];
-const MODEL_OPTIONS = ['Server','Storage','GPU','Switch','NIC','HDD','SSD','NVMe','Memory','RAID','PSU','Cable','Rack','Software','Service','Other'];
+const MODEL_OPTIONS = ['Server','Storage','CPU','GPU','Switch','NIC','HDD','SSD','NVMe','Memory','RAID','HBA','PSU','Cable','Rack','Software','Service','Other'];
 
 let deliveryNotes = [], deliveryCusts = [];
 let deliveryItemsByNote = {};   // 품목 검색용 (delivery_id → 품목들)
@@ -547,7 +558,6 @@ let dnEditorToken = 0;       // openEditor 경합 방지 (A 열다가 B 열면 A
 let dnOpenedRev = 0, dnOpenedItemIds = null;
 let dnItemsLoadFailed = false;   // 품목을 불러오지 못한 채 저장하면 기존 품목이 지워지므로 저장 차단
 let dnItemsReady = true;         // 기존 문서의 품목을 다 불러오기 전에는 저장 차단 (빈 행으로 덮어쓰기 방지)
-const dnSigToken = {};       // 캔버스별 서명 이미지 로드 경합 방지
 const DN_ONE_PAGE_MAX = 12;  // 이 품목 수 이하면 한 장 레이아웃 (초과 시 여러 장)
 
 const AC_KEY = 'dn_desc_hist';
@@ -595,6 +605,7 @@ function init() {
     deliveryNotes.sort((a,b)=>(b.created_at?.seconds||0)-(a.created_at?.seconds||0));
     FS.setOptions(document.getElementById('h-customer'),
       deliveryCusts.map(c => ({ value:c.id, label:c.name||c.id })));
+    if (document.getElementById('view-edit')?.classList.contains('active')) dnProjFill();   // 프로젝트가 바뀌면 목록도
     renderList();
   });
 }
@@ -619,6 +630,7 @@ function toggleCustomerInput() {
   useCustomerText = !useCustomerText;
   document.getElementById('h-customer').style.display = useCustomerText ? 'none' : '';
   document.getElementById('h-customer-text').style.display = useCustomerText ? '' : 'none';
+  dnProjSync();
 }
 
 function renderList() {
@@ -674,13 +686,12 @@ async function openEditor(id) {
   document.getElementById('view-edit').classList.add('active');
   document.getElementById('page-content')?.scrollTo(0, 0);   // 목록을 내려 둔 상태에서도 편집 화면 맨 위부터
   useCustomerText = false;
-  ['h-customer','h-customer-text','h-project','h-date','h-docno','h-note',
-   'sig-supplier-name','sig-receiver-name',
+  ['h-customer','h-customer-text','h-project','h-date','h-docno',
+   'sig-supplier-name','sig-receiver-name','h-serials',
    'h-contact-mobile','h-contact-tel','h-contact-fax','h-contact-email',
   ].forEach(i => { const el=document.getElementById(i); if(el) el.value=''; });
   document.getElementById('h-customer').style.display = '';
   document.getElementById('h-customer-text').style.display = 'none';
-  clearCanvas('canvas-supplier'); clearCanvas('canvas-receiver');
   document.getElementById('item-tbody').innerHTML = '';
 
   if (id) {
@@ -699,15 +710,13 @@ async function openEditor(id) {
       document.getElementById('h-project').value = note.project_name||'';
       document.getElementById('h-date').value = note.delivery_date||'';
       document.getElementById('h-docno').value = note.doc_number||'';
-      document.getElementById('h-note').value = note.note||'';
       document.getElementById('h-contact-mobile').value = note.contact_mobile||'';
       document.getElementById('h-contact-tel').value    = note.contact_tel||'';
       document.getElementById('h-contact-fax').value    = note.contact_fax||'';
       document.getElementById('h-contact-email').value  = note.contact_email||'';
       document.getElementById('sig-supplier-name').value = note.supplier_name||'';
       document.getElementById('sig-receiver-name').value = note.receiver_name||'';
-      if (note.supplier_sig) drawSig('canvas-supplier', note.supplier_sig);
-      if (note.receiver_sig) drawSig('canvas-receiver', note.receiver_sig);
+      document.getElementById('h-serials').value = note.serials||'';
     }
     let items = [];
     try {
@@ -731,10 +740,12 @@ async function openEditor(id) {
   }
   document.getElementById('btn-print-edit').style.display = editingStatus==='완료' ? '' : 'none';
   document.getElementById('btn-complete').style.display = editingStatus==='완료' ? 'none' : '';
-  initCanvases();
+  dnProjFill(id ? (deliveryNotes.find(n => n.id === id)?.project_id || '') : '');   // 프로젝트 목록 (저장된 프로젝트 또는 같은 제목)
 }
 
 function addItemRow(item) {
+  // 비고만 있던 예전 행: 비고 칸이 없어졌으므로 품목명으로 옮겨 보여 줌 (그대로 두면 빈 행으로 보이고 저장 때 빠짐)
+  if (item && !item.description && !item.pn && item.note) item = { ...item, description: item.note, note: '' };
   const tbody = document.getElementById('item-tbody');
   const seq = tbody.children.length + 1;
   const tr = document.createElement('tr');
@@ -750,9 +761,9 @@ function addItemRow(item) {
       .map(m=>`<option ${m===(item?.model||'Server')?'selected':''}>${FS.esc(m)}</option>`).join('')}</select></td>
     <td><input type="number" class="it-qty" min="1" value="${FS.esc(item?.qty||1)}" style="text-align:center;"></td>
     <td><select>${UNIT_OPTIONS.map(u=>`<option ${u===(item?.unit||'EA')?'selected':''}>${u}</option>`).join('')}</select></td>
-    <td><input type="text" class="it-note" placeholder="비고" value="${FS.esc(item?.note||'')}"></td>
     <td><button type="button" class="dn-link-btn" onclick="dnOpenAssetPicker(this.closest('tr'))"></button></td>
     <td><button class="btn btn-ghost btn-sm" onclick="removeRow(this)" style="color:var(--danger);">×</button></td>`;
+  tr.dataset.note = item?.note || '';   // 비고 칸은 없앴지만(2026-12-22) 예전 값은 지우지 않고 저장 때 그대로 둠
   tr.dataset.assets = JSON.stringify(Array.isArray(item?.asset_ids) ? item.asset_ids : []);
   // 저장돼 있던 장비 이름 (장비가 삭제된 뒤 다시 저장해도 이름이 빈칸이 되지 않도록)
   const hosts = {};
@@ -766,7 +777,7 @@ function addItemRow(item) {
 // 품목명·P/N·비고가 비고 장비도 연결하지 않은 행 (새 문서의 기본 빈 행 등)
 function dnRowBlank(tr) {
   const v = c => tr.querySelector(c)?.value.trim();
-  return !v('.it-desc') && !v('.it-pn') && !v('.it-note') && !dnRowAssets(tr).length;
+  return !v('.it-desc') && !v('.it-pn') && !dnRowAssets(tr).length;
 }
 
 function removeRow(btn) {
@@ -796,11 +807,11 @@ function getItemRows() {
     const sels = tr.querySelectorAll('select');
     const asset_ids = dnRowAssets(tr);
     const saved = dnRowHosts(tr);
-    return { description:v('it-desc'), pn:v('it-pn'), model:sels[0]?.value||'', qty:parseInt(v('it-qty'))||1, unit:sels[1]?.value||'EA', note:v('it-note'),
+    return { description:v('it-desc'), pn:v('it-pn'), model:sels[0]?.value||'', qty:parseInt(v('it-qty'))||1, unit:sels[1]?.value||'EA', note:tr.dataset.note||'',
              asset_ids, asset_hosts: asset_ids.map(id => dnAssetName(id) || saved[id] || '') };   // 장비가 삭제돼도 이름은 남도록 (저장돼 있던 이름 사용)
   })
     // 품목명·P/N·비고가 모두 빈 행은 저장하지 않음 (새 문서의 기본 빈 행 등)
-    .filter(r => r.description || r.pn || r.note)
+    .filter(r => r.description || r.pn)
     .map((r, i) => ({ seq:i+1, ...r }));
 }
 
@@ -839,7 +850,7 @@ async function dnSaveNote(status) {
   // 장비만 연결하고 품목명·P/N·비고가 빈 행은 저장 때 빠져 장비 연결이 사라지므로 먼저 알림
   const orphan = [...document.querySelectorAll('#item-tbody tr')].findIndex(tr => {
     const v = c => tr.querySelector(c)?.value.trim();
-    return !v('.it-desc') && !v('.it-pn') && !v('.it-note') && dnRowAssets(tr).length;
+    return !v('.it-desc') && !v('.it-pn') && dnRowAssets(tr).length;
   });
   if (orphan >= 0) {
     throw Object.assign(new Error(`${orphan + 1}번 품목에 장비는 연결됐지만 품목명이 비어 있습니다. 품목명을 입력하거나 행을 지워 주세요`), { code: 'dn/invalid' });
@@ -858,15 +869,14 @@ async function dnSaveNote(status) {
     project_name:  document.getElementById('h-project').value.trim(),
     delivery_date: document.getElementById('h-date').value,
     doc_number:    document.getElementById('h-docno').value.trim(),
-    note:          document.getElementById('h-note').value.trim(),
+    project_id:    dnProjId(),
     contact_mobile: document.getElementById('h-contact-mobile').value.trim(),
     contact_tel:    document.getElementById('h-contact-tel').value.trim(),
     contact_fax:    document.getElementById('h-contact-fax').value.trim(),
     contact_email:  document.getElementById('h-contact-email').value.trim(),
     supplier_name: document.getElementById('sig-supplier-name').value.trim(),
     receiver_name: document.getElementById('sig-receiver-name').value.trim(),
-    supplier_sig:  document.getElementById('canvas-supplier').toDataURL(),
-    receiver_sig:  document.getElementById('canvas-receiver').toDataURL(),
+    serials:       dnSerials(document.getElementById('h-serials').value),
     item_count:    items.length,
     status,
     ...dnAssetIndex(items),
@@ -950,6 +960,9 @@ async function deleteNote(id) {
   renderList();
   Toast.success('삭제되었습니다');
 }
+
+// S/N 칸: 쉼표·줄바꿈·공백으로 나눠 대문자 ', '로 (같은 것은 한 번만)
+function dnSerials(v) { return [...new Set(String(v || '').split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean))].join(', '); }
 
 // ── 품목 ↔ 장비 연결 (PC 편집 화면) ──
 function dnAssetName(id) {

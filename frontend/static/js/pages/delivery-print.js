@@ -1,4 +1,4 @@
-// 납품확인서 — 인쇄·미리보기·서명 캔버스
+// 납품확인서 — 인쇄·미리보기 (서명은 인쇄한 용지에 — 화면에서는 이름만)
 // pages/delivery.html의 일부를 기능별로 나눈 파일. 화면 조각 스크립트와 같은 전역 스코프에서 실행되고,
 // 조각의 <script> 보다 먼저 불러온다(loadPage). 불러올 때는 선언만 하고, 조각의 변수는 함수 안에서만 쓴다.
 // 함수 이름은 다른 화면과 겹치지 않게(페이지 접두어) — 화면을 다시 열 때 복원 대상(_pageGlobals)이 아님
@@ -63,15 +63,13 @@ function buildPrintFromEditor() {
     doc_number:    document.getElementById('h-docno').value,
     delivery_date: document.getElementById('h-date').value,
     project_name:  document.getElementById('h-project').value,
-    note:           document.getElementById('h-note').value,
     contact_mobile: document.getElementById('h-contact-mobile').value,
     contact_tel:    document.getElementById('h-contact-tel').value,
     contact_fax:    document.getElementById('h-contact-fax').value,
     contact_email:  document.getElementById('h-contact-email').value,
     supplier_name:  document.getElementById('sig-supplier-name').value,
     receiver_name:  document.getElementById('sig-receiver-name').value,
-    supplier_sig:   document.getElementById('canvas-supplier').toDataURL(),
-    receiver_sig:   document.getElementById('canvas-receiver').toDataURL(),
+    serials:        dnSerials(document.getElementById('h-serials').value),
   }, items, cName);
 }
 async function printFromEditor() {
@@ -145,7 +143,7 @@ async function openPreview(id) {
   buildPrint(note, items, cName);
   showPreview(`
     <button class="btn" onclick="closePreview()">닫기</button>
-    <button class="btn" onclick="closePreview();openEditor('${id}')">${FS.icon('edit', 16)} 수정·서명</button>
+    <button class="btn" onclick="closePreview();openEditor('${id}')">${FS.icon('edit', 16)} 수정</button>
     <button class="btn btn-primary dn-pc-only" onclick="closePreview();printById('${id}')">${FS.icon('printer', 16)} 인쇄</button>`);
 }
 
@@ -156,6 +154,12 @@ function previewFromEditor() {
     <button class="btn btn-primary" onclick="closePreview();printFromEditor()">${FS.icon('printer', 16)} 인쇄</button>`);
 }
 
+// 품목명이 한 줄(9pt, 약 100mm)에 안 들어가는지 — 글자 폭으로 셈 (한글·전각 2, 나머지 1)
+function dnDescLong(t) {
+  let w = 0;
+  for (const ch of String(t || '')) w += /[\u1100-\u11ff\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(ch) ? 2 : 1;
+  return w > 62;
+}
 function buildPrint(note, items, cName) {
   // 빈 행을 최소 8행 확보 (테이블 고정감)
   const MIN_ROWS = 8;
@@ -163,25 +167,18 @@ function buildPrint(note, items, cName) {
   while (rows.length < MIN_ROWS) rows.push(null);
 
   const tableRows = rows.map((item, i) => {
-    if (!item) return `<tr class="empty-row"><td class="c">　</td><td>　</td><td class="c">　</td><td class="c">　</td><td class="c">　</td><td>　</td></tr>`;
+    if (!item) return `<tr class="empty-row"><td class="c">　</td><td>　</td><td class="c">　</td><td class="c">　</td><td class="c">　</td></tr>`;
     return `<tr>
       <td class="c">${i+1}</td>
-      <td class="desc">${FS.esc(item.description||'')}</td>
+      <td class="desc${dnDescLong(item.description) ? ' long' : ''}">${FS.esc(item.description||'')}</td>
       <td class="c">${FS.esc(item.model||'')}</td>
       <td class="c">${FS.esc(item.qty||1)}</td>
       <td class="c">${FS.esc(item.unit||'EA')}</td>
-      <td>${FS.esc(item.note||'')}</td>
     </tr>`;
   }).join('');
 
-  // 서명은 캔버스가 만든 data:image(png/jpeg) base64만 허용 (그 외 값은 HTML·외부 URL 주입 위험 → 생략)
-  const supOk = dnSafeSig(note.supplier_sig), recOk = dnSafeSig(note.receiver_sig);
-  const supSig = supOk && !isBlank(supOk,400,110)
-    ? `<img src="${supOk}">`
-    : '<div class="sig-empty-line"></div>';
-  const recSig = recOk && !isBlank(recOk,400,110)
-    ? `<img src="${recOk}">`
-    : '<div class="sig-empty-line"></div>';
+  // 서명은 인쇄한 용지에 직접 (예전에 화면에서 그려 저장한 서명 이미지는 데이터에만 남기고 쓰지 않음)
+  const supSig = '(서명)', recSig = '(서명)';
 
   const doc = document.getElementById('print-doc');
   doc.className = 'print-doc' + (items.length <= DN_ONE_PAGE_MAX ? ' pd-one-page' : '');
@@ -190,7 +187,7 @@ function buildPrint(note, items, cName) {
 
     <div class="pd-header">
       <div class="pd-brand">
-        <div class="pd-brand-name">xiilab</div>
+        <img class="pd-brand-logo" src="/static/brand/logo.png" alt="" onerror="this.style.display='none'">
         <div class="pd-brand-contact">${[
           note.contact_mobile ? `M. ${FS.esc(note.contact_mobile)}` : '',
           note.contact_tel    ? `T. ${FS.esc(note.contact_tel)}`    : '',
@@ -230,11 +227,12 @@ function buildPrint(note, items, cName) {
           <th style="width:72px;">모델/규격</th>
           <th style="width:40px;">수량</th>
           <th style="width:40px;">단위</th>
-          <th style="width:100px;">비고</th>
         </tr>
       </thead>
       <tbody>${tableRows}</tbody>
     </table>
+
+    ${note.serials ? `<div class="pd-serials"><div class="pd-serials-label">S/N</div><div class="pd-serials-list">${FS.esc(note.serials)}</div></div>` : ''}
 
     <div class="pd-confirm">
       상기 물품이 정상적으로 납품 완료되었음을 확인합니다.
@@ -255,71 +253,12 @@ function buildPrint(note, items, cName) {
       </div>
     </div>
 
-    ${note.note ? `<div style="margin-top:5mm;font-size:8pt;color:#666;padding:2mm 0;border-top:1px solid #eee;">※ 비고: ${FS.esc(note.note)}</div>` : ''}
 
     <div class="pd-footer">
-      <span class="pd-footer-left">본 문서는 xiilab에서 발행한 납품확인서입니다.</span>
+      <span class="pd-footer-left">본 문서는 공급자가 발행한 납품확인서입니다.</span>
       <span class="pd-footer-right">${FS.esc(note.doc_number||'')}</span>
     </div>
 
     <div class="pd-bottombar"></div>
   `;
-}
-
-/* ── 캔버스 서명 ────────────────────────── */
-// 서명 값 검증: data:image/png|jpeg;base64 만 통과, 아니면 ''
-function dnSafeSig(v) {
-  return (typeof v === 'string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(v)) ? v : '';
-}
-
-// 캔버스 요소마다 한 번만 리스너 등록 (openEditor 때마다 중복 등록되지 않도록)
-function initCanvases() {
-  ['canvas-supplier','canvas-receiver'].forEach(id => {
-    const canvas = document.getElementById(id);
-    if (!canvas || canvas.dataset.bound) return;
-    canvas.dataset.bound = '1';
-    const ctx = canvas.getContext('2d');
-    let drawing = false;
-    function pos(e) {
-      const r = canvas.getBoundingClientRect();
-      const sx = canvas.width/r.width, sy = canvas.height/r.height;
-      const s = e.touches ? e.touches[0] : e;
-      return [(s.clientX-r.left)*sx, (s.clientY-r.top)*sy];
-    }
-    function start(e) { e.preventDefault(); drawing=true; dnDirty=true; dnSigToken[id]=(dnSigToken[id]||0)+1; const [x,y]=pos(e); ctx.beginPath(); ctx.moveTo(x,y); }
-    function move(e)  { if(!drawing) return; e.preventDefault(); const [x,y]=pos(e); ctx.lineTo(x,y); ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke(); }
-    function end()    { drawing=false; }
-    canvas.addEventListener('mousedown',start);
-    canvas.addEventListener('mousemove',move);
-    canvas.addEventListener('mouseup',end);
-    canvas.addEventListener('mouseleave',end);
-    canvas.addEventListener('touchstart',start,{passive:false});
-    canvas.addEventListener('touchmove',move,{passive:false});
-    canvas.addEventListener('touchend',end);
-  });
-}
-
-// 서명 이미지가 비어 있는지 (값 없음 또는 같은 크기의 빈 캔버스와 동일)
-function isBlank(dataUrl, w, h) {
-  if (!dataUrl) return true;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return dataUrl === c.toDataURL();
-}
-
-function clearCanvas(id) {
-  dnSigToken[id] = (dnSigToken[id]||0) + 1;   // 로딩 중인 서명 이미지가 나중에 그려지지 않도록
-  const c=document.getElementById(id); c.getContext('2d').clearRect(0,0,c.width,c.height);
-}
-function drawSig(id, dataUrl) {
-  const safe = dnSafeSig(dataUrl);
-  if (!safe) return;
-  const tok = dnSigToken[id] = (dnSigToken[id]||0) + 1;
-  const img = new Image();
-  img.onload = () => {
-    if (tok !== dnSigToken[id]) return;   // 그 사이 다른 문서를 열었거나 지움·새로 서명함
-    const c = document.getElementById(id);
-    if (c) c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  };
-  img.src = safe;
 }

@@ -141,6 +141,30 @@
   .jb-item-del { width:40px; height:40px; flex-shrink:0; border:none; background:none; color:var(--text-hint); cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .jb-item-del:hover { color:var(--text); }
   .jb-add { display:flex; gap:6px; margin-top:8px; }
+  /* 작업 기록 (설치 작업, jobs-installlog.js) */
+  .jbl-box { border:1px solid var(--border); background:var(--surface); padding:6px 8px 8px; }
+  /* 상세 칸이 좁아(PC 약 400px) 두 줄: 날짜·시작·단계·빼기 / 내용 */
+  .jbl-head { display:none; }
+  .jbl-day { display:flex; align-items:center; gap:8px; padding:6px 8px; margin:0 -8px; background:var(--surface-2); border-top:2px solid var(--ink); border-bottom:1px solid var(--border); font-size:var(--fs-base); }
+  .jbl-day:not(:first-child) { margin-top:12px; }
+  .jbl-day .form-input { width:150px; flex:none; font-weight:700; }
+  .jbl-day .btn { margin-left:auto; }
+  .jbl-row { display:grid; grid-template-columns:76px minmax(0, 1fr) 36px; gap:4px 6px; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); }
+  .jbl-row .jbl-text { grid-column:1 / 4; }
+  .jbl-row .jbl-time { font-family:'Space Mono', monospace; text-align:center; }
+  .jbl-blank .form-input:not(:focus) { border-color:var(--border); }   /* 아직 안 적은 줄은 옅게 */
+  .jbl-lhead { flex-direction:column; align-items:flex-start; gap:2px; } .jbl-lhead small { font-weight:400; }
+  .jbl-row .form-input { min-width:0; padding-left:8px; padding-right:6px; }
+  .jbl-lrow { display:grid; grid-template-columns:minmax(0, 1fr) auto 36px; gap:6px; align-items:center; margin-bottom:4px; }
+  .jbl-intpl { font-size:var(--fs-sm); color:var(--text-sub); padding:0 6px; }
+  .jbl-add { margin-top:4px; }
+  .jbl-view { border:1px solid var(--border); background:var(--surface); padding:6px 12px; font-size:var(--fs-base); }
+  .jbl-vrow { display:grid; grid-template-columns:auto auto minmax(0, 1fr); gap:4px 10px; padding:6px 0; border-bottom:1px solid var(--border); }
+  .jbl-vrow:last-of-type { border-bottom:0; }
+  .jbl-vt { font-family:'Space Mono', monospace; color:var(--text-sub); }
+  .jbl-vday { font-weight:700; padding:8px 0 4px; border-bottom:1px solid var(--ink); }
+  .jbl-vl { padding:6px 0; }
+
   .jb-add input { flex:1; min-width:0; }
   .jb-add select { width:auto; flex-shrink:0; }
   .jb-empty-items { padding:12px; font-size:12px; color:var(--text-hint); }
@@ -323,6 +347,7 @@
 
 <script src="/static/js/pages/install-jobs.js"></script>
 <script src="/static/js/pages/jobs-templates.js"></script>
+<script src="/static/js/pages/jobs-installlog.js"></script>
 <script>
 FS.requireAuth();
 
@@ -585,6 +610,7 @@ function jbShow(id, scroll) {
         <select class="form-select" id="jb-new-due">${JB_DUES.map(([v, l]) => `<option value="${v ?? ''}">${l}</option>`).join('')}</select>
         <button class="btn btn-primary" onclick="jbAddItem()" aria-label="준비 항목 추가">${FS.icon('plus', 16)}</button>
       </div>
+      <div id="jb-log" onfocusout="jbLogLeave()"></div>
       <div id="jb-extra"></div>
       <div id="jb-foot"></div>
       <div id="jb-actbar"></div>`;
@@ -649,6 +675,7 @@ function jbRenderDetail() {
     ${field ? '' : actHtml + restHtml}`;
   document.getElementById('jb-extra').innerHTML = field ? restHtml : '';
   document.getElementById('jb-actbar').innerHTML = field ? actHtml : '';
+  jbLogRender(j);   // 설치 작업의 작업 기록 (jobs-installlog.js)
 
   const items = jbItems(j);
   const { done, total } = jbProgress(j);
@@ -696,9 +723,9 @@ function jbFieldHtml(j) {
   const t = j.ticket_id && jbTickets.find(x => x.id === j.ticket_id);
   const plan = t && (t.action_plan || '').trim();
   const planHtml = plan ? `<div class="jb-plan"><b>조치 계획</b> (장애 티켓)<div>${FS.esc(plan)}</div></div>` : '';
-  if (!a || !(a.location || a.ip_address || a.bmc_ip || a.serial)) return planHtml;
+  if (!a || !(a.location || a.rack || a.rack_unit || a.ip_address || a.bmc_ip || a.serial)) return planHtml;
   const row = (l, v, copy) => v ? `<div class="jb-field-row"><span>${l}</span><b class="mono">${FS.esc(v)}</b>${copy ? FS.copyBtn(v, copy) : ''}</div>` : '';
-  return `<div class="jb-field">${row('위치', a.location)}${row('IP', a.ip_address, 'IP')}${row('BMC IP', a.bmc_ip, 'BMC IP')}${row('S/N', a.serial, 'S/N')}</div>${planHtml}`;
+  return `<div class="jb-field">${row('위치', FS.placeText(a))}${row('IP', a.ip_address, 'IP')}${row('BMC IP', a.bmc_ip, 'BMC IP')}${row('S/N', a.serial, 'S/N')}</div>${planHtml}`;
 }
 // 지난 예정 작업: 날짜만 다시 잡기 (수정 창을 날짜 칸에 맞춰 엶)
 function jbReschedule(id) {
@@ -968,8 +995,8 @@ async function jbSetStatus(id, status) {
   jbRenderDetail(); jbRenderList();
 }
 
-// ── 작업 완료 후 펌웨어 버전 (BIOS·BMC·RAID) → 장비 정보 갱신 ──
-const JB_FW = [['bios_version', 'BIOS'], ['bmc_version', 'BMC'], ['raid_version', 'RAID']];
+// ── 작업 완료 후 펌웨어 버전 (UEFI·XCC·RAID) → 장비 정보 갱신 ──
+const JB_FW = [['bios_version', 'UEFI'], ['bmc_version', 'XCC'], ['raid_version', 'RAID']];
 let jbFwJobId = null;
 let jbFwBase = null;   // 창을 연 시점의 장비·버전 {assetId, bios_version, ...} — 직접 고친 칸만 반영하기 위한 기준
 
@@ -1035,7 +1062,7 @@ function jbFwSummary(j, st, assetOk) {
   const list = Array.isArray(j.fw_changes) ? j.fw_changes : [];
   return `<div class="jb-fw">
     ${list.length ? list.map(c => `${FS.esc(c.label)} <b>${FS.esc(c.from || '-')}</b> → <b>${FS.esc(c.to)}</b>`).join('<br>') : '<span class="text-hint">펌웨어 버전 변경 기록 없음</span>'}
-    <button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="jbOpenFw('${j.id}')">BIOS·BMC·RAID 버전 기록</button>
+    <button class="btn btn-sm" style="width:100%;margin-top:8px;" onclick="jbOpenFw('${j.id}')">UEFI·XCC·RAID 버전 기록</button>
   </div>`;
 }
 
@@ -1087,7 +1114,7 @@ function jbComboRender(total) {
   box.innerHTML = jbComboList.length ? jbComboList.map((a, i) => `
     <div class="jb-combo-item${i === jbComboSel ? ' sel' : ''}" onmousedown="event.preventDefault();jbPickAsset('${a.id}')">
       <span class="jb-combo-host${FS.isKo(a.hostname) ? ' ko-host' : ''}">${FS.esc(a.hostname || '-')}</span>
-      <span class="jb-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, a.location, cid ? '' : jbCustName(a.customer_id)].filter(Boolean).join(' · '))}</span>
+      <span class="jb-combo-meta">${FS.esc([a.serial && 'S/N ' + a.serial, a.ip_address, FS.placeText(a), cid ? '' : jbCustName(a.customer_id)].filter(Boolean).join(' · '))}</span>
     </div>`).join('') + (total > jbComboList.length ? `<div class="jb-combo-more">외 ${total - jbComboList.length}대 — 더 입력해서 좁히세요</div>` : '')
     : '<div class="jb-combo-more">일치하는 장비가 없습니다</div>';
   FS.scrollWithin(box, box.querySelector('.sel'));

@@ -208,7 +208,7 @@ function renderHits() {
   const custName = id => (ovData.customers.find(c => c.id === id) || {}).name || '-';
   const projName = id => (ovData.projects.find(p => p.id === id) || {}).name || '-';
   const hits = ovData.assets.filter(a =>
-    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.location)).slice(0, 8);
+    has(a.hostname) || has(a.serial) || has(a.ip_address) || has(a.bmc_ip) || has(a.model) || has(a.location) || has(a.rack) || has(a.rack_unit)).slice(0, 8);
   box.style.display = '';
   if (!ovLoaded) {
     box.innerHTML = '<div class="ov-hit" style="cursor:default;"><span class="ov-hit-meta">장비 목록을 불러오는 중…</span></div>';
@@ -442,7 +442,7 @@ function renderOverview(customers, projects, assets, tickets, jobs, parts) {
       <div class="ov-main" style="gap:4px;">
         <span class="ov-title">${FS.esc(j.title || '(제목 없음)')}</span>
         <span class="ov-meta">${FS.esc([custMap[j.customer_id], hostTxt, mine.length ? '' : j.assignee].filter(Boolean).join(' · '))}</span>
-        ${a.location ? `<span class="ov-meta ov-loc">${FS.esc(a.location)}</span>` : ''}
+        ${FS.placeText(a) ? `<span class="ov-meta ov-loc">${FS.esc(FS.placeText(a))}</span>` : ''}
         ${net ? `<span class="ov-net">${net}</span>` : ''}
         ${items.length ? `<span class="ov-next">준비 ${items.filter(it => it.done).length}/${items.length}${next ? ' · 다음: ' + FS.esc(next.text) : ' · 준비 완료'}</span>` : ''}
         ${notIn ? `<span class="ov-warn w-over">부품 ${notIn}건 아직 입고 안 됨 — 작업 전 확인</span>` : ''}

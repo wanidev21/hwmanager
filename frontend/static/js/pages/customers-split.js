@@ -2,7 +2,7 @@
 // 선언만 하는 파일 (CLAUDE.md §7.1). 접두어 gt. 그룹 데이터 모양은 customers-groups.js
 //
 // 같은 표를 세 곳에서 씀: 고객사 등록(첫 프로젝트) · 프로젝트 추가 · 등록된 프로젝트의 '그룹 나누기' 창. 한 번에 한 곳에만 그림
-const GT_COLS = [['site', '지역', 150], ['count', '대수', 64], ['contact', '현장 담당자', 90], ['phone', '현장 연락처', 120], ['install_date', '설치 예정일', 136]];
+const GT_COLS = [['site', '지역', 150], ['count', '대수', 64], ['contact', '현장 담당자', 130], ['phone', '현장 연락처', 120], ['install_date', '설치 예정일', 136]];
 let gtRows = [];    // [{ id, isNew, base, site, name, count, …, removed, move }]  move = 뺀 그룹의 서버를 옮길 그룹 id ('' = 그룹 없음)
 let gtHost = '';    // 표를 그린 자리
 let gtPid = null;   // 등록된 프로젝트를 고치는 중이면 그 id

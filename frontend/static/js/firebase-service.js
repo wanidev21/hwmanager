@@ -475,6 +475,12 @@ window.FS = {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   },
+  // 장비 자리 한 줄: '전산실 2F · Rack B-07 · Unit 21-22' (위치·Rack·Unit 중 있는 것만)
+  placeText(a) {
+    if (!a) return '';
+    const u = String(a.rack_unit || '').trim().replace(/^(unit|u)\s*(?=\d)/i, '');
+    return [a.location, a.rack && 'Rack ' + a.rack, u && 'Unit ' + u].filter(Boolean).join(' · ');
+  },
   // 한글이 들어간 호스트명('이름 미정' 등)에는 고정폭 글꼴을 쓰지 않음 (§11)
   isKo(value) {
     return /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(String(value ?? ''));

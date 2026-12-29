@@ -1056,10 +1056,10 @@
         done: t.status === '완료',
       }));
       add('작업', gsData.jobs, j => ({
-        score: score(j.title, host(j), j.asset_host, j.assignee, tkTitle(j), j.memo),
+        score: score(j.title, host(j), j.asset_host, j.assignee, tkTitle(j), j.memo, j.customer_name, ...Object.values((j.upgrade || {}).servers || {}).map(s => s && s.serial)),
         page: 'jobs', filter: { jobId: j.id },
         title: j.title || '(제목 없음)',
-        meta: join([j.date ? FS.formatDate(j.date) + (j.time ? ' ' + j.time : '') : '', j.status || '예정', cust(j.customer_id), host(j), j.assignee]),
+        meta: join([j.date ? FS.formatDate(j.date) + (j.time ? ' ' + j.time : '') : '', j.status || '예정', cust(j.customer_id) || j.customer_name, host(j), j.assignee]),
         done: (j.status || '예정') !== '예정',
       }));
       add('부품·RMA', gsData.parts, p => ({

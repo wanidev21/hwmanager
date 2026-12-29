@@ -187,6 +187,7 @@
 .ig-check { min-width:112px; }
 .ig-row.on .ig-check { background:var(--surface); color:var(--text); }
 .av-off td, .av-off s, .sp-row-off s { color:var(--text-hint); text-decoration-color:var(--danger); text-decoration-thickness:2px; }
+.av-up-tag { font-size:var(--fs-xs); color:var(--text-sub); border:1px solid var(--border); padding:0 4px; margin-left:4px; white-space:nowrap; }
 .av-off-tag, .sp-row-off span { font-size:var(--fs-xs); color:var(--danger); border:1px solid var(--danger); padding:0 4px; margin-left:4px; white-space:nowrap; }
 .sp-row-off { font-size:var(--fs-base); padding:6px 2px; }
 .as-cs-mode { display:flex; gap:8px; grid-column:1 / -1; align-items:center; margin:-2px 0 6px; }
@@ -1171,7 +1172,7 @@ function avFieldNote(a) {
 // 부품 표 (장비 상세·설치 확인 공용). hw = spTableRows(장비)
 function avPartsTable(hw) {
   return `<table class="av-parts">
-    <thead><tr><th>구분</th><th>설명</th><th>P/N</th><th>수량</th></tr></thead><tbody>${hw.map(r => `<tr${r.off ? ' class="av-off" title="컨사인먼트로 교체된 출하 부품 (기록으로 남김)"' : ''}><td class="av-p-cat">${FS.esc(r.label)}</td><td class="av-p-text">${r.off ? `<s>${FS.esc(r.text)}</s> <span class="av-off-tag">교체됨</span>` : FS.esc(r.text)}</td><td class="av-p-pn">${r.off ? `<s>${FS.esc(r.pn)}</s>` : FS.esc(r.pn)}</td><td class="av-p-qty">${r.off ? `<s>${FS.esc(r.qty)}</s>` : FS.esc(r.qty)}</td></tr>`).join('')}</tbody></table>`;
+    <thead><tr><th>구분</th><th>설명</th><th>P/N</th><th>수량</th></tr></thead><tbody>${hw.map(r => `<tr${r.off ? ` class="av-off" title="${r.upOff ? '파트 증설로 교체된 기존 부품' : '컨사인먼트로 교체된 출하 부품'} (기록으로 남김)"` : ''}><td class="av-p-cat">${FS.esc(r.label)}</td><td class="av-p-text">${r.off ? `<s>${FS.esc(r.text)}</s> <span class="av-off-tag">교체됨</span>` : FS.esc(r.text) + (r.up ? ' <span class="av-up-tag">증설</span>' : '')}</td><td class="av-p-pn">${r.off ? `<s>${FS.esc(r.pn)}</s>` : FS.esc(r.pn)}</td><td class="av-p-qty">${r.off ? `<s>${FS.esc(r.qty)}</s>` : FS.esc(r.qty)}</td></tr>`).join('')}</tbody></table>`;
 }
 // 장비 상세의 정보 칸 (열어 둔 동안 다른 기기에서 바뀌면 실시간 구독에서 다시 그림)
 function avInfoHtml(a) {
@@ -1222,14 +1223,16 @@ async function avLoadTickets(assetId) {
   box.classList.add('av-hist'); bom.classList.add('av-bom');   // 폰(현장)은 CSS로 이력이 납품 구성보다 먼저
   body.appendChild(bom);
   body.appendChild(box);
-  const [tk, jb, au, pt, dn, di] = await Promise.allSettled([
+  const [tk, jb, au, pt, dn, di, up] = await Promise.allSettled([
     FS.getAll('tickets', [['asset_id', '==', assetId]]),
     FS.getAll('jobs', [['asset_id', '==', assetId]]),
     FS.getAll('audit_logs', [['entity_id', '==', assetId]]),
     FS.getAll('parts', [['asset_id', '==', assetId]]),
     FS.getAll('delivery_notes', [['asset_ids', 'array-contains', assetId]]),
     FS.getAll('delivery_items', [['asset_ids', 'array-contains', assetId]]),
+    FS.getAll('jobs', [['asset_ids', 'array-contains', assetId]]),   // 여러 서버를 묶은 파트 증설 작업
   ]);
+  if (up.value) jb.value = [...(jb.value || []), ...up.value.filter(j => !(jb.value || []).some(x => x.id === j.id))];
   if (avAssetId !== assetId) return;   // 그 사이 다른 장비를 열었음
   avRenderBom(bom, di.value || [], dn.value || []);
   const ms = v => !v ? 0 : typeof v === 'string' ? new Date(v + 'T00:00:00').getTime() : v.toDate ? v.toDate().getTime() : new Date(v).getTime();

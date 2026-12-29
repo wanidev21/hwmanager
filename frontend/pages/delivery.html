@@ -66,6 +66,7 @@
 /* 납품확인서는 PC 전용 (폰에서는 index.html이 홈으로 보냄, 2026-11-19) */
 .dni-pick { display:grid; grid-template-columns:1fr 200px; gap:10px; align-items:end; }
 .dni-title { font-weight:700; padding-bottom:10px; overflow-wrap:anywhere; }
+.dnu-row { width:100%; border:0; border-top:1px solid var(--border); background:none; color:var(--text); font-family:inherit; text-align:left; }
 .dni-empty { cursor:default; color:var(--text-hint); }
 
 /* ── 자동완성 ── */
@@ -385,6 +386,7 @@
     <div class="card-header">
       <span class="card-title">납품 품목</span>
       <div class="flex gap-1">
+        <button type="button" class="btn btn-sm" onclick="dnuOpen()" title="작업 일정의 파트 증설 작업에서 품목·S/N·날짜를 채움">파트 증설에서 채우기</button>
         <button class="btn btn-sm" onclick="dnOpenPaste()" title="엑셀·견적서에서 복사한 표를 한 번에 추가 (품목명 칸에 바로 붙여 넣어도 됨)">표 붙여넣기</button>
         <button class="btn btn-sm" onclick="addItemRow();dnDirty=true;">+ 행 추가</button>
       </div>
@@ -439,6 +441,18 @@
       <button class="btn" onclick="dniClose()">취소</button>
       <button class="btn btn-primary" id="dni-apply" onclick="dniApply()">채우기</button>
     </div>
+  </div>
+</div>
+
+<!-- 파트 증설 작업에서 불러오기 (PC 편집) -->
+<div class="modal-overlay" id="dnu-modal" style="display:none;" data-close="dnuClose" onclick="if(event.target===this)dnuClose()">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header"><h3>파트 증설에서 채우기</h3><button class="modal-close" onclick="dnuClose()" aria-label="닫기">×</button></div>
+    <div class="modal-body">
+      <div class="text-hint" style="font-size:12px;margin-bottom:8px;">작업을 누르면 증설한 부품의 총수량과 S/N, 날짜를 채웁니다.</div>
+      <div class="dap-list" id="dnu-list"></div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="dnuClose()">취소</button></div>
   </div>
 </div>
 
@@ -541,6 +555,7 @@
 <script src="/static/js/pages/customers-spec.js"></script>
 <script src="/static/js/pages/customers-install.js"></script>
 <script src="/static/js/pages/delivery-install.js"></script>
+<script src="/static/js/pages/delivery-upgrade.js"></script>
 <script>
 FS.requireAuth();
 

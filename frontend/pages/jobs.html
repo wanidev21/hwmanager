@@ -114,6 +114,36 @@
   .jb-pr-fw-h { font-size:13px; margin-bottom:12px; }
   .jb-memo { font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; background:var(--surface-2); border-left:3px solid var(--ink); padding:8px 10px; margin-bottom:12px; }
   .jb-check-head { display:flex; justify-content:space-between; align-items:center; margin:16px 0 6px; font-size:14px; font-weight:700; }
+  /* 파트 증설 (jobs-upgrade.js) */
+  .ju-addrow { display:flex; gap:8px; align-items:flex-start; } .ju-addrow textarea { flex:1; resize:vertical; min-height:38px; }
+  #ju-sug { border:1px solid var(--ink); border-top:0; }
+  .ju-sug { display:block; width:100%; padding:8px 10px; border:0; border-bottom:1px solid var(--border); background:var(--surface); color:var(--text); font-family:inherit; font-size:var(--fs-base); text-align:left; cursor:pointer; }
+  .ju-sug:hover, .ju-sug:focus { background:var(--surface-2); } .ju-sug span { color:var(--text-sub); }
+  #ju-servers { margin-top:8px; border:1px solid var(--border); }
+  .ju-empty { padding:10px; font-size:var(--fs-sm); color:var(--text-hint); }
+  .ju-srv { display:flex; align-items:center; gap:10px; min-height:44px; padding:4px 4px 4px 10px; font-size:var(--fs-base); }
+  .ju-srv + .ju-srv { border-top:1px solid var(--border); }
+  .ju-srv b { width:130px; flex-shrink:0; overflow-wrap:anywhere; } .ju-srv-n { flex:1; min-width:0; } .ju-srv-n input { max-width:240px; }
+  .ju-tag { flex-shrink:0; font-size:var(--fs-xs); color:var(--text-sub); border:1px solid var(--border); padding:1px 5px; white-space:nowrap; }
+  .ju-del { width:32px; height:32px; flex-shrink:0; border:0; background:none; color:var(--text-sub); cursor:pointer; }
+  .ju-part { display:grid; grid-template-columns:120px 110px minmax(0, 1fr) 56px 220px 32px; gap:6px; align-items:start; margin-bottom:6px; }
+  .ju-part-h { font-size:var(--fs-sm); color:var(--text-sub); margin-bottom:2px; } .ju-part .form-input, .ju-part .form-select { min-width:0; width:100%; }
+  .ju-kind .form-input { margin-top:4px; } .ju-qty { text-align:right; }
+  #ju-sum { margin-top:8px; font-size:var(--fs-sm); color:var(--text-sub); white-space:pre-line; }
+  .ju-warn { padding:8px 10px; margin-bottom:10px; background:var(--signal); color:#111111; font-size:var(--fs-sm); line-height:1.5; }
+  .ju-note { font-size:var(--fs-base); line-height:1.6; margin-bottom:12px; } .ju-note .ju-warn { margin-top:8px; }
+  #ju-form { margin-bottom:16px; } #ju-form > .form-label { margin-bottom:8px; }
+  .ju-box { border:1px solid var(--border); margin-bottom:12px; }
+  .ju-h { padding:7px 10px; font-size:var(--fs-base); font-weight:700; background:var(--surface-2); border-bottom:1px solid var(--border); } .ju-h small { font-weight:400; color:var(--text-sub); margin-left:4px; }
+  .ju-pv { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); font-size:var(--fs-base); }
+  .ju-pv-t { flex:1; min-width:0; overflow-wrap:anywhere; } .ju-pv-t small, .ju-sv-n small { display:block; font-size:var(--fs-sm); color:var(--text-sub); } .ju-pv b { white-space:nowrap; }
+  .ju-total { white-space:nowrap; color:var(--text-sub); font-size:var(--fs-sm); line-height:20px; }
+  .ju-sv { padding:10px; font-size:var(--fs-md); } .ju-sv + .ju-sv { border-top:1px solid var(--border); }
+  @media (max-width:768px) { .ju-sv-n .jb-link { display:flex; align-items:center; min-height:44px; margin:-8px 0 -10px; } }
+  .ju-cks { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .ju-ck { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 10px; border:1px solid var(--ink); background:var(--surface); color:var(--text); font-family:inherit; font-size:var(--fs-md); font-weight:600; cursor:pointer; }
+  .ju-ck.on { background:var(--selected-bg); color:var(--selected-text); } .ju-ck:disabled { cursor:default; opacity:.75; }
+  .ju-ck-b { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border:1px solid currentColor; flex-shrink:0; }
   /* 작업 기록 (설치 작업, jobs-installlog.js) */
   .jbl-box { border:1px solid var(--border); background:var(--surface); padding:6px 8px 8px; }
   /* 상세 칸이 좁아(PC 약 400px) 두 줄: 날짜·시작·단계·빼기 / 내용 */
@@ -175,7 +205,7 @@
 
 <!-- 작업 등록·수정 -->
 <div class="modal-overlay" id="jb-modal" data-close="jbCloseModal" style="display:none;" onclick="if(event.target===this)jbCloseModal()">
-  <div class="modal" style="max-width:600px;">
+  <div class="modal" id="jb-modal-box" style="max-width:600px;">
     <div class="modal-header">
       <h3 id="jb-modal-title">작업 등록</h3>
       <button class="modal-close" onclick="jbCloseModal()">×</button>
@@ -183,14 +213,14 @@
     <div class="modal-body">
       <input type="hidden" id="jb-edit-id">
       <!-- 티켓을 고르면 고객사·장비가 채워지므로 맨 위 (티켓에서 '작업 일정'으로 왔으면 이미 골라져 있음) -->
-      <div class="form-group"><label class="form-label">연결할 장애 티켓</label>
+      <div class="form-group ju-hide"><label class="form-label">연결할 장애 티켓</label>
         <select class="form-select" id="f-jb-ticket" onchange="jbTicketPicked()"><option value="">선택 안 함</option></select>
       </div>
-      <div class="form-group" id="f-jb-group-wrap"><label class="form-label" for="f-jb-group">지역</label>
+      <div class="form-group ju-hide" id="f-jb-group-wrap"><label class="form-label" for="f-jb-group">지역</label>
         <select class="form-select" id="f-jb-group" onchange="jbGroupPicked()"><option value="">선택 안 함</option></select>
       </div>
       <div class="form-row">
-        <div class="form-group jb-combo"><label class="form-label" for="f-jb-asset-q">장비</label>
+        <div class="form-group jb-combo ju-hide"><label class="form-label" for="f-jb-asset-q">장비</label>
           <input type="hidden" id="f-jb-asset">
           <div class="jb-combo-box">
             <input type="text" class="form-input" id="f-jb-asset-q" placeholder="Hostname · S/N · IP 일부 입력" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -199,8 +229,11 @@
           </div>
           <div class="jb-combo-list" id="f-jb-asset-list" style="display:none;"></div>
         </div>
-        <div class="form-group"><label class="form-label">고객사 <span class="text-hint" style="font-weight:400;">(장비를 고르면 자동)</span></label>
+        <div class="form-group"><label class="form-label">고객사 <span class="text-hint ju-hide" style="font-weight:400;">(장비를 고르면 자동)</span></label>
           <select class="form-select" id="f-jb-customer" onchange="jbCustomerChanged()"><option value="">선택 안 함</option></select>
+        </div>
+        <div class="form-group" id="ju-cust-wrap" style="display:none;"><label class="form-label" for="ju-cust">고객사 이름 <span class="text-hint" style="font-weight:400;">(목록에 없으면)</span></label>
+          <input type="text" class="form-input" id="ju-cust" data-ime="ko" placeholder="이 작업에만 적힘">
         </div>
       </div>
       <div class="form-row">
@@ -208,7 +241,21 @@
         <div class="form-group"><label class="form-label">시간</label><input type="time" class="form-input" id="f-jb-time"></div>
       </div>
       <div class="form-group"><label class="form-label">작업 종류</label>
-        <select class="form-select" id="f-jb-type"></select>
+        <select class="form-select" id="f-jb-type" onchange="juTypeChanged()"></select>
+      </div>
+      <!-- 파트 증설 (jobs-upgrade.js) -->
+      <div id="ju-form" style="display:none;">
+        <div class="ju-warn" id="ju-lock" style="display:none;">완료한 작업이라 서버와 부품은 고칠 수 없습니다 — 고치려면 상태를 '예정'으로 되돌리세요</div>
+        <div class="form-label">대상 서버 *</div>
+        <div id="ju-add"><div class="ju-addrow"><textarea class="form-input mono" id="ju-q" rows="1" placeholder="S/N 붙여넣기(여러 개 가능) 또는 검색" oninput="juSuggest()" onkeydown="juKey(event)" autocomplete="off" spellcheck="false" aria-label="대상 서버 S/N"></textarea>
+          <button type="button" class="btn" onclick="juAdd()">추가</button></div>
+          <div id="ju-sug" style="display:none;"></div></div>
+        <div id="ju-servers"></div>
+        <div class="text-hint" id="ju-new" style="display:none;font-size:12px;margin-top:4px;">앱에 없는 서버는 이 작업에만 기록되고 장비 목록에는 추가되지 않습니다</div>
+        <div class="form-label" style="margin-top:16px;">증설 부품 * <span class="text-hint" style="font-weight:400;">수량은 서버 1대 기준 · 메일·엑셀 표를 붙여 넣어도 됩니다</span></div>
+        <div id="ju-parts" onpaste="juPaste(event)"></div>
+        <button type="button" class="btn btn-sm" id="ju-padd" onclick="juAddPart()">+ 부품 추가</button>
+        <div id="ju-sum"></div>
       </div>
       <div class="form-group"><label class="form-label">제목</label>
         <input type="text" class="form-input" id="f-jb-title" placeholder="비워 두면 '장비 + 작업 종류'로 자동">
@@ -249,7 +296,7 @@
         <div id="jb-pr-fw-fields"></div>
       </div>
       <div class="form-group jb-pr-note" id="jb-pr-note-wrap">
-        <label class="form-label" for="jb-pr-note">작업 결과 메모 (선택 — 티켓 진행 기록에도 남음)</label>
+        <label class="form-label" for="jb-pr-note">작업 결과 메모 (선택<span id="jb-pr-note-tk"> — 티켓 진행 기록에도 남음</span>)</label>
         <textarea class="form-textarea" id="jb-pr-note" rows="2" placeholder="예: DIMM A3 교체 후 메모리 테스트 정상, 서비스 투입"></textarea>
       </div>
     </div>
@@ -280,6 +327,9 @@
 
 <script src="/static/js/pages/install-jobs.js"></script>
 <script src="/static/js/pages/jobs-installlog.js"></script>
+<script src="/static/js/pages/customers-spec.js"></script>
+<script src="/static/js/pages/customers-bom.js"></script>
+<script src="/static/js/pages/jobs-upgrade.js"></script>
 <script>
 FS.requireAuth();
 
@@ -365,6 +415,7 @@ function jbDday(ds) {
 
 // ── 이름 ──
 function jbCustName(id) { return (jbCusts.find(c => c.id === id) || {}).name || ''; }
+const jbCust = j => jbCustName(j.customer_id) || j.customer_name || '';   // 앱에 없는 고객사는 작업에 적은 이름
 function jbHost(j) { const a = jbAssets.find(x => x.id === j.asset_id); return a ? (a.hostname || a.serial || '') : (j.asset_host || j.group_name || ''); }
 // ── 설치 그룹 (projects.groups, customers-groups.js) ── 작업에는 project_id·group_id·group_name(지워져도 남는 이름)
 function jbGroupOf(pid, gid) { const p = jbProjects.find(x => x.id === pid); const g = p && p.groups && p.groups[gid]; return g ? { ...g, label: [g.batch, g.site, g.name].filter(Boolean).join(' · ') } : null; }
@@ -377,7 +428,7 @@ function jbFillGroups(selected) {
   if (keep && !list.some(o => o.value === keep) && old && old.group_id && `${old.project_id}/${old.group_id}` === keep && !jbGroupOf(old.project_id, old.group_id)) list.push({ value: keep, label: `${old.group_name || '지역'} (삭제됨)` });
   FS.setOptions(sel, list.map(({ value, label }) => ({ value, label })));
   sel.value = list.some(o => o.value === keep) ? keep : '';
-  document.getElementById('f-jb-group-wrap').style.display = list.length ? '' : 'none';
+  document.getElementById('f-jb-group-wrap').style.display = list.length && !juFormOn() ? '' : 'none';
 }
 function jbGroupPicked() {
   const [pid, gid] = document.getElementById('f-jb-group').value.split('/');
@@ -415,7 +466,7 @@ function jbMatch(j, view, q, me) {
   if (view === '취소' && st !== '취소') return false;
   if (jbMineOnly && me && (j.assignee || '') !== me) return false;
   if (!q) return true;
-  return [j.title, j.type, jbCustName(j.customer_id), jbHost(j), j.assignee, j.memo, j.ticket_title]
+  return [j.title, j.type, jbCust(j), jbHost(j), j.assignee, j.memo, j.ticket_title, ...juServers(j).map(s => s.serial), ...juParts(j).flatMap(p => [p.desc, p.pn])]
     .some(v => String(v || '').toLowerCase().includes(q));
 }
 function jbRenderSeg() {
@@ -470,7 +521,7 @@ function jbRenderList() {
     const dd = st === '예정' ? jbDday(j.date) : pend.length ? { text: '결과 대기', cls: 'd-soon' } : { text: st, cls: '' };
     const warn = pend.length ? { cls: 'w-today', text: `부품 결과 입력 대기 ${pend.length}건 — ${pend.map(p => p.name || '부품').join(', ')}` } : null;
     const host = jbHost(j);
-    const meta = [jbCustName(j.customer_id), host ? `<span class="${FS.isKo(host) ? 'ko-host' : 'mono'}">${FS.esc(host)}</span>` : '', j.assignee]
+    const meta = [jbCust(j), host ? `<span class="${FS.isKo(host) ? 'ko-host' : 'mono'}">${FS.esc(host)}</span>` : '', j.assignee]
       .map((v, i) => i === 1 ? v : FS.esc(v || '')).filter(Boolean).join(' · ');
     html += `<div class="jb-card${j.id === jbSelectedId ? ' sel' : ''}${st !== '예정' && !pend.length ? ' closed' : ''}" onclick="jbShow('${j.id}', true)">
       <div class="jb-date">
@@ -535,15 +586,16 @@ function jbRenderDetail() {
   // 폰(현장): 정보 6칸 대신 한 줄(일시·장비·담당). 접속 정보·조치 계획 → 부품·메모 → 완료 버튼(아래 고정) 순
   const metaHtml = field
     ? `<div class="jb-meta-line"><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? ` · 완료 ${jbFmt(j.completed_at)}` : ''}
-        · ${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '장비 없음')}${j.assignee ? ' · ' + FS.esc(j.assignee) : ''}${!ticket && j.ticket_title ? ' · 장애: ' + FS.esc(j.ticket_title) : ''}</div>`
+        · ${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(juIs(j) ? jbCust(j) || host : host || '장비 없음')}${j.assignee ? ' · ' + FS.esc(j.assignee) : ''}${!ticket && j.ticket_title ? ' · 장애: ' + FS.esc(j.ticket_title) : ''}</div>`
     : `<div class="jb-info-grid">
       <div><span class="text-hint">일시</span><br><b>${jbFmt(j.date)}</b>${j.time ? ' ' + FS.esc(j.time) : ''}${st === '완료' && j.completed_at && j.completed_at !== j.date ? `<br><small class="text-hint">완료 ${jbFmt(j.completed_at)}</small>` : ''}</div>
       <div><span class="text-hint">작업 종류</span><br>${FS.esc(j.type || '-')}</div>
-      <div><span class="text-hint">고객사</span><br>${FS.esc(jbCustName(j.customer_id) || '-')}</div>
-      ${!j.asset_id && !j.asset_host && j.group_id ? '' : `<div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>`}
+      <div><span class="text-hint">고객사</span><br>${FS.esc(jbCust(j) || '-')}</div>
+      ${juIs(j) || (!j.asset_id && !j.asset_host && j.group_id) ? '' : `<div><span class="text-hint">장비</span><br>${assetOk ? `<span class="jb-link${FS.isKo(host) ? '' : ' mono'}" onclick="jbOpenAsset('${j.asset_id}')">${FS.esc(host)}</span>` : FS.esc(host || '-')}</div>`}
       <div><span class="text-hint">담당자</span><br>${FS.esc(j.assignee || '-')}</div>
-      <div><span class="text-hint">장애 티켓</span><br>${ticket ? `<span class="jb-link" onclick="jbOpenTicket('${ticket.id}')">${FS.esc(ticket.title || '열기')}</span>` : FS.esc(j.ticket_title || '-')}</div>
+      ${juIs(j) ? '' : `<div><span class="text-hint">장애 티켓</span><br>${ticket ? `<span class="jb-link" onclick="jbOpenTicket('${ticket.id}')">${FS.esc(ticket.title || '열기')}</span>` : FS.esc(j.ticket_title || '-')}</div>`}
     </div>`;
+  const juAt = document.activeElement?.dataset?.ju;   // 체크한 뒤 다시 그려도 키보드 위치 유지
   document.getElementById('jb-info').innerHTML = `
     <div class="flex-between mb-2">
       <div class="flex gap-2">
@@ -559,8 +611,10 @@ function jbRenderDetail() {
     <h3 style="font-size:16px;font-weight:700;margin-bottom:12px;line-height:1.4;">${FS.esc(j.title || '(제목 없음)')}</h3>
     ${metaHtml}
     ${jbGroupHtml(j)}
+    ${juHtml(j)}
     ${jbFieldHtml(j)}
     ${field ? '' : actHtml + restHtml}`;
+  if (juAt) document.querySelector(`[data-ju="${juAt}"]`)?.focus();
   document.getElementById('jb-extra').innerHTML = field ? restHtml : '';
   document.getElementById('jb-actbar').innerHTML = field ? actHtml : '';
   jbLogRender(j);   // 설치 작업의 작업 기록 (jobs-installlog.js)
@@ -640,8 +694,9 @@ function jbOpenPr(jobId, mode = 'result') {
   // 설치 완료로 표시하지 않은 서버는 막지 않고 알려만 줌
   const prep = document.getElementById('jb-pr-prep');
   const notInstalled = complete ? jbGroupServers(j).filter(a => !(a.install && a.install.done_at)).length : 0;
-  prep.style.display = notInstalled ? '' : 'none';
-  prep.textContent = notInstalled ? `설치 완료로 표시하지 않은 서버 ${notInstalled}대 (작업을 완료해도 서버별 체크는 그대로 남습니다)` : '';
+  const left = complete && juIs(j) ? juLeft(j) : [];   // 파트 증설: 체크가 남은 서버
+  prep.style.display = notInstalled || left.length ? '' : 'none';
+  prep.textContent = left.length ? `장착·인식 확인을 다 체크하지 않은 서버 ${left.length}대: ${left.slice(0, 5).join(', ')}${left.length > 5 ? ' 외' : ''}` : notInstalled ? `설치 완료로 표시하지 않은 서버 ${notInstalled}대 (작업을 완료해도 서버별 체크는 그대로 남습니다)` : '';
   // 펌웨어: 장비가 연결돼 있으면 완료할 때 늘, 나중 입력 때는 아직 기록이 없을 때만
   const a = jbAssets.find(x => x.id === j.asset_id);
   const fw = a && (complete || !j.fw_changes);
@@ -654,6 +709,7 @@ function jbOpenPr(jobId, mode = 'result') {
   document.getElementById('jb-pr-title').textContent = complete ? '작업 완료' : fw ? '부품 결과·펌웨어' : '부품 결과';
   document.getElementById('jb-pr-intro').style.display = list.length ? '' : 'none';
   document.getElementById('jb-pr-note-wrap').style.display = complete ? '' : 'none';
+  document.getElementById('jb-pr-note-tk').style.display = j.ticket_id ? '' : 'none';
   document.getElementById('jb-pr-note').value = complete ? (j.result_note || '') : '';   // 다시 완료할 때는 예전 메모를 보여 주고 고치게
   document.getElementById('jb-pr-cancel').textContent = complete ? '취소' : '나중에 입력';
   document.getElementById('jb-pr-save').textContent = complete ? '완료' : '반영';
@@ -670,7 +726,7 @@ function jbOpenPr(jobId, mode = 'result') {
         <label><span class="jb-pr-new-l">새 부품 S/N</span><input type="text" class="form-input mono" data-f="new_sn" data-ime="sn" value="${FS.esc(p.new_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <label class="jb-pr-old"><span>떼어낸 불량 부품 S/N</span><input type="text" class="form-input mono" data-f="old_sn" data-ime="sn" value="${FS.esc(p.old_sn || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       </div>
-    </div>`).join('');
+    </div>`).join('') || (complete && juIs(j) ? juPreview(j) : '');
   document.getElementById('jb-pr-modal').style.display = 'flex';
   return true;
 }
@@ -738,6 +794,7 @@ async function jbSavePr() {
     const owed = jbOwedParts(cur, date);   // 이 작업 몫 부품을 묶어 둠 (다음 일정이 생겨도 결과 입력은 이 작업에서)
     FS.updateNow('jobs', cur.id, { status: '완료', completed_at: date, completed_ts: ts, result_parts: owed, result_note: note || firebase.firestore.FieldValue.delete() });
     cur.result_parts = owed;
+    if (juIs(cur)) juApply(cur, date);   // 파트 증설: 앱에 있는 서버의 구성에 넣음
     jbLogTicket(cur.ticket_id, `작업 완료: ${cur.title || ''} (${date}${cur.date && cur.date !== date ? ' · 예정일 ' + cur.date : ''})${note ? '\n' + note : ''}`);
     FS.audit('수정', '작업', cur.id, cur.title, `${cur.status || '예정'} → 완료 (${date})`);
     cur.status = '완료'; cur.completed_at = date; cur.completed_ts = ts; if (note) cur.result_note = note; else delete cur.result_note;
@@ -791,16 +848,21 @@ async function jbSetStatus(id, status) {
   const from = j.status || '예정';
   // 완료는 바로 저장하지 않고 완료 창부터 (작업한 날·부품 결과·펌웨어 — 잘못 누른 경우도 여기서 취소)
   if (status === '완료') { jbOpenPr(id, 'complete'); return; }
+  const undoUp = from === '완료' && juIs(j);   // 완료를 되돌리거나 취소하면 서버 구성에서도 뺌
+  if (undoUp && !navigator.onLine) { Toast.error('파트 증설 완료를 되돌리는 것은 인터넷에 연결된 상태에서 할 수 있습니다', 5000); return; }
+  if (undoUp && juUndoBlocked(j)) return;
   jbStatusBusy = true;
   try {
-    if (status === '취소' && !await Dialog.confirm(`'${j.title || ''}' 작업을 취소할까요?${j.ticket_id ? '\n연결된 장애 티켓 진행 기록에도 남습니다.' : ''}`, true)) return;
+    if (status === '취소' && !await Dialog.confirm(`'${j.title || ''}' 작업을 취소할까요?${undoUp ? '\n서버 구성에 넣은 증설 부품도 뺍니다.' : ''}${j.ticket_id ? '\n연결된 장애 티켓 진행 기록에도 남습니다.' : ''}`, true)) return;
     if (FS.pcOnly('작업 취소·되돌리기')) return;   // 확인하는 사이 폰 폭이 됐으면 쓰지 않음
-    if (status === '예정' && from === '완료' && !await Dialog.confirm('완료를 되돌려 다시 예정으로 바꿀까요?\n이미 입력한 부품 결과·펌웨어 기록은 그대로 남습니다.')) return;
+    if (status === '예정' && from === '완료' && !await Dialog.confirm('완료를 되돌려 다시 예정으로 바꿀까요?\n' + (undoUp ? '서버 구성에 넣은 증설 부품을 빼고, 교체한 기존 부품은 되살립니다.' : '이미 입력한 부품 결과·펌웨어 기록은 그대로 남습니다.'))) return;
   } finally { jbStatusBusy = false; }
   j = jbJobs.find(x => x.id === id);   // 확인하는 사이 다른 기기에서 바뀌었으면 중단 (방금 완료한 작업을 취소하지 않도록)
   if (!j) return;
   if ((j.status || '예정') !== from) { Toast.warn('그사이 다른 곳에서 작업 상태가 바뀌었습니다 — 다시 확인하세요', 5000); jbRenderDetail(); return; }
+  if (undoUp && juUndoBlocked(j)) return;   // 확인하는 사이 다른 작업이 교체했을 수 있음
   FS.updateNow('jobs', id, { status, completed_at: null, completed_ts: null });
+  if (undoUp) juUndo(jbJobs.find(x => x.id === id) || j);
   jbLogTicket(j.ticket_id, `작업 ${status === '예정' ? '다시 예정' : status}: ${j.title || ''} (${jbWhen(j)})`);
   FS.audit('수정', '작업', id, j.title, `${j.status || '예정'} → ${status}`);
   j.status = status; j.completed_at = null; j.completed_ts = null;
@@ -957,7 +1019,7 @@ function jbPickAsset(id) {
   jbFillGroups();
   if (!id) document.getElementById('f-jb-asset-q').focus();
 }
-function jbCustomerChanged() { jbFillAssets(); jbFillTickets(); jbFillGroups(); }
+function jbCustomerChanged() { jbFillAssets(); jbFillTickets(); jbFillGroups(); juCustChanged(); }
 function jbFillTickets(selected) {
   const cid = document.getElementById('f-jb-customer').value;
   const aid = document.getElementById('f-jb-asset').value;
@@ -1006,11 +1068,12 @@ function jbOpenModal(id, prefill) {
   document.getElementById('f-jb-title').value = j ? (j.title || '') : '';
   document.getElementById('f-jb-assignee').value = j ? (j.assignee || '') : (prefill?.assignee || jbMe());
   document.getElementById('f-jb-memo').value = src.memo || '';
+  juFormLoad(j);
   jbFormBase = jbFormSnap();
 }
 const JB_FORM_IDS = ['f-jb-group', 'f-jb-ticket', 'f-jb-asset', 'f-jb-asset-q', 'f-jb-customer', 'f-jb-date', 'f-jb-time', 'f-jb-type', 'f-jb-title', 'f-jb-assignee', 'f-jb-memo'];
 let jbFormBase = '';
-const jbFormSnap = () => JSON.stringify(JB_FORM_IDS.map(i => document.getElementById(i).value));
+const jbFormSnap = () => JSON.stringify(JB_FORM_IDS.map(i => document.getElementById(i).value)) + juFormKey();
 function jbFormDirty() { return document.getElementById('jb-modal')?.style.display === 'flex' && jbFormSnap() !== jbFormBase; }
 async function jbCloseModal(force) {
   if (force !== true && jbFormDirty() && !await Dialog.confirm('작성 중인 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
@@ -1035,7 +1098,9 @@ function jbSave() {
   if (t && a && t.asset_id && t.asset_id !== a.id) { Toast.error('연결한 장애 티켓의 장비와 작업 장비가 다릅니다'); return; }
   const custId = document.getElementById('f-jb-customer').value;
   if (a && custId && a.customer_id && a.customer_id !== custId) { Toast.error('장비와 고객사가 맞지 않습니다'); return; }
-  const host = a ? (a.hostname || a.serial || '') : (old?.asset_id === assetId ? old.asset_host || '' : '');   // 삭제된 장비는 저장된 이름 유지
+  const up = juFormOn() ? juValue(old) : null;   // 파트 증설: 대상 서버·부품
+  if (juFormOn() && !up) return;
+  const host = up ? up.data.asset_host : a ? (a.hostname || a.serial || '') : (old?.asset_id === assetId ? old.asset_host || '' : '');   // 삭제된 장비는 저장된 이름 유지
   const [projId = '', groupId = ''] = document.getElementById('f-jb-group').value.split('/');
   const grp = groupId ? jbGroupOf(projId, groupId) : null;
   const sameGroup = !!groupId && old?.group_id === groupId;
@@ -1058,10 +1123,11 @@ function jbSave() {
     ticket_id: ticketId, ticket_title: t ? (t.title || '') : (old?.ticket_id === ticketId ? old.ticket_title || '' : ''),
     assignee: document.getElementById('f-jb-assignee').value.trim(),
     memo: document.getElementById('f-jb-memo').value.trim(),
+    ...(up ? up.data : {}),
   };
   const id = document.getElementById('jb-edit-id').value;
   if (id) {
-    FS.updateNow('jobs', id, data);
+    FS.updateNow('jobs', id, up ? { ...data, ...up.patch } : data);
     FS.audit('수정', '작업', id, title, `${date}${data.asset_host ? ' · ' + data.asset_host : ''}`);
     const j = jbJobs.find(x => x.id === id);
     if (j && jbWhen(j) !== jbWhen(data)) jbLogTicket(data.ticket_id, `작업 일정 변경: ${title} — ${jbWhen(j)} → ${jbWhen(data)}`);
@@ -1075,10 +1141,10 @@ function jbSave() {
   }
   _jbSaving = true;
   setTimeout(() => { _jbSaving = false; }, 800);
-  const newId = FS.addNow('jobs', { ...data, status: '예정', ...FS.creator() });
+  const newId = FS.addNow('jobs', { ...data, ...(up ? { upgrade: up.whole } : {}), status: '예정', ...FS.creator() });
   FS.audit('등록', '작업', newId, title, `${date}${data.asset_host ? ' · ' + data.asset_host : ''}`);
   jbLogTicket(ticketId, `작업 일정 등록: ${title} (${jbWhen(data)}${data.assignee ? ' · ' + data.assignee : ''})`);
-  if (!jbJobs.some(x => x.id === newId)) jbJobs.push({ id: newId, ...data, status: '예정' });
+  if (!jbJobs.some(x => x.id === newId)) jbJobs.push({ id: newId, ...data, ...(up ? { upgrade: up.whole } : {}), status: '예정' });
   jbCloseModal(true);
   if (jbView === '완료' || jbView === '취소') jbSetView('예정');   // 방금 등록한 작업이 목록에 보이도록
   Toast.success('작업이 등록되었습니다');
@@ -1088,6 +1154,7 @@ function jbSave() {
 async function jbDelete(id) {
   if (FS.pcOnly('작업 삭제')) return;
   const j = jbJobs.find(x => x.id === id);
+  if (juIs(j) && juInSpec(j)) { Toast.error("서버 구성에 증설 부품이 들어가 있습니다 — 상태를 '예정'으로 되돌린 뒤 삭제하세요", 6000); return; }
   if (!await Dialog.confirm(`'${j?.title || ''}' 작업을 삭제하시겠습니까?`, true)) return;
   try { await FS.remove('jobs', id); }
   catch (e) { Toast.error('삭제 실패: ' + (e.code || e.message)); return; }

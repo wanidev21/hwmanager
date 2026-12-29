@@ -18,9 +18,9 @@ const ssCount = spec => Object.values(spec).reduce((n, r) => n + spLive(r).lengt
 const ssText = rows => JSON.stringify(rows.filter(r => r.pn || r.desc || r.qty || r.cat).map(r => [r.pn, r.desc, r.qty, r.cat]));
 const ssDirty = id => !!ssEdit[id] && ssText(ssEdit[id].rows) !== ssEdit[id].start;
 // 설치 완료했거나 교체된 부품이 남아 있는 서버는 실제 구성이라 보기만
-const ssLock = a => (a.install || {}).done_at || Object.values(spOf(a)).some(l => l.some(r => r.removed)) ? '설치 완료한 서버라 보기만 할 수 있습니다. 고치려면 장비 상세의 [수정]에서 바꾸세요' : '';
+const ssLock = a => spUpgraded(a) ? '파트 증설을 한 서버라 보기만 할 수 있습니다. 고치려면 장비 상세의 [수정]에서 바꾸세요' : (a.install || {}).done_at || Object.values(spOf(a)).some(l => l.some(r => r.removed)) ? '설치 완료한 서버라 보기만 할 수 있습니다. 고치려면 장비 상세의 [수정]에서 바꾸세요' : '';
 const ssBlank = () => ({ pn: '', desc: '', qty: '', cat: '', src: null });
-const ssMark = r => !!r.src && icHas([r.src.row]);   // 설치 때 넣은 컨사인먼트 부품 — 다른 서버로 복사하지 않음
+const ssMark = r => !!r.src && (icHas([r.src.row]) || !!r.src.row.up);   // 설치 때 넣은 컨사인먼트·나중에 증설한 부품 — 다른 서버로 복사하지 않음
 const ssSn = a => String(a.serial || '').trim().toUpperCase();
 const ssName = a => a.serial || '(S/N 없음)';
 
@@ -44,7 +44,7 @@ function ssSpec(rows) {
 const ssE = ceGrid({
   wrap: '#ss-wrap', blank: true, rows: () => ssRows.length, cols: () => SS_COLS.length, first: () => 0,
   get: (i, c) => ssMark(ssRows[i]) ? '' : ssRows[i][SS_COLS[c][0]],
-  copied: s => { if (ssRows.slice(s.i0, s.i1 + 1).some(r => ssMark(r) || r.off)) Toast.info('설치 때 바꾸기 전의 출하 구성으로 복사했습니다 (컨사인먼트 부품은 빠짐)', 5000); },
+  copied: s => { if (ssRows.slice(s.i0, s.i1 + 1).some(r => ssMark(r) || r.off)) Toast.info('처음 출하 구성으로 복사했습니다 (컨사인먼트·증설 부품은 빠짐)', 5000); },
   put: (i, c, v) => { if (ssLock(ssAsset(ssId))) return false; ssRows[i][SS_COLS[c][0]] = v; return true; },
   clear: (i, c) => { if (!ssLock(ssAsset(ssId))) ssRows[i][SS_COLS[c][0]] = ''; },
   addRow: () => { if (ssRows.length >= SS_MAX || ssLock(ssAsset(ssId))) return false; ssRows.push(ssBlank()); return true; },
@@ -173,7 +173,7 @@ function ssSet(el, i, c) {
 let ssCpOn = new Set();
 const ssCpRows = () => ssRows.filter(r => (r.pn || r.desc || r.qty || r.cat) && !ssMark(r)).map(r => {
   const row = r.src && { ...r.src.row };
-  if (row) delete row.removed;
+  if (row) { delete row.removed; delete row.upOff; }
   return { ...ssBlank(), pn: r.pn, desc: r.desc, qty: r.qty, cat: r.cat, src: row ? { ...r.src, row } : null };
 });
 const ssCpList = () => ssServers().filter(a => a.id !== ssId);

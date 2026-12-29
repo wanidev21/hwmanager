@@ -334,8 +334,10 @@ function icUndoRows(now, before, after) {
 async function icUndo(id) {
   if (FS.pcOnly('설치 완료 취소')) return;
   if (!navigator.onLine) { Toast.error('완료 취소는 인터넷에 연결된 상태에서 할 수 있습니다'); return; }   // 오래된 구성으로 되돌리지 않도록
+  const blocked = () => { const x = allAssets.find(v => v.id === id); if (!x || !spUpgraded(x)) return false; Toast.error("파트 증설을 한 서버입니다 — 작업 일정에서 그 증설 작업을 먼저 '예정'으로 되돌리세요", 6000); return true; };
+  if (blocked()) return;
   if (!await Dialog.confirm('설치 완료를 취소할까요?\n완료할 때 반영한 컨사인먼트 구성도 되돌립니다.', true)) return;
-  if (FS.pcOnly('설치 완료 취소')) return;
+  if (FS.pcOnly('설치 완료 취소') || blocked()) return;
   const a = allAssets.find(x => x.id === id), ins = (a && a.install) || {};
   if (!ins.done_at) return;
   const spec = spOf(a), same = (x, y, k) => JSON.stringify(spClean({ [k]: x })[k] || []) === JSON.stringify(spClean({ [k]: y })[k] || []);

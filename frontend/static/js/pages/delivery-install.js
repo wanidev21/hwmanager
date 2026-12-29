@@ -9,6 +9,7 @@ let dniSel = new Set();   // 고른 서버 id
 // 출하 구성 (설치 완료한 서버는 완료가 바꾼 것을 되돌린 구성, 컨사인먼트 줄은 뺌)
 function dniShipSpec(a) {
   const spec = spOf(a), ins = a.install || {};
+  Object.keys(spec).forEach(k => { spec[k] = spShip(spec[k]); });   // 나중에 증설한 부품은 처음 납품 건이 아님
   if (ins.done_at) Object.keys(ins.after || {}).forEach(k => {
     const before = (ins.before || {})[k] || [], u = icUndoRows(spec[k] || [], before, ins.after[k] || []);
     spec[k] = u.lost ? before : u.rows;   // 완료 뒤 구성을 고쳐 되돌릴 수 없으면 완료 직전(출하) 구성으로

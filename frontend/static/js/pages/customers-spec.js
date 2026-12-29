@@ -6,6 +6,7 @@
 // 데이터: assets.spec = { cpu:[{model,qty}], memory:[…], gpu:[…], disks:[{role,type,model,capacity,qty}],
 //                         nic:[…], raid_ctrl:[…], hba:[…], psu:[…], rail:[…], power_cable:[…], etc:[{cat,model,qty}] }
 //   removed: true = 컨사인먼트로 교체된 출하 부품 (지우지 않고 남김 — 화면은 빨간 취소선, 요약·합계·엑셀에서는 뺌)
+//   up: 작업 id = 파트 증설로 넣은 부품, upOff: 작업 id = 그 증설로 교체된 기존 부품(removed와 함께) — jobs-upgrade.js. 처음 납품한 구성은 spShip
 //   모든 줄에 선택 항목 pn(파트넘버). etc = 위 종류에 없는 부품(섀시·라이저 등), cat은 자유 글자. 수량은 서버 1대 기준
 //   모델과 수량은 따로 (qty: 정수 또는 null). 같은 부품도 모델이 다르면 여러 줄 (예: NIC 25G ×2 + 1G ×1)
 // 예전 글자 칸 cpu·memory·gpu·disk는 저장할 때 spec의 요약(예: 'Intel Xeon Gold 6338 ×2')으로 함께 씀
@@ -101,7 +102,7 @@ function spText(v) { return spTrim(v).replace(/\s+([/·])\s+/g, '$1'); }
 // 빈 줄 빼고 정리. 저장·비교 전에
 function spClean(spec) {
   const out = {};
-  const pnOf = r => { const pn = spText(r.pn); return { ...(pn ? { pn } : {}), ...(r.removed ? { removed: true } : {}) }; };   // 없으면 칸을 만들지 않음
+  const pnOf = r => { const pn = spText(r.pn); return { ...(pn ? { pn } : {}), ...(r.removed ? { removed: true } : {}), ...(r.up ? { up: r.up } : {}), ...(r.removed && r.upOff ? { upOff: r.upOff } : {}) }; };   // 없으면 칸을 만들지 않음
   SP_PARTS.forEach(p => {
     const rows = (spec && Array.isArray(spec[p.key]) ? spec[p.key] : []).map(r => p.disk
       ? { role: spText(r.role), type: spText(r.type), model: spText(r.model), capacity: spText(r.capacity), ...pnOf(r), qty: spQty(r.qty) }
@@ -113,6 +114,9 @@ function spClean(spec) {
 }
 
 const spLive = rows => (rows || []).filter(r => !r.removed);   // 교체된 출하 부품을 뺀 지금의 구성
+// 파트 증설을 뺀 구성 (처음 납품한 부품 — 납품확인서)
+const spShip = rows => (rows || []).filter(r => !r.up).map(r => { if (!r.upOff) return r; const { removed, upOff, ...rest } = r; return rest; });
+const spUpgraded = a => Object.values(spOf(a)).some(l => l.some(r => r.up || r.upOff));   // 파트 증설을 한 서버
 // 장비 → spec. 저장된 spec이 있으면 그것, 없으면 예전 글자 칸을 나눈 것(화면 미리 채우기용)
 function spOf(a) {
   if (a && a.spec && typeof a.spec === 'object') return spClean(a.spec);
@@ -162,7 +166,7 @@ function spLegacyFields(spec) {
 function spTableRows(a) {
   if (!(a && a.spec)) return SP_PARTS.filter(p => p.legacy && a && a[p.legacy]).map(p => ({ label: p.label, text: a[p.legacy], pn: '', qty: '' }));
   const spec = spClean(a.spec);
-  return SP_PARTS.flatMap(p => (spec[p.key] || []).map(r => ({ label: p.cat ? r.cat || p.label : p.label, text: p.cat ? r.model : spBody(p, r), pn: r.pn || '', qty: r.qty || '', off: !!r.removed })));
+  return SP_PARTS.flatMap(p => (spec[p.key] || []).map(r => ({ label: p.cat ? r.cat || p.label : p.label, text: p.cat ? r.model : spBody(p, r), pn: r.pn || '', qty: r.qty || '', off: !!r.removed, up: !!r.up, upOff: !!r.upOff })));
 }
 
 // ── 엑셀 내보내기 열 ──
@@ -221,19 +225,20 @@ function spFormRender() {
       <div class="sp-head"><span class="sp-name">${p.label}</span>
         ${p.key === 'memory' ? '<span class="sp-total" id="sp-mem-total"></span>' : ''}
         <button type="button" class="sp-add" onclick="spAdd('${p.key}')" aria-label="${p.label} 줄 추가">+ 추가</button></div>
-      ${off.map(r => `<div class="sp-row-off" title="컨사인먼트로 교체된 출하 부품 (기록으로 남김)"><s>${FS.esc(spLine(p, r))}${r.pn && !spBody(p, r) ? '' : r.pn ? ` · P/N ${FS.esc(r.pn)}` : ''}</s> <span>교체됨</span></div>`).join('')}
+      ${off.map(r => `<div class="sp-row-off" title="${r.upOff ? '파트 증설로 교체된 기존 부품' : '컨사인먼트로 교체된 출하 부품'} (기록으로 남김)"><s>${FS.esc(spLine(p, r))}${r.pn && !spBody(p, r) ? '' : r.pn ? ` · P/N ${FS.esc(r.pn)}` : ''}</s> <span>교체됨</span></div>`).join('')}
       ${rows.map((r, i) => spRowHtml(p, r, i)).join('')}
     </div>`;
   }).join('') + `<datalist id="sp-disk-types">${SP_DISK_TYPES.map(t => `<option value="${t}">`).join('')}</datalist><datalist id="sp-cats">${SP_CATS.map(t => `<option value="${t}">`).join('')}</datalist>`;
   spMemTotalShow();
 }
 function spRowHtml(p, r, i) {
+  const up = r.up ? ` data-up="${FS.esc(r.up)}" title="파트 증설로 넣은 부품"` : '';   // 고쳐도 증설 표시를 잃지 않게
   const qty = `<input type="number" class="form-input sp-qty" min="1" step="1" inputmode="numeric" value="${r.qty || ''}" placeholder="수량" aria-label="${p.label} 수량"${p.key === 'memory' ? ' oninput="spMemTotalShow()"' : ''}>`;
   const pn = `<input type="text" class="form-input mono sp-pn" value="${FS.esc(r.pn || '')}" placeholder="P/N" data-ime="sn" aria-label="${p.label} P/N" autocomplete="off" spellcheck="false">`;
   const del = `<button type="button" class="wp-del" onclick="spRemove('${p.key}', ${i})" aria-label="${p.label} 줄 삭제">${FS.icon('close', 14)}</button>`;
   if (p.disk) {
     const roles = ['', ...SP_DISK_ROLES, ...(r.role && !SP_DISK_ROLES.includes(r.role) ? [r.role] : [])];
-    return `<div class="sp-row sp-disk">
+    return `<div class="sp-row sp-disk"${up}>
       <select class="form-select sp-role" aria-label="디스크 용도">${roles.map(v => `<option value="${FS.esc(v)}"${v === (r.role || '') ? ' selected' : ''}>${v ? FS.esc(v) : '용도'}</option>`).join('')}</select>
       <input type="text" class="form-input sp-type" list="sp-disk-types" value="${FS.esc(r.type)}" placeholder="종류" aria-label="디스크 종류" autocomplete="off">
       <input type="text" class="form-input sp-model" value="${FS.esc(r.model)}" placeholder="모델명" aria-label="디스크 모델명" autocomplete="off">
@@ -242,7 +247,7 @@ function spRowHtml(p, r, i) {
       ${qty}${del}
     </div>`;
   }
-  return `<div class="sp-row${p.cat ? ' sp-etc' : ''}">
+  return `<div class="sp-row${p.cat ? ' sp-etc' : ''}"${up}>
     ${p.cat ? `<input type="text" class="form-input sp-cat" list="sp-cats" value="${FS.esc(r.cat || '')}" placeholder="구분" aria-label="기타 부품 구분" autocomplete="off">` : ''}
     <input type="text" class="form-input sp-model" value="${FS.esc(r.model)}" placeholder="${FS.esc(p.ph || '모델')}" aria-label="${p.label} 모델" autocomplete="off"${p.key === 'memory' ? ' oninput="spMemTotalShow()"' : ''}>
     ${pn}${qty}${del}
@@ -252,11 +257,11 @@ function spRowHtml(p, r, i) {
 function spFormSync() {
   document.querySelectorAll('#sp-form .sp-group').forEach(g => {
     const p = SP_PARTS.find(x => x.key === g.dataset.key), off = (spForm[p.key] || []).filter(r => r.removed);
-    spForm[p.key] = [...off, ...[...g.querySelectorAll('.sp-row')].map(row => p.disk ? {
+    spForm[p.key] = [...off, ...[...g.querySelectorAll('.sp-row')].map(row => ({ ...(row.dataset.up ? { up: row.dataset.up } : {}), ...(p.disk ? {
       role: row.querySelector('.sp-role').value, type: row.querySelector('.sp-type').value,
       model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, capacity: row.querySelector('.sp-cap').value,
       qty: row.querySelector('.sp-qty').value,
-    } : { ...(p.cat ? { cat: row.querySelector('.sp-cat').value } : {}), model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, qty: row.querySelector('.sp-qty').value })];
+    } : { ...(p.cat ? { cat: row.querySelector('.sp-cat').value } : {}), model: row.querySelector('.sp-model').value, pn: row.querySelector('.sp-pn').value, qty: row.querySelector('.sp-qty').value }) }))];
   });
 }
 function spAdd(key) {

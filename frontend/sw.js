@@ -1,4 +1,4 @@
-const CACHE = 'hwm-v62';
+const CACHE = 'hwm-v63';
 const SDK = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
@@ -9,8 +9,8 @@ const SDK = [
 const PAGES = ['overview', 'tickets', 'jobs', 'parts', 'customers', 'warranty', 'delivery', 'calendar',
   'kb', 'users', 'audit'].map(p => `/pages/${p}.html`);
 // 화면 조각에서 기능별로 나눈 스크립트 (static/js/pages/ — 파일을 추가·삭제하면 여기도)
-const PAGE_JS = ['delivery-paste', 'delivery-print', 'delivery-bulk', 'delivery-install', 'tickets-draft', 'tickets-kb', 'tickets-export',
-  'customers-io', 'customers-spec', 'customers-bom', 'customers-groups', 'customers-split', 'customers-install', 'customers-cells', 'customers-grid', 'customers-sheet', 'customers-lenovo', 'jobs-installlog', 'install-jobs'].map(f => `/static/js/pages/${f}.js`);
+const PAGE_JS = ['delivery-paste', 'delivery-print', 'delivery-bulk', 'delivery-install', 'delivery-upgrade', 'tickets-draft', 'tickets-kb', 'tickets-export',
+  'customers-io', 'customers-spec', 'customers-bom', 'customers-groups', 'customers-split', 'customers-install', 'customers-cells', 'customers-grid', 'customers-sheet', 'customers-lenovo', 'jobs-installlog', 'jobs-upgrade', 'install-jobs'].map(f => `/static/js/pages/${f}.js`);
 const SHELL = [
   '/',
   '/login',

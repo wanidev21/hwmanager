@@ -49,3 +49,6 @@ screenshots/
 # 회사 로고 (공개 저장소에 올리지 않음 — 사이트 배포에만 들어감, 다른 PC에는 따로 복사)
 frontend/static/brand/
 LOGO_*.png
+
+# 레노버 부품 엑셀 (서버 S/N이 들어 있음)
+PartsExport*

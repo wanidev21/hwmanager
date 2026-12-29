@@ -8,11 +8,21 @@ let lvFiles = [];   // [{ id: 서버, rows: 부품 줄, sn: 맞춘 S/N, at: 파�
 let lvParts = [];   // [{ pn, src: 엑셀의 설명, desc, on, key, cat, flag, known, tier, qty: { 서버 id: 수량 } }]
 let lvNotes = [], lvMore = false, lvEdited = false, lvBusy = false;
 
-// 엑셀의 칸들 → [{ pn, desc, type, qty }]. 레노버 부품 표가 아니면 null
+// Commodity Type 값이 든 열 (머리글 없이 복사한 표를 알아봄). 없으면 -1
+const LV_TYPE = /^(PROCESSORS|MEMORY|DRIVES AND STORAGE|TRANSCEIVERS|LINE CORDS|CHASSIS|ADAPTERS|POWER AND COOLING|CABLES|ELECTRONIC CARDS|MECHANICAL( PART| ASSEMBLY)?|LABELS|ACCKIT|CAPACITORS|SYSTEM BOARDS)( - .+)?$/;
+function lvTypeCol(rows) {
+  for (let c = 0, w = Math.max(0, ...rows.map(r => r.length)); c < w; c++) {
+    const v = rows.map(r => sbCell(r[c])).filter(Boolean), hit = v.filter(x => LV_TYPE.test(x));
+    if (hit.length > 2 && hit.length >= v.length * .8 && hit.some(x => x.includes(' - '))) return c;
+  }
+  return -1;
+}
+// 엑셀의 칸들 → [{ pn, desc, type, qty }]. 머리글이 없으면 엑셀의 열 순서(설명 · Commodity Type · P/N · 수량)로 봄. 레노버 부품 표가 아니면 null
 function lvRows(rows) {
   const low = r => r.map(c => sbCell(c).toLowerCase()), at = rows.findIndex(r => { const h = low(r); return Object.values(LV_HEAD).every(n => h.includes(n)); });
-  if (at < 0) return null;
-  const h = low(rows[at]), col = Object.fromEntries(Object.entries(LV_HEAD).map(([k, n]) => [k, h.indexOf(n)]));
+  const t = at < 0 ? lvTypeCol(rows) : -1;
+  if (at < 0 && (t < 1 || !rows.some(r => sbCell(r[t + 1])) || !rows.some(r => spQty(r[t + 2])))) return null;
+  const h = at < 0 ? [] : low(rows[at]), col = at < 0 ? { desc: t - 1, type: t, pn: t + 1, qty: t + 2 } : Object.fromEntries(Object.entries(LV_HEAD).map(([k, n]) => [k, h.indexOf(n)]));
   return rows.slice(at + 1).map(r => Object.fromEntries(Object.entries(col).map(([k, i]) => [k, sbCell(r[i])]))).filter(r => (r.pn || r.desc) && r.qty !== '0');
 }
 // Commodity Type과 설명으로 본 종류. tier 1 = 넣음, 2 = 보이되 끔, 3 = 접어 둠(더미·라벨·나사 등). sure: false = 확인 필요
@@ -53,12 +63,18 @@ function lvKnown() {
   })));
   return map;
 }
+// 저장된 이름이 엑셀 설명과 같은 부품을 말하는지 (숫자가 든 낱말이나 4글자 넘는 낱말이 하나라도 같으면). 줄이 밀려 저장된 기록이 다른 서버로 퍼지지 않게
+const lvWords = t => new Set((String(t).toLowerCase().match(/[a-z0-9가-힣.]+/g) || []).filter(w => (/\d/.test(w) ? w.length > 2 : w.length > 3) && !/^(thinksystem|lenovo)$/.test(w)));
+const lvSame = (a, b) => { const x = lvWords(a), y = [...lvWords(b)]; return !x.size || !y.length || y.some(w => x.has(w)); };
 // 부품 한 줄을 넣을지·종류·이름
 function lvPick(r, known) {
   const k = lvKind(r.type, r.desc), w = r.pn && known.get(r.pn.toUpperCase());
   const out = { on: k.tier === 1, tier: k.tier, key: k.key, cat: k.cat, desc: r.desc || (w && w.name) || '', flag: k.sure ? '' : '종류 확인', known: false };
   if (!w) return out;
   if (w.clash) return { ...out, tier: Math.min(2, k.tier), flag: '종류가 다르게 저장된 P/N' };
+  if (r.desc && w.name && !lvSame(w.name, r.desc)) return { ...out, flag: [out.flag, '저장된 이름이 엑셀과 달라 엑셀 값을 씀'].filter(Boolean).join(' · ') };
+  // '기타'로만 저장된 것보다 엑셀의 종류가 정확함. 접어 두는 부품(내부 케이블 등)은 이름까지 같을 때만 저장된 대로
+  if (w.key === 'etc' && ((w.cat || '기타') === '기타' || (k.tier === 3 && r.desc && w.name !== r.desc))) return out;
   // 디스크 이름은 엑셀과 용량·종류가 같게 읽힐 때만 (이름에 용량이 없거나 잘못 저장된 값이 퍼지지 않게)
   const name = w.key === 'disks' && !(r.desc && lvDisk(w.name) === lvDisk(r.desc)) ? r.desc : w.name || out.desc;
   return { on: true, tier: 1, key: w.key, cat: w.key === 'etc' ? w.cat || (k.key === 'etc' && k.cat) || '기타' : '', desc: name, flag: '', known: true };

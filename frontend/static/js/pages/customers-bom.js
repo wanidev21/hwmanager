@@ -13,6 +13,7 @@ const SB_HEADER = [
 ];
 // 설명 → 부품 종류 [key, 구분(기타 부품만), 패턴]. 앞의 것부터 — 'Riser Slot'의 x8·'RAID … 케이블'처럼 겹치는 말은 좁은 것 먼저
 const SB_GUESS = [
+  ['etc', '더미', /\bdummy\b/i],   // 'Memory Dummy'·'CPU Dummy'가 메모리·CPU로 잡히지 않게
   ['etc', 'Riser', /\briser\b/i], ['etc', 'Heatsink', /heat\s*sink/i], ['etc', 'Chassis', /\bchassis\b/i],
   ['etc', 'Backplane', /back\s*plane/i], ['etc', 'SSD Tray', /\b(tray|blank|filler)\b/i], ['etc', 'OCP Cable kit', /\bocp\b.*\bcable/i],
   ['power_cable', '', /(power|line|jumper)\s*(cord|cable)|\bc1[39]\b.*\bc(14|20)\b|전원\s*케이블/i],

@@ -51,14 +51,24 @@ const ssE = ceGrid({
   snap: () => ssRows.map(r => ({ ...r })),
   restore: s => { ssRows = ssEdit[ssId].rows = s; },
   render: () => ssRender(),
+  // 한 열만 붙이면 P/N과 설명의 짝이 어긋날 수 있음 (저장한 뒤에는 줄이 구분 순서로 바뀌어 있음)
+  pasted: s => {
+    const k = s.c0 === s.c1 && s.i1 - s.i0 > 1 && SS_COLS[s.c0][0], other = { pn: 'desc', desc: 'pn' }[k];
+    if (other && ssRows.slice(s.i0, s.i1 + 1).some(r => r[other])) Toast.warn('P/N과 설명이 줄마다 맞는지 확인하세요 — 저장한 표는 구분 순서로 정렬되어 원본과 줄 순서가 다릅니다', 7000);
+  },
   table: (plain, html) => ssPasteTable(html.some(sbIsHead) ? html : plain),
 });
 // 머리글(파트·설명·수량)이 있는 부품 표: 이 서버의 스펙을 표의 내용으로 바꿈
 function ssPasteTable(rows) {
-  if (!rows.some(sbIsHead)) return false;
+  const lenovo = lvRows(rows);   // 레노버 부품 표는 쓸 부품을 고르는 창으로 (머리글 없이 복사해도)
+  if (!lenovo && !rows.some(sbIsHead)) {
+    if (lvTypeCol(rows) < 0) return false;
+    // Commodity Type이 설명 칸에 들어가면 구분이 대부분 '기타'가 되므로 막음
+    Toast.warn('레노버 엑셀은 열을 나누지 말고 표 전체를 복사해 붙여 넣거나, [레노버 엑셀 넣기]로 파일을 그대로 넣으세요', 7000);
+    return true;
+  }
   if (!ssAsset(ssId)) { Toast.error('다른 곳에서 삭제된 서버입니다'); return true; }
   if (ssLock(ssAsset(ssId))) { Toast.info(ssLock(ssAsset(ssId))); return true; }
-  const lenovo = lvRows(rows);   // 레노버 부품 표는 쓸 부품을 고르는 창으로
   if (lenovo) { if (lenovo.length) lvOpen([{ id: ssId, rows: lenovo }]); else Toast.warn('부품 줄을 찾지 못했습니다'); return true; }
   const { groups, skipped } = sbFromRows(rows, sbAutoMap(rows));
   if (!groups.length) { Toast.warn('부품 줄을 찾지 못했습니다'); return true; }

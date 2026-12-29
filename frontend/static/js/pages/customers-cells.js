@@ -99,6 +99,7 @@ function ceGrid(o) {
     }
     sel = null;
     redraw({ i0: i, c0: c, i1: near(i + h * ny - 1, o.rows()), c1: near(c + w * nx - 1, o.cols()) });
+    if (o.pasted) o.pasted({ i0: i, c0: c, i1: near(i + h * ny - 1, o.rows()), c1: near(c + w * nx - 1, o.cols()) });
     if (cut || miss) Toast.warn([cut && `줄 한도를 넘는 ${cut}줄`, miss && `맞는 칸이 없는 값 ${miss}개`].filter(Boolean).join(', ') + '는 넣지 않았습니다', 5000);
   }
   function onFocusin(e) {   // 커서가 고른 범위 밖으로 가면 선택을 풂 (붙여넣기가 예전 선택 자리로 가지 않게)

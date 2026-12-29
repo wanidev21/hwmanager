@@ -312,17 +312,17 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 /* 장비 표: 순번 + 머리 눌러 정렬 */
 .th-num, .td-num { width:34px; text-align:right; padding-left:12px !important; padding-right:8px !important; }
 /* 펌웨어 값이 채워지면 표가 넓어져 가로 스크롤이 생김 — 수정·삭제는 늘 오른쪽에 붙여 둔다 */
-/* 폰: BMC IP는 IP 아래 작은 글자로, OS·펌웨어 열은 상세에서 */
+/* 폰: 모델은 S/N 아래, BMC IP는 IP 아래 작은 글자로, OS·펌웨어 열은 상세에서 */
 #asset-table .as-bmc { display:none; }
 /* 담당자 열(PC): 서버에 적은 담당자는 그대로, 비어 있어 지역 담당자를 보여 주는 줄은 이름·번호 모두 흐리게 + '지역' */
-/* 기본 열(Hostname·S/N·IP·담당자)은 어느 고객사든 같은 순서·너비 — 고객사를 바꿔도 같은 자리에서 찾도록 (2026-12-18) */
+/* 기본 열(Hostname·모델·S/N·IP·담당자)은 어느 고객사든 같은 순서·너비 — 고객사를 바꿔도 같은 자리에서 찾도록 (2026-12-18) */
 @media (min-width:769px) {
   /* 너비 고정: 보조 열(OS 등)이 있어도 Hostname이 줄어 S/N·IP 자리가 밀리지 않게. 남는 폭은 맨 끝 빈 열이 가져감.
      넘치는 글자는 한 줄로 '…' (줄 높이를 일정하게, 전체는 마우스를 올리면 보임) */
   #asset-table { table-layout:fixed; }
   #asset-table th.th-num { width:44px; }
-  #asset-table th.as-c-host { width:200px; } #asset-table th.as-c-sn { width:110px; }
-  #asset-table th.as-c-ip { width:150px; } #asset-table th.as-c-ct { width:170px; } #asset-table th.as-c-opt { width:130px; }
+  #asset-table th.as-c-host { width:190px; } #asset-table th.as-c-md { width:120px; } #asset-table th.as-c-sn { width:110px; }
+  #asset-table th.as-c-ip { width:150px; } #asset-table th.as-c-ct { width:160px; } #asset-table th.as-c-opt { width:130px; }
   #asset-table td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #asset-table td .as-work { overflow:hidden; text-overflow:ellipsis; }
 }
@@ -338,6 +338,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
   #asset-table .as-wide { display:none !important; }
   #asset-table .as-bmc { display:block; }
   #asset-table td { overflow-wrap:anywhere; white-space:normal; }
+  #asset-table .as-sn .as-work { white-space:normal; }
   #asset-table .as-ip, #asset-table .as-sn { white-space:nowrap; }   /* IP·S/N은 중간에서 끊기면 읽기 어려움 */
 }
 .td-num { color:var(--text-hint); font-family:var(--font-mono); font-size:12px; }
@@ -453,6 +454,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
               <tr>
                 <th class="pc-only th-num">#</th>
                 <th class="th-sort as-c-host" onclick="sortAssets('hostname')">Hostname<i class="sort-ind" data-k="hostname"></i></th>
+                <th class="th-sort as-c-md" onclick="sortAssets('model')">모델<i class="sort-ind" data-k="model"></i></th>
                 <th class="th-sort as-c-sn" onclick="sortAssets('serial')">S/N<i class="sort-ind" data-k="serial"></i></th>
                 <th class="th-sort as-c-ip" onclick="sortAssets('ip_address')">IP<i class="sort-ind" data-k="ip_address"></i></th>
                 <th class="th-sort as-c-ct" onclick="sortAssets('contact')">담당자<i class="sort-ind" data-k="contact"></i></th>
@@ -1107,7 +1109,7 @@ function renderAssets() {
     el.textContent = el.dataset.k === assetSort.key ? (assetSort.dir > 0 ? '▲' : '▼') : '';
   });
   document.getElementById('asset-empty').style.display = assets.length ? 'none' : '';
-  // 기본 열(Hostname·S/N·IP·담당자)은 값이 없어도 늘 보임 — 고객사마다 열이 달라지면 매번 찾아야 함.
+  // 기본 열(Hostname·모델·S/N·IP·담당자)은 값이 없어도 늘 보임 — 고객사마다 열이 달라지면 매번 찾아야 함.
   // 보조 열(BMC IP·OS·펌웨어)만 값이 하나도 없으면 숨김 (설치 전 건에서 '-'만 늘어서지 않게)
   const show = k => assets.some(a => a[k]);
   const OPT = ['bmc_ip', 'os', 'bios_version', 'bmc_version', 'raid_version'];
@@ -1125,7 +1127,8 @@ function renderAssets() {
     return `<tr onclick="icTap('${a.id}')">
       <td class="pc-only td-num">${i + 1}</td>
       <td class="${FS.isKo(a.hostname) ? '' : 'mono-cell'}" style="font-weight:600;" title="${escHtml([a.hostname, a.work_name].filter(Boolean).join(' — '))}">${escHtml(a.hostname || '-')}${(() => { const w = a.work_name && a.work_name !== a.hostname ? escHtml(a.work_name) : '', b = icBadge(a) ? `<span class="ig-nb">${escHtml(icBadge(a))}</span>` : '', wb = [w, b].filter(Boolean).join(' · '), c = igContact(a), ct = c.own ? `<span class="as-ct-sub">${wb ? ' · ' : ''}담당 ${escHtml(c.name)}${c.phone ? ` <span class="as-nw">${escHtml(igTelText(c.phone))}</span>` : ''}</span>` : ''; return (wb || ct) ? `<span class="as-work${wb ? '' : ' as-ct-only'}">${wb}${ct}</span>` : ''; })()}</td>
-      <td class="mono-cell as-sn">${escHtml(a.serial || '-')}</td>
+      <td class="as-wide" title="${escHtml([a.model, a.machine_type && 'M/T ' + a.machine_type].filter(Boolean).join(' — '))}">${escHtml(a.model || '-')}</td>
+      <td class="mono-cell as-sn">${escHtml(a.serial || '-')}${a.model ? `<span class="as-work as-bmc">${escHtml(a.model)}</span>` : ''}</td>
       ${ipTd(a)}
       ${ctTd(a)}
       ${OPT.map(k => td(a, k)).join('')}

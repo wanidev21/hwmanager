@@ -6,8 +6,9 @@
 //   프로젝트 문서의 맵이고 늘 'groups.<id>.<칸>' 경로로 씀 → 다른 그룹을 동시에 고쳐도 서로 덮어쓰지 않음
 //   spec = 출고 당시 스펙(서버 1대 기준, assets.spec과 같은 모양). 서버는 assets.group_id로 연결
 const IG_FIELDS = ['name', 'batch', 'site', 'contact', 'phone', 'install_date', 'swap_place', 'memo'];
+const IG_DETAIL = ['name', 'batch', 'swap_place', 'memo'];   // 지역 상세 창의 칸 (지역·대수·담당자·설치 예정일은 프로젝트 창의 지역 표에서)
 let igFilter = '';       // 장비 목록에 보일 그룹 ('' = 전체, 'none' = 그룹 없음)
-let igEditId = null;     // 수정 중인 그룹 (null = 새 그룹)
+let igEditId = null;     // 수정 중인 그룹
 let igEditPid = null, igBase = null, igSnap = '';
 
 const igProject = () => allProjects.find(p => p.id === selectedProjectId);
@@ -31,11 +32,11 @@ function igRender() {
   const none = servers.filter(a => !igOf(a)).length;
   if (igFilter === 'none' ? (!none || !list.length) : !list.some(g => g.id === igFilter)) igFilter = '';
   const plan = list.reduce((s, g) => s + (g.count || 0), 0);
-  box.style.display = list.length ? '' : 'none';   // 지역을 쓰지 않는 프로젝트에는 보이지 않음 (추가는 '지역' 버튼)
+  box.style.display = list.length ? '' : 'none';   // 지역을 쓰지 않는 프로젝트에는 보이지 않음 (추가는 '프로젝트 수정')
   const row = (id, main, rest) => `<div class="ig-row${igFilter === id ? ' on' : ''}">
     <button type="button" class="ig-main" aria-pressed="${igFilter === id}" onclick="igPick('${id}')">${main}</button>${rest}</div>`;
   box.innerHTML = `<div class="ig-head"><b>지역 ${list.length}개</b>
-      <span class="ig-sum">${[plan && `계획 ${plan}대${p.quantity ? ` / 프로젝트 ${Number(p.quantity) || 0}대` : ''}`, igFilter ? '다시 누르면 전체 서버가 보입니다' : '누르면 그 지역의 서버만 보입니다'].filter(Boolean).join(' · ')}</span></div>` +
+      <span class="ig-sum">${[plan && `계획 ${plan}대${p.quantity && Number(p.quantity) !== plan ? ` / 프로젝트 ${Number(p.quantity) || 0}대` : ''}`, igFilter ? '다시 누르면 전체 서버가 보입니다' : '누르면 그 지역의 서버만 보입니다'].filter(Boolean).join(' · ')}</span></div>` +
     list.map(g => {
       const mine = servers.filter(a => a.group_id === g.id), n = mine.length, doneN = mine.filter(a => icState(a).done).length;
       const none = allAssets.filter(a => a.project_id === p.id && a.group_id === g.id && !Object.keys(spOf(a)).length).length;
@@ -102,25 +103,21 @@ function igFillSelect(sel, pid, value) {
 
 // ── 그룹 창 ── 하드웨어 구성 칸(#sp-form)은 장비 창과 하나를 옮겨 가며 같이 씀 (두 창은 동시에 열리지 않음)
 function igMountSpec(hostId) { document.getElementById(hostId).appendChild(document.getElementById('sp-form')); }
-function igOpen(id) {
+function igOpen(id, pid) {
   if (FS.pcOnly('지역 등록·수정')) return;
-  const p = igProject(), g = id ? (p.groups || {})[id] : null;
-  if (id && !g) { Toast.error('이미 삭제된 지역입니다'); return; }
-  igEditId = id || null; igEditPid = p.id;
-  document.getElementById('ig-title').textContent = id ? '지역 수정' : '지역 추가';
-  igBase = { count: (g && g.count) || 0 };
-  IG_FIELDS.forEach(f => { igBase[f] = (g && g[f]) || ''; document.getElementById('f-ig-' + f).value = igBase[f]; });
-  document.getElementById('f-ig-count').value = igBase.count || '';
-  const uniq = f => [...new Set(igList(p).map(x => x[f]).filter(Boolean))].map(v => `<option value="${FS.esc(v)}">`).join('');
-  document.getElementById('ig-batches').innerHTML = uniq('batch');
-  document.getElementById('ig-sites').innerHTML = uniq('site');
+  const p = allProjects.find(x => x.id === pid), g = p && (p.groups || {})[id];
+  if (!g) { Toast.error('이미 삭제된 지역입니다'); return; }
+  igEditId = id; igEditPid = p.id; igBase = {};
+  document.getElementById('ig-title').textContent = `${g.site || g.name || '지역'} — 스펙·상세`;
+  IG_DETAIL.forEach(f => { igBase[f] = g[f] || ''; document.getElementById('f-ig-' + f).value = igBase[f]; });
+  document.getElementById('ig-batches').innerHTML = [...new Set(igList(p).map(x => x.batch).filter(Boolean))].map(v => `<option value="${FS.esc(v)}">`).join('');
   document.getElementById('f-ig-name').closest('.form-group').style.display = igBase.name ? '' : 'none';   // 예전 그룹 이름이 있을 때만
   igMountSpec('ig-spec-host');
-  spFormLoad({ spec: (g && g.spec) || {} });
+  spFormLoad({ spec: g.spec || {} });
   document.getElementById('ig-modal').style.display = 'flex';
   igSnap = igVals();
 }
-const igVals = () => JSON.stringify([...IG_FIELDS, 'count'].map(f => document.getElementById('f-ig-' + f).value.trim()));
+const igVals = () => JSON.stringify(IG_DETAIL.map(f => document.getElementById('f-ig-' + f).value.trim()));
 async function igClose(saved) {   // saved: 저장한 뒤 닫기 — 묻지 않음
   if (saved !== true && (igVals() !== igSnap || spFormDirty()) && !await Dialog.confirm('입력한 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
   document.getElementById('ig-modal').style.display = 'none';
@@ -128,15 +125,13 @@ async function igClose(saved) {   // saved: 저장한 뒤 닫기 — 묻지 않�
 async function igSave() {
   if (FS.pcOnly('지역 저장')) return;
   const val = f => document.getElementById('f-ig-' + f).value.trim();
-  if (!val('name') && !val('site')) { Toast.error('지역을 입력하세요'); return; }
-  const cEl = document.getElementById('f-ig-count');
-  if (cEl.validity.badInput || (cEl.value.trim() && !spQty(cEl.value))) { cEl.focus(); Toast.error('계획 대수는 1 이상의 정수로 입력하세요'); return; }
   const qtyErr = spFormError();
   if (qtyErr) { Toast.error(qtyErr); return; }
   const pid = igEditPid, id = igEditId;
   const live = () => ((allProjects.find(p => p.id === pid) || {}).groups || {})[id];
-  const gone = () => { if (!id || live()) return false; Toast.error('다른 곳에서 삭제된 지역입니다'); igClose(true); return true; };
+  const gone = () => { if (live()) return false; Toast.error('다른 곳에서 삭제된 지역입니다'); igClose(true); return true; };
   if (gone()) return;
+  if (igBase.name && !val('name') && !live().site) { Toast.error('지역 이름이 없는 줄이라 예전 이름을 비울 수 없습니다'); return; }
   const specOf = () => spFormValue({ spec: (live() || {}).spec || {} });
   let hw = specOf();
   if (hw.conflicts.length) {
@@ -144,32 +139,21 @@ async function igSave() {
     if (FS.pcOnly('지역 저장') || gone()) return;
     hw = specOf();
   }
-  const now = { count: spQty(cEl.value) || 0 };
-  IG_FIELDS.forEach(f => { now[f] = val(f); });
-  const gid = id || igNewId(), patch = {};
-  if (id) {   // 바꾼 칸만
-    Object.keys(now).forEach(k => { if (now[k] !== igBase[k]) patch[`groups.${gid}.${k}`] = now[k]; });
-    Object.entries(hw.patch).forEach(([k, v]) => { if (k.startsWith('spec.')) patch[`groups.${gid}.${k}`] = v; });
-  } else patch[`groups.${gid}`] = { ...now, spec: hw.spec, order: Date.now() };
-  // 지금의 지역에 바꾼 칸만 얹음 (창을 연 사이 다른 곳에서 바꾼 대수 등을 예전 값으로 되돌리지 않게)
-  const pj = allProjects.find(p => p.id === pid), ch = id ? Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== igBase[k])) : now;
-  const merged = { ...((pj && (pj.groups || {})[gid]) || { order: Date.now() }), ...ch, spec: hw.spec };
-  const roll = pj ? igRollupPatch(pj, { ...(pj.groups || {}), [gid]: merged }) : {};
-  Object.assign(patch, roll);
+  const patch = {}, ch = {};   // 바꾼 칸만
+  IG_DETAIL.forEach(f => { if (val(f) !== igBase[f]) { ch[f] = val(f); patch[`groups.${id}.${f}`] = ch[f]; } });
+  Object.entries(hw.patch).forEach(([k, v]) => { if (k.startsWith('spec.')) patch[`groups.${id}.${k}`] = v; });
   igClose(true);
   if (!Object.keys(patch).length) return;
-  const was = { ...((pj && pj.groups) || {}) };
+  const p = allProjects.find(x => x.id === pid), g = { ...live(), ...ch, spec: hw.spec };
   FS.updateNow('projects', pid, patch);
-  FS.audit('수정', '프로젝트', pid, (allProjects.find(p => p.id === pid) || {}).name, `지역 ${id ? '수정' : '추가'}: ${igLabel(now)}`);
+  FS.audit('수정', '프로젝트', pid, p.name, `지역 수정: ${igLabel(g)}`);
   Toast.success('저장했습니다');
-  const p = allProjects.find(x => x.id === pid);
-  if (p) { p.groups = { ...(p.groups || {}), [gid]: merged }; Object.assign(p, roll); await Promise.race([ijSync(pid, was), new Promise(r => setTimeout(r, 3000))]); }   // 신호가 약하면 등록은 뒤에서 계속
-  if (id && Object.keys(patch).some(k => k.includes('.spec'))) await igOfferSpec([id]);
+  p.groups = { ...p.groups, [id]: g };
+  if (Object.keys(patch).some(k => k.includes('.spec'))) await igOfferSpec([id], pid);
 }
 // 그룹 스펙이 바뀌었을 때 이미 등록된 서버에도 넣을지 물음. 스펙에 있는 종류만 바꾸고,
 // 설치를 완료한 서버는 컨사인먼트까지 반영된 실제 구성이라 건드리지 않음
-async function igOfferSpec(ids) {
-  const pid = selectedProjectId;
+async function igOfferSpec(ids, pid) {
   const plan = () => {
     const gs = (allProjects.find(p => p.id === pid) || {}).groups || {};
     return ids.filter(id => gs[id]).flatMap(id => {
@@ -249,6 +233,13 @@ function igContact(a) {
   return { name: (g && g.contact) || '', phone: (g && g.phone) || '', own: false };
 }
 // 전화번호 표시: 숫자만 저장된 예전 값도 하이픈 붙여 보여 줌(저장값은 그대로)
+// 프로젝트 목록의 담당자: 지역에 적은 사람들 (같은 사람은 한 번). 없으면 빈 칸
+function igContacts(p) {
+  const list = [...new Map(igList(p).filter(g => g.contact || g.phone).map(g => [g.contact ? g.contact.replace(/\s+/g, '') : igTelHref(g.phone), g])).values()];
+  const name = g => g.contact || igTelText(g.phone);
+  return { text: list.length ? name(list[0]) + (list.length > 1 ? ` 외 ${list.length - 1}명` : '') : '',
+    all: list.map(g => [g.site, g.contact, igTelText(g.phone)].filter(Boolean).join(' ')).join('\n') };
+}
 const igTelText = v => (typeof imeTel === 'function' ? imeTel(String(v || '')) : String(v || ''));
 const igTelHref = v => String(v || '').replace(/[^0-9+]/g, '');
 const igContactLabel = c => c.own ? '담당자' : '지역 담당';

@@ -1037,10 +1037,10 @@
         meta: join([cust(a.customer_id) + (a.project_id ? ' › ' + proj(a.project_id) : ''), a.ip_address, a.serial, a.model]),
       }), 8);
       add('고객사', gsData.customers, c => ({
-        score: score(c.name, c.contact),
+        score: score(c.name),
         page: 'customers', filter: { customerId: c.id },
         title: c.name || '(이름 없음)',
-        meta: join([c.contact, `프로젝트 ${gsData.projects.filter(p => p.customer_id === c.id).length}`, `장비 ${gsData.assets.filter(a => a.customer_id === c.id).length}대`]),
+        meta: join([`프로젝트 ${gsData.projects.filter(p => p.customer_id === c.id).length}`, `장비 ${gsData.assets.filter(a => a.customer_id === c.id).length}대`]),
       }));
       add('프로젝트', gsData.projects, p => ({
         score: score(p.name, p.pjt),   // PJT로도

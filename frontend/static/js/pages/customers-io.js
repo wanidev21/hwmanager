@@ -21,8 +21,8 @@ function exportAssetsXlsx() {
               ...SP_FLAT.map(([k]) => hw[k]), a.bios_version, a.bmc_version, a.raid_version, a.driver_version,
               ymd(a.install_date), ymd(p.warranty_expire), a.vendor_case_no, a.memo].map(v => v ?? '');
     })];
-  const custRows = [['고객사', '담당자', '연락처', '이메일', '주소', '프로젝트 수', '장비 수', '메모'],
-    ...allCustomers.map(c => [c.name, c.contact, c.phone, c.email, c.address,
+  const custRows = [['고객사', '주소', '프로젝트 수', '장비 수', '메모'],
+    ...allCustomers.map(c => [c.name, c.address,
       allProjects.filter(p => p.customer_id === c.id).length, allAssets.filter(a => a.customer_id === c.id).length, c.memo].map(v => v ?? ''))];
   FS.exportXlsx(`HW장비목록_${FS.localDate()}`, [{ name: '장비', rows: assetRows }, { name: '고객사', rows: custRows }]);
 }

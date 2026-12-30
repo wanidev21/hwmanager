@@ -1,7 +1,7 @@
 // 장비·고객사 — 지역 표 (설치 그룹 = 지역 단위: 지역·대수·담당자를 한 표에서 추가·빼기·수정. 업무명은 서버마다 적음)
 // 선언만 하는 파일 (CLAUDE.md §7.1). 접두어 gt. 그룹 데이터 모양은 customers-groups.js
 //
-// 같은 표를 세 곳에서 씀: 고객사 등록(첫 프로젝트) · 프로젝트 추가 · 등록된 프로젝트의 '그룹 나누기' 창. 한 번에 한 곳에만 그림
+// 프로젝트 창(추가·수정) 안에 그림. 저장은 프로젝트의 다른 칸과 함께 saveProject가 한 번에
 const GT_COLS = [['site', '지역', 150], ['count', '대수', 64], ['contact', '현장 담당자', 130], ['phone', '현장 연락처', 120], ['install_date', '설치 예정일', 136]];
 let gtRows = [];    // [{ id, isNew, base, site, name, count, …, removed, move }]  move = 뺀 그룹의 서버를 옮길 그룹 id ('' = 그룹 없음)
 let gtHost = '';    // 표를 그린 자리
@@ -19,7 +19,7 @@ function gtStart(host, pid) {
   if (gtHost && gtHost !== host) document.getElementById(gtHost).innerHTML = '';
   gtHost = host; gtPid = pid || null;
   const p = pid && allProjects.find(x => x.id === pid);
-  gtRows = igList(p).map(g => { const r = { id: g.id, batch: g.batch || '', name: g.name || '' };   // name: 예전 그룹 이름(표에서는 고치지 않음, 같은 지역 구분용)
+  gtRows = igList(p).map(g => { const r = { id: g.id, batch: g.batch || '', name: g.name || '', specN: igSpecRows(g) };   // name: 예전 그룹 이름(표에서는 고치지 않음, 같은 지역 구분용)
    GT_COLS.forEach(([f]) => { r[f] = String(g[f] || ''); }); return { ...r, base: { ...r } }; });
   if (!gtRows.length) gtRows.push(gtNew());
   gtRender();
@@ -33,13 +33,13 @@ function gtRender(focus) {
     const n = gtServers(r).length;
     if (r.removed) {
       const opts = gtRows.filter(x => x !== r && !x.removed && !gtBlank(x)).map(x => `<option value="${x.id}"${r.move === x.id ? ' selected' : ''}>${FS.esc(gtLabel(x))}(으)로 옮김</option>`).join('');
-      return `<tr class="gt-off"><td colspan="${GT_COLS.length + (edit ? 1 : 0)}"><s>${FS.esc(gtLabel(r))}</s> 저장하면 빠집니다${r.hasSpec ? ' · 넣어 둔 스펙도 지워집니다' : ''}${
-        n ? ` · 서버 ${n}대는 <select class="form-select" aria-label="서버 옮길 곳" onchange="gtRows[${i}].move=this.value"><option value="">지우지 않고 지역 없음으로</option>${opts}</select>` : ''}</td>
+      return `<tr class="gt-off"><td colspan="${GT_COLS.length + (edit ? 1 : 0)}"><s>${FS.esc(gtLabel(r))}</s> — 저장하면 빠집니다${r.specN ? ' · 넣어 둔 스펙도 지워집니다' : ''}${
+        n ? ` · 서버 ${n}대는 <select class="form-select" aria-label="서버 옮길 곳" onchange="gtRows[${i}].move=this.value"><option value="">지우지 않고 '지역 없음'으로 옮김</option>${opts}</select>` : ''}</td>
         <td><button type="button" class="btn btn-ghost btn-sm" onclick="gtUndo(${i})">되돌리기</button></td></tr>`;
     }
     const over = n - (gtQty(r.count) || Infinity);
     return `<tr>${GT_COLS.map(([f, l]) => `<td><input class="form-input" type="${f === 'install_date' ? 'date' : 'text'}"${f === 'count' ? ' inputmode="numeric" placeholder="미정"' : ''}${f === 'site' ? ' autocomplete="off"' : ''}${{ site: ' data-ime="ko"', contact: ' data-ime="ko"', phone: ' data-ime="tel" inputmode="tel"' }[f] || ''} data-gt="${i}-${f}" value="${FS.esc(r[f])}" aria-label="${i + 1}번째 줄 ${l}" oninput="gtSet(${i},'${f}',this.value)" onkeydown="gtKey(event,${i})"></td>`).join('')}${
-      edit ? `<td class="gt-n">${r.isNew ? '<span class="text-hint">저장 후 입력</span>' : `${n}대${over > 0 ? `<div class="sb-flag">${over}대 초과</div>` : ''}<button type="button" class="btn btn-sm" onclick="gtSpec(${i})">${r.specN ? '스펙 보기' : '스펙 넣기'}</button>`}</td>` : ''}
+      edit ? `<td class="gt-n">${r.isNew ? '<span class="text-hint">저장 후 입력</span>' : `${n}대${over > 0 ? `<div class="sb-flag">${over}대 초과</div>` : ''}<button type="button" class="btn btn-sm" onclick="gtSpec(${i})">스펙·상세</button>`}</td>` : ''}
       <td><button type="button" class="btn btn-ghost btn-sm" onclick="gtRemove(${i})" aria-label="${i + 1}번째 줄 빼기">빼기</button></td></tr>`;
   }).join('');
   document.getElementById(gtHost).innerHTML = `<div class="gt-wrap"><table class="gt-table"><thead><tr>${GT_COLS.map(([, l, w]) => `<th style="min-width:${w}px">${l}</th>`).join('')}${edit ? '<th style="min-width:110px">서버 · 스펙</th>' : ''}<th></th></tr></thead><tbody>${body}</tbody></table></div>
@@ -94,32 +94,14 @@ function gtMap(rows) {
   }));
 }
 
-// ── 등록된 프로젝트의 '지역' 창 ──
-function gtOpen() {
-  if (FS.pcOnly('지역 수정')) return;
-  const p = igProject();
-  if (!p) return;
-  document.getElementById('gt-modal').style.display = 'flex';
-  gtStart('gt-host', p.id);
-  gtRows.forEach(r => { const g = (p.groups || {})[r.id]; r.specN = g ? igSpecRows(g) : 0; r.hasSpec = r.specN > 0; });
-  gtRender();
+async function gtSpec(i) {   // 지역 하나의 스펙·상세 — 고친 것이 있으면 물어보고 프로젝트 창을 먼저 저장한 뒤 엶
+  const id = gtRows[i].id, pid = gtPid, out = gtRows.filter(r => r.removed).length;
+  if (projDirty() && !await Dialog.confirm(`고친 내용을 저장하고 이 지역의 스펙·상세를 열까요?${out ? `\n\n빼기로 한 지역 ${out}개도 빠집니다.` : ''}`, out > 0)) return;
+  if (gtPid !== pid) return;
+  if (await saveProject()) igOpen(id, pid);
 }
-async function gtClose() {
-  if (gtDirty() && !await Dialog.confirm('저장하지 않은 변경이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
-  document.getElementById('gt-modal').style.display = 'none';
-  gtEnd();
-}
-async function gtSpec(i) {   // 그룹 하나의 스펙·상세 — 고친 것이 있으면 물어보고 표를 먼저 저장한 뒤 엶
-  const id = gtRows[i].id, host = gtHost, out = gtRows.filter(r => r.removed).length;
-  if (gtDirty() && !await Dialog.confirm(`지역에서 고친 내용을 저장하고 스펙을 열까요?${out ? `\n\n빼기로 한 지역 ${out}개도 빠집니다.` : ''}`, out > 0)) return;
-  if (host !== gtHost) return;
-  if (gtSave()) igOpen(id);
-}
-function gtSave() {
-  if (FS.pcOnly('지역 저장')) return false;
-  const pid = gtPid, p = allProjects.find(x => x.id === pid), rows = gtCheck();
-  if (!rows) return false;
-  if (!p) { Toast.error('다른 곳에서 삭제된 프로젝트입니다'); return false; }
+// 등록된 프로젝트에서 바꾼 지역만: { patch: 쓸 칸, groups: 저장 뒤의 지역, moves: 옮길 서버, log, gone } — 쓰기는 saveProject가 한 번에
+function gtPatch(p, rows) {
   const live = p.groups || {}, patch = {}, del = firebase.firestore.FieldValue.delete(), log = [], moves = [];
   let gone = 0;
   const local = { ...live };
@@ -138,17 +120,5 @@ function gtSave() {
     patch['groups.' + r.id] = del; delete local[r.id];
     log.push(`뺌 ${igLabel(live[r.id])}`);
   });
-  document.getElementById('gt-modal').style.display = 'none';
-  gtEnd();
-  if (gone) Toast.warn(`그사이 다른 곳에서 뺀 지역 ${gone}개의 수정은 저장하지 않았습니다`);
-  Object.assign(patch, igRollupPatch(p, local));   // 프로젝트 대수·설치일도 함께
-  if (!Object.keys(patch).length) return true;
-  FS.updateNow('projects', pid, patch);
-  ['quantity', 'install_date'].forEach(k => { if (k in patch) p[k] = patch[k]; });
-  p.groups = local; ijSync(pid, live);   // 이어서 여는 창이 바로 볼 수 있게 (구독이 곧 덮어씀)
-  moves.forEach(([id, to]) => FS.updateNow('assets', id, { group_id: to }));
-  FS.audit('수정', '프로젝트', pid, p.name, `지역: ${log.join(', ')}${moves.length ? ` · 서버 ${moves.length}대 옮김` : ''}`);
-  Toast.success('저장했습니다');
-  renderAssets();
-  return true;
+  return { patch, groups: local, moves, log, gone };
 }

@@ -19,8 +19,11 @@
 .asset-hit-meta { font-size:11px; color:var(--text-hint); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hit-group { padding:6px 14px; font-size:11px; font-weight:600; color:var(--text-hint); background:var(--bg); border-bottom:1px solid var(--border); }
 /* 고객사 담당자 연락처 */
-.cust-contact { display:flex; flex-wrap:wrap; gap:6px 14px; padding:10px 14px; border-bottom:1px solid var(--border); font-size:12px; color:var(--text-sub); }
-.cust-contact a { color:var(--primary-text); text-decoration:none; font-weight:500; }
+.cust-info { display:flex; flex-wrap:wrap; gap:6px 14px; padding:10px 14px; border-bottom:1px solid var(--border); font-size:var(--fs-sm); color:var(--text-sub); }
+.cust-info span:not(.ci-memo) { display:inline-flex; align-items:center; gap:4px; }
+.pj-title { font-weight:500; min-width:140px; }
+@media (max-width:768px) { .pj-title { min-width:0; } #proj-tbody td { height:44px; padding-left:8px; padding-right:8px; } #proj-panel th { padding-left:8px; padding-right:8px; } #proj-tbody .pj-pjt { max-width:130px; } }
+.cust-info .ci-memo { flex-basis:100%; white-space:pre-line; overflow-wrap:anywhere; }
 /* 장비 상세 (읽기 전용) */
 .av-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px 16px; }
 .av-item { min-width:0; }
@@ -210,6 +213,7 @@
 .gt-n .btn { margin-left:8px; }
 .gt-n .sb-flag { display:inline; margin-left:6px; }
 .gt-off td { background:var(--surface-2); font-size:var(--fs-base); padding:8px; }
+.gt-off s { color:var(--text-hint); text-decoration-color:var(--danger); }
 .gt-off .form-select { display:inline-block; width:auto; }
 .gt-foot { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .gt-sum { margin-left:auto; font-size:var(--fs-sm); color:var(--text-sub); }
@@ -413,13 +417,13 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
           </div>
           <button class="btn btn-primary btn-sm pc-only" onclick="openProjModal()">+ 프로젝트 추가</button>
         </div>
-        <div id="cust-contact" class="cust-contact" style="display:none;"></div>
+        <div id="cust-info" class="cust-info" style="display:none;"></div>
         <div class="table-wrap">
           <table class="table table-clickable">
             <thead>
               <tr>
-                <th>제목 · PJT</th><th>벤더</th><th>장비유형</th>
-                <th class="num">등록장비</th><th>설치일</th><th>워런티만료</th><th>상태</th>
+                <th>제목 · PJT</th><th>담당자</th><th class="pc-only">벤더</th><th class="pc-only">장비유형</th>
+                <th class="num">등록장비</th><th class="pc-only">설치일</th><th>워런티 만료</th>
                 <th class="pc-only" style="width:90px;"></th>
               </tr>
             </thead>
@@ -443,7 +447,7 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
             <span id="bc-asset-count" class="bc-count"></span>
           </div>
           <div class="flex gap-1" style="flex-wrap:wrap;">
-            <button class="btn btn-sm pc-only" onclick="gtOpen()">지역</button>
+            <button class="btn btn-sm pc-only" onclick="openProjModal(selectedProjectId)">프로젝트 수정</button>
             <button class="btn btn-sm pc-only" onclick="grOpen()">서버 표</button>
             <button class="btn btn-sm pc-only" onclick="ssOpen()">스펙 표</button>
           </div>
@@ -487,25 +491,9 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
     </div>
     <div class="modal-body">
       <input type="hidden" id="f-cust-id">
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">고객사명 *</label><input type="text" class="form-input" id="f-cust-name" data-ime="ko" placeholder="(주)예시회사"></div>
-        <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-input" id="f-cust-contact" data-ime="ko" placeholder="홍길동"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label class="form-label">연락처</label><input type="text" class="form-input" id="f-cust-phone" data-ime="tel" inputmode="tel" placeholder="010-0000-0000"></div>
-        <div class="form-group"><label class="form-label">이메일</label><input type="email" class="form-input" id="f-cust-email" data-ime="en" inputmode="email" placeholder="contact@company.com"></div>
-      </div>
-      <div class="form-group"><label class="form-label">주소</label><input type="text" class="form-input" id="f-cust-address" data-ime="ko"></div>
-      <div class="form-group"><label class="form-label">메모</label><textarea class="form-textarea" id="f-cust-memo" rows="2"></textarea></div>
-      <div id="cust-first">
-        <div class="as-sec">프로젝트 <span class="as-sec-hint">선택</span></div>
-        <div class="form-row">
-          <div class="form-group"><label class="form-label" for="f-cust-proj">제목</label><input type="text" class="form-input" id="f-cust-proj" data-ime="ko" placeholder="예: 2027년 서버 설치"></div>
-          <div class="form-group"><label class="form-label" for="f-cust-pjt">PJT <span class="wp-sub">선택 · 참고용</span></label><input type="text" class="form-input" id="f-cust-pjt"></div>
-        </div>
-        <div class="as-sec">지역 <span class="as-sec-hint">선택 — 지역마다 한 줄</span></div>
-        <div id="gt-host-cust"></div>
-      </div>
+      <div class="form-group"><label class="form-label" for="f-cust-name">고객사명 *</label><input type="text" class="form-input" id="f-cust-name" data-ime="ko" placeholder="(주)예시회사"></div>
+      <div class="form-group"><label class="form-label" for="f-cust-address">주소</label><input type="text" class="form-input" id="f-cust-address" data-ime="ko"></div>
+      <div class="form-group"><label class="form-label" for="f-cust-memo">메모</label><textarea class="form-textarea" id="f-cust-memo" rows="3" placeholder="출입 절차, 반입 규칙 등 어느 프로젝트에나 해당하는 내용"></textarea></div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeCustModal()">취소</button>
@@ -534,11 +522,11 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
         </div>
       </div>
       <div id="proj-groups">
-        <div class="as-sec">지역 <span class="as-sec-hint">선택 — 지역마다 한 줄. 대수·설치 예정일을 적으면 프로젝트 대수·설치일은 자동으로 채워집니다</span></div>
+        <div class="as-sec">지역 <span class="as-sec-hint">선택 — 지역마다 한 줄, 대수를 모르면 비워 두세요. 담당자는 프로젝트 목록에도 보입니다</span></div>
         <div id="gt-host-proj"></div>
       </div>
       <details class="pj-more" id="proj-more">
-        <summary>추가 정보 <span class="as-sec-hint">벤더 · 장비유형 · 워런티 · 메모 — 나중에 수정해도 됩니다</span></summary>
+        <summary>추가 정보 <span class="as-sec-hint">벤더 · 장비유형 · 워런티 · 메모</span></summary>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">벤더</label>
@@ -558,11 +546,11 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
         </div>
       </div>
       <div class="form-row" id="proj-qd">
-        <div class="form-group">
+        <div class="form-group" id="proj-qd-quantity">
           <label class="form-label">대수</label>
           <input type="number" class="form-input" id="f-proj-quantity" min="1" placeholder="1">
         </div>
-        <div class="form-group">
+        <div class="form-group" id="proj-qd-install_date">
           <label class="form-label">설치일</label>
           <input type="date" class="form-input" id="f-proj-install-date">
         </div>
@@ -685,33 +673,17 @@ html[data-theme="dark"] .cust-item.active .cust-item-name, html[data-theme="dark
 </div>
 
 
-<!-- 지역 -->
-<div class="modal-overlay" id="gt-modal" data-close="gtClose" style="display:none;" onclick="if(event.target===this)gtClose()">
-  <div class="modal" style="max-width:1040px;">
-    <div class="modal-header"><h3>지역</h3><button class="modal-close" onclick="gtClose()" aria-label="닫기">×</button></div>
-    <div class="modal-body"><div class="sb-note" style="margin-top:0;">지역마다 한 줄입니다. 업무명은 서버를 넣을 때('서버 표') 서버마다 적습니다. 대수를 모르면 비워 두세요.</div><div id="gt-host"></div></div>
-    <div class="modal-footer"><button class="btn" onclick="gtClose()">취소</button><button class="btn btn-primary" onclick="gtSave()">저장</button></div>
-  </div>
-</div>
-
 <!-- 설치 그룹 -->
 <div class="modal-overlay" id="ig-modal" data-close="igClose" style="display:none;" onclick="if(event.target===this)igClose()">
   <div class="modal" style="max-width:900px;">
-    <div class="modal-header"><h3 id="ig-title">지역 추가</h3><button class="modal-close" onclick="igClose()" aria-label="닫기">×</button></div>
+    <div class="modal-header"><h3 id="ig-title">지역 상세</h3><button class="modal-close" onclick="igClose()" aria-label="닫기">×</button></div>
     <div class="modal-body">
       <div class="form-group"><label class="form-label" for="f-ig-name">예전 이름</label><input type="text" class="form-input" id="f-ig-name"></div>
-      <div class="form-row col-3">
+      <div class="form-row">
         <div class="form-group"><label class="form-label" for="f-ig-batch">차수</label><input type="text" class="form-input" id="f-ig-batch" list="ig-batches" placeholder="1차" autocomplete="off"><datalist id="ig-batches"></datalist></div>
-        <div class="form-group"><label class="form-label" for="f-ig-site">지역·지점</label><input type="text" class="form-input" id="f-ig-site" data-ime="ko" list="ig-sites" autocomplete="off"><datalist id="ig-sites"></datalist></div>
-        <div class="form-group"><label class="form-label" for="f-ig-count">계획 대수</label><input type="number" class="form-input" id="f-ig-count" min="1" step="1"></div>
+        <div class="form-group"><label class="form-label" for="f-ig-swap_place">컨사인먼트 장착 장소 <span class="text-hint" style="font-weight:400;">(컨사인먼트가 있는 건만)</span></label>
+          <select class="form-select" id="f-ig-swap_place"><option value="">해당 없음·미정</option><option value="사무실">사무실 (장착 후 재포장)</option><option value="현장">현장</option></select></div>
       </div>
-      <div class="form-row col-3">
-        <div class="form-group"><label class="form-label" for="f-ig-contact">고객 담당자</label><input type="text" class="form-input" id="f-ig-contact" data-ime="ko"></div>
-        <div class="form-group"><label class="form-label" for="f-ig-phone">연락처</label><input type="text" class="form-input" id="f-ig-phone" data-ime="tel" inputmode="tel"></div>
-        <div class="form-group"><label class="form-label" for="f-ig-install_date">설치 예정일</label><input type="date" class="form-input" id="f-ig-install_date"></div>
-      </div>
-      <div class="form-group"><label class="form-label" for="f-ig-swap_place">컨사인먼트 장착 장소 <span class="text-hint" style="font-weight:400;">(컨사인먼트가 있는 건만)</span></label>
-        <select class="form-select" id="f-ig-swap_place"><option value="">해당 없음·미정</option><option value="사무실">사무실 (장착 후 재포장)</option><option value="현장">현장</option></select></div>
       <div class="form-group"><label class="form-label" for="f-ig-memo">메모</label><textarea class="form-textarea" id="f-ig-memo" rows="2" placeholder="특이사항, 제거한 부품 처리 등"></textarea></div>
       <div class="as-sec">출고 스펙 <span class="as-sec-hint">서버 1대 기준 수량</span>
         <button type="button" class="btn btn-sm" style="margin-left:auto;" onclick="sbOpen()">메일·엑셀 표로 채우기</button></div>
@@ -939,7 +911,7 @@ function renderCustomers() {
   const has = v => String(v ?? '').toLowerCase().includes(q);
   const projHit = new Set(q ? allProjects.filter(p => has(p.name) || has(p.pjt)).map(p => p.customer_id) : []);
   const data = allCustomers.filter(c =>
-    !q || has(c.name) || has(c.contact) || projHit.has(c.id)
+    !q || has(c.name) || projHit.has(c.id)
   );
   // 현장 조회용: Hostname · S/N · IP · 모델 · 위치로 장비 바로 찾기
   const hits = q ? allAssets.filter(a =>
@@ -1016,27 +988,22 @@ function showPanel(panel) {
 function renderProjects() {
   const c = allCustomers.find(x => x.id === selectedCustomerId);
   document.getElementById('bc-cust-name').textContent = c?.name || '';
-  // 담당자 연락처: 현장에서 한 번 터치로 전화·메일
-  const contact = document.getElementById('cust-contact');
-  const parts = [];
-  if (c?.contact) parts.push(`<span>${FS.icon('user', 14)} ${FS.esc(c.contact)}</span>`);
-  if (c?.phone)   parts.push(`<a href="tel:${FS.esc(String(c.phone).replace(/[^0-9+]/g, ''))}">${FS.icon('phone', 14)} ${FS.esc(c.phone)}</a>`);
-  if (c?.email)   parts.push(`<a href="mailto:${FS.esc(c.email)}">${FS.icon('mail', 14)} ${FS.esc(c.email)}</a>`);
-  if (c?.address) parts.push(`<span>${FS.icon('pin', 14)} ${FS.esc(c.address)}</span>`);
-  contact.innerHTML = parts.join('');
-  contact.style.display = parts.length ? '' : 'none';
+  // 담당자는 프로젝트(지역)마다 달라 고객사에는 두지 않음 — 주소·메모만
+  const info = document.getElementById('cust-info');
+  info.innerHTML = (c?.address ? `<span>${FS.icon('pin', 14)} ${FS.esc(c.address)}</span>` : '') + (c?.memo ? `<span class="ci-memo">${FS.esc(c.memo)}</span>` : '');
+  info.style.display = info.innerHTML ? '' : 'none';
 
   const projs = allProjects.filter(p => p.customer_id === selectedCustomerId);
   document.getElementById('proj-empty').style.display = projs.length ? 'none' : '';
   document.getElementById('proj-tbody').innerHTML = projs.map(p => {
     return `<tr onclick="selectProject('${p.id}')">
-      <td style="font-weight:500;">${escHtml(p.name || '')}${p.pjt ? `<span class="pj-pjt" title="${FS.esc(p.pjt)}">${FS.esc(p.pjt)}</span>` : ''}</td>
-      <td class="nw">${escHtml(p.vendor || '-')}</td>
-      <td class="nw">${escHtml(p.device_type || '-')}</td>
+      <td class="pj-title">${escHtml(p.name || '')}${p.pjt ? `<span class="pj-pjt" title="${FS.esc(p.pjt)}">${FS.esc(p.pjt)}</span>` : ''}</td>
+      ${(ct => `<td class="nw" title="${FS.esc(ct.all)}">${FS.esc(ct.text)}</td>`)(igContacts(p))}
+      <td class="nw pc-only">${escHtml(p.vendor || '-')}</td>
+      <td class="nw pc-only">${escHtml(p.device_type || '-')}</td>
       <td class="num">${allAssets.filter(a => a.project_id === p.id).length}대</td>
-      <td class="nw">${FS.formatDate(p.install_date) || '-'}</td>
-      <td class="nw">${p.warranty_expire ? FS.formatDate(p.warranty_expire) : '-'}${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length ? ` <span class="wp-sub">연장 ${FS.warrantyPeriods(p).filter(x => x.type !== '기본').length}회</span>` : ''}</td>
-      <td>${warrantyBadge(p.warranty_expire)}</td>
+      <td class="nw pc-only">${FS.formatDate(p.install_date) || '-'}</td>
+      <td class="nw">${p.warranty_expire ? `${FS.formatDate(p.warranty_expire)}<div>${warrantyBadge(p.warranty_expire)}${(n => n ? ` <span class="wp-sub">연장 ${n}회</span>` : '')(FS.warrantyPeriods(p).filter(x => x.type !== '기본').length)}</div>` : '-'}</td>
       <td class="pc-only" onclick="event.stopPropagation()">
         <div class="flex gap-1">
           <button class="btn btn-ghost btn-sm" onclick="openProjModal('${p.id}')" aria-label="수정">${FS.icon('edit', 16)}</button>
@@ -1356,81 +1323,55 @@ function openCustModal(id) {
     const c = allCustomers.find(x => x.id === id);
     if (!c) { Toast.error('이미 삭제된 항목입니다'); return; }
     document.getElementById('f-cust-name').value    = c.name    || '';
-    document.getElementById('f-cust-contact').value = c.contact || '';
-    document.getElementById('f-cust-phone').value   = c.phone   || '';
-    document.getElementById('f-cust-email').value   = c.email   || '';
     document.getElementById('f-cust-address').value = c.address || '';
     document.getElementById('f-cust-memo').value    = c.memo    || '';
   } else {
-    ['f-cust-name','f-cust-contact','f-cust-phone','f-cust-email','f-cust-address','f-cust-memo']
-      .forEach(i => document.getElementById(i).value = '');
-    document.getElementById('f-cust-proj').value = '';
-    document.getElementById('f-cust-pjt').value = '';
-    gtStart('gt-host-cust');
+    CUST_FIELDS.forEach(f => document.getElementById('f-cust-' + f).value = '');
   }
-  document.getElementById('cust-first').style.display = id ? 'none' : '';
-  document.getElementById('cust-box').style.maxWidth = id ? '' : '860px';
   document.getElementById('cust-modal').style.display = 'flex';
-  custSnap = custVals();
+  custBase = custRead();
 }
 // 창을 연 때의 값 — 닫을 때 바뀐 것이 있으면 확인
-let custSnap = '', projSnap = '';
-const custVals = () => ['f-cust-name','f-cust-contact','f-cust-phone','f-cust-email','f-cust-address','f-cust-memo','f-cust-proj','f-cust-pjt'].map(i => document.getElementById(i).value).join('\u0001');
-const projVals = () => { wpSync(); return ['f-proj-name','f-proj-pjt','f-proj-vendor','f-proj-device-type','f-proj-quantity','f-proj-install-date','f-proj-memo'].map(i => document.getElementById(i).value).join('\u0001') + JSON.stringify(wpRows); };
-function custDirty() { return document.getElementById('cust-modal').style.display !== 'none' && (custVals() !== custSnap || (gtHost === 'gt-host-cust' && gtDirty())); }
-function projDirty() { return document.getElementById('proj-modal').style.display !== 'none' && (projVals() !== projSnap || (gtHost === 'gt-host-proj' && gtDirty())); }
+const CUST_FIELDS = ['name', 'address', 'memo'];
+let custBase = {}, projBase = {};
+const custRead = () => Object.fromEntries(CUST_FIELDS.map(f => [f, document.getElementById('f-cust-' + f).value]));
+const PROJ_FIELDS = { name: 'name', pjt: 'pjt', vendor: 'vendor', device_type: 'device-type', quantity: 'quantity', install_date: 'install-date', memo: 'memo' };
+const projRead = () => { wpSync(); return { ...Object.fromEntries(Object.entries(PROJ_FIELDS).map(([k, i]) => [k, document.getElementById('f-proj-' + i).value])), warranty: JSON.stringify(wpRows) }; };
+function custDirty() { return document.getElementById('cust-modal').style.display !== 'none' && JSON.stringify(custRead()) !== JSON.stringify(custBase); }
+function projDirty() { return document.getElementById('proj-modal').style.display !== 'none' && (JSON.stringify(projRead()) !== JSON.stringify(projBase) || gtDirty()); }
 async function closeCustModal(saved) {   // saved: 저장한 뒤 닫기 — 묻지 않음
   if (!saved && custDirty() && !await Dialog.confirm('입력한 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
-  if (gtHost === 'gt-host-cust') gtEnd();
   document.getElementById('cust-modal').style.display = 'none';
 }
 
 async function saveCustomer() {
   if (FS.pcOnly('고객사 저장')) return;
-  const name = document.getElementById('f-cust-name').value.trim();
-  if (!name) { Toast.error('고객사명을 입력하세요'); return; }
-  const data = {
-    name,
-    contact: document.getElementById('f-cust-contact').value.trim(),
-    phone:   document.getElementById('f-cust-phone').value.trim(),
-    email:   document.getElementById('f-cust-email').value.trim(),
-    address: document.getElementById('f-cust-address').value.trim(),
-    memo:    document.getElementById('f-cust-memo').value.trim(),
-  };
-  const id = document.getElementById('f-cust-id').value;
-  // 새 고객사: 첫 프로젝트와 그룹까지 (그룹을 나눴으면 제목이 필요)
-  const projName = document.getElementById('f-cust-proj').value.trim(), groups = id ? [] : gtCheck();
-  if (!groups) return;
-  if (!id && groups.length && !projName) { Toast.error('지역을 넣을 프로젝트의 제목을 입력하세요'); document.getElementById('f-cust-proj').focus(); return; }
-  let opened = false;
+  const raw = custRead(), id = document.getElementById('f-cust-id').value;
+  const data = Object.fromEntries(CUST_FIELDS.map(f => [f, raw[f].trim()]));
+  if (!data.name) { Toast.error('고객사명을 입력하세요'); return; }
   // 서버 응답을 기다리지 않음 — 오프라인(전산실)에서도 창이 닫히고, 다시 눌러 중복 등록되지 않도록
   if (id) {
-    FS.updateNow('customers', id, data);
+    const c = allCustomers.find(x => x.id === id);
+    if (!c) { Toast.error('다른 곳에서 삭제된 고객사입니다'); return; }
+    const patch = Object.fromEntries(CUST_FIELDS.filter(f => raw[f] !== custBase[f]).map(f => [f, data[f]]));   // 바꾼 칸만
+    closeCustModal(true);
+    if (!Object.keys(patch).length) return;
+    FS.updateNow('customers', id, patch);
     FS.audit('수정', '고객사', id, data.name);
-    const idx = allCustomers.findIndex(x => x.id === id);
-    if (idx >= 0) allCustomers[idx] = { ...allCustomers[idx], ...data };
-  } else {
-    const newId = FS.addNow('customers', { ...data, ...FS.creator() });
-    FS.audit('등록', '고객사', newId, data.name);
-    if (!allCustomers.some(x => x.id === newId)) allCustomers.push({ id: newId, ...data });
-    allCustomers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    if (projName) {
-      const proj = { customer_id: newId, name: projName, pjt: document.getElementById('f-cust-pjt').value.trim(), vendor: '', device_type: '', quantity: 0, install_date: '', memo: '',
-        warranty_periods: [], warranty_expire: '', warranty_start: '', groups: gtMap(groups) };
-      Object.assign(proj, igRollup(proj.groups));   // 대수·설치일은 지역에서
-      const pid = FS.addNow('projects', { ...proj, ...FS.creator() });
-      FS.audit('등록', '프로젝트', pid, projName, name);
-      if (!allProjects.some(x => x.id === pid)) allProjects.push({ id: pid, ...proj });
-      ijSync(pid, {});
-      selectedCustomerId = newId; opened = true;
-      selectProject(pid);   // 바로 다음 단계(서버 표)로
-    }
+    Object.assign(c, patch);
+    renderCustomers();
+    if (selectedCustomerId) renderProjects();
+    Toast.success('수정되었습니다');
+    return;
   }
-  if (gtHost === 'gt-host-cust') gtEnd();
+  const newId = FS.addNow('customers', { ...data, ...FS.creator() });
+  FS.audit('등록', '고객사', newId, data.name);
+  if (!allCustomers.some(x => x.id === newId)) allCustomers.push({ id: newId, ...data });
+  allCustomers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   closeCustModal(true);
-  renderCustomers();
-  if (selectedCustomerId) renderProjects();
-  Toast.success(id ? '수정되었습니다' : opened ? "고객사와 프로젝트를 등록했습니다 — 이어서 '서버 표'에 서버를 넣으세요" : '고객사가 등록되었습니다', opened ? 5000 : undefined);
+  selectCustomer(newId);
+  openProjModal();   // 바로 다음 단계로 — 나중에 하려면 닫으면 됨
+  Toast.success('고객사를 등록했습니다 — 이어서 프로젝트를 추가하세요 (나중에 해도 됩니다)', 5000);
 }
 
 async function deleteCustomer(id) {
@@ -1500,19 +1441,19 @@ function openProjModal(id) {
   }
   if (!wpRows.length) wpRows = [{ type: '기본', start: '', end: '', memo: '' }];
   wpRender();
-  document.getElementById('proj-groups').style.display = id ? 'none' : '';
-  document.getElementById('proj-box').style.maxWidth = id ? '560px' : '860px';
-  // 대수·설치일은 지역에서 자동 — 지역이 없는 예전 프로젝트를 고칠 때만 직접 입력
-  const p = id && allProjects.find(x => x.id === id);
-  document.getElementById('proj-qd').style.display = id && !Object.keys(igRollup(p && p.groups)).length ? '' : 'none';
+  document.getElementById('proj-box').style.maxWidth = id ? '1000px' : '860px';   // 수정할 때는 지역 표에 서버·스펙 열이 더 있음
+  // 대수·설치일은 지역에서 자동 — 지역에 그 값이 없는 등록된 프로젝트만 직접 입력
+  const auto = igRollup((allProjects.find(x => x.id === id) || {}).groups);
+  ['quantity', 'install_date'].forEach(k => { document.getElementById('proj-qd-' + k).style.display = id && !(k in auto) ? '' : 'none'; });
+  document.getElementById('proj-qd').style.display = id && !(auto.quantity && auto.install_date) ? '' : 'none';
   document.getElementById('proj-more').open = !!id;   // 새로 만들 때는 접어 둠 (제목·지역만 적으면 됨)
-  if (!id) gtStart('gt-host-proj');
+  gtStart('gt-host-proj', id);
   document.getElementById('proj-modal').style.display = 'flex';
-  projSnap = projVals();
+  projBase = projRead();
 }
 async function closeProjModal(saved) {   // saved: 저장한 뒤 닫기 — 묻지 않음
   if (!saved && projDirty() && !await Dialog.confirm('입력한 내용이 있습니다.\n저장하지 않고 닫으시겠습니까?', true)) return;
-  if (gtHost === 'gt-host-proj') gtEnd();
+  gtEnd();
   document.getElementById('proj-modal').style.display = 'none';
 }
 
@@ -1579,65 +1520,74 @@ async function pjDupOk(cid, name) {
   const key = s => String(s || '').replace(/\s+/g, '').toLowerCase();
   const hit = allProjects.find(p => p.customer_id === cid && key(p.name) === key(name));
   if (!hit) return true;
-  return Dialog.confirm(`같은 제목의 프로젝트가 이미 있습니다: '${hit.name}'\n같은 프로젝트라면 그 프로젝트의 '지역'에서 지역을 추가하세요.\n\n그래도 새 프로젝트로 만들까요?`);
+  return Dialog.confirm(`같은 제목의 프로젝트가 이미 있습니다: '${hit.name}'\n같은 프로젝트라면 그 프로젝트를 수정해 지역을 추가하세요.\n\n그래도 새 프로젝트로 만들까요?`);
 }
 
+// 저장했으면(바꾼 것이 없어도) true. 등록된 프로젝트는 바꾼 칸과 바꾼 지역만 한 번에 씀
 async function saveProject() {
-  if (FS.pcOnly('프로젝트 저장')) return;
-  const name = document.getElementById('f-proj-name').value.trim();
-  if (!name) { Toast.error('제목을 입력하세요'); return; }
-  const data = {
-    customer_id:     selectedCustomerId,
-    name,
-    vendor:          document.getElementById('f-proj-vendor').value.trim(),
-    device_type:     document.getElementById('f-proj-device-type').value.trim(),
-    memo:            document.getElementById('f-proj-memo').value.trim(),
-    pjt:             document.getElementById('f-proj-pjt').value.trim(),
-  };
+  if (FS.pcOnly('프로젝트 저장')) return false;
+  const id = document.getElementById('f-proj-id').value, raw = projRead();
+  const changed = k => !id || raw[k] !== projBase[k];
+  if (!raw.name.trim()) { Toast.error('제목을 입력하세요'); document.getElementById('f-proj-name').focus(); return false; }
+  const data = {};
+  ['name', 'pjt', 'vendor', 'device_type', 'memo'].filter(changed).forEach(k => { data[k] = raw[k].trim(); });
+  if (changed('quantity')) data.quantity = Number(raw.quantity) || 0;   // 지역에 값이 있으면 아래에서 지역 값으로
+  if (changed('install_date')) data.install_date = raw.install_date;
   // 워런티: 기간 목록 + 호환용 최초 시작일·최종 만료일 (현황·개요 화면은 warranty_expire 기준)
-  wpSync();
-  if (wpRows.some(r => r.start && !r.end)) { Toast.error('워런티 종료일이 비어 있는 기간이 있습니다'); return; }
-  const periods = wpRows.filter(r => r.end).sort((a, b) => (a.start || a.end).localeCompare(b.start || b.end));
-  if (periods.some(r => r.start && r.start > r.end)) { Toast.error('워런티 시작일이 종료일보다 늦습니다'); return; }
-  // 이어지지 않는 기간(공백)·겹치는 기간은 실수일 수 있으니 확인
-  const issues = [];
-  for (let i = 1; i < periods.length; i++) {
-    const prev = periods[i - 1], cur = periods[i];
-    if (!cur.start) continue;
-    const next = wpAddDays(prev.end, 1);
-    if (cur.start > next) issues.push(`공백: ${FS.formatDate(next)} ~ ${FS.formatDate(wpAddDays(cur.start, -1))}`);
-    if (cur.start <= prev.end) issues.push(`겹침: ${FS.formatDate(cur.start)} ~ ${FS.formatDate(prev.end)}`);
+  if (changed('warranty')) {
+    if (wpRows.some(r => r.start && !r.end)) { Toast.error('워런티 종료일이 비어 있는 기간이 있습니다'); return false; }
+    const periods = wpRows.filter(r => r.end).sort((a, b) => (a.start || a.end).localeCompare(b.start || b.end));
+    if (periods.some(r => r.start && r.start > r.end)) { Toast.error('워런티 시작일이 종료일보다 늦습니다'); return false; }
+    // 이어지지 않는 기간(공백)·겹치는 기간은 실수일 수 있으니 확인
+    const issues = [];
+    for (let i = 1; i < periods.length; i++) {
+      const prev = periods[i - 1], cur = periods[i];
+      if (!cur.start) continue;
+      const next = wpAddDays(prev.end, 1);
+      if (cur.start > next) issues.push(`공백: ${FS.formatDate(next)} ~ ${FS.formatDate(wpAddDays(cur.start, -1))}`);
+      if (cur.start <= prev.end) issues.push(`겹침: ${FS.formatDate(cur.start)} ~ ${FS.formatDate(prev.end)}`);
+    }
+    if (issues.length && !await Dialog.confirm(`워런티 기간을 확인하세요.\n${issues.join('\n')}\n그대로 저장할까요?`)) return false;
+    data.warranty_periods = periods;
+    data.warranty_expire  = periods.length ? periods.map(r => r.end).sort().pop() : '';
+    data.warranty_start   = periods.find(r => r.start)?.start || '';
   }
-  if (issues.length && !await Dialog.confirm(`워런티 기간을 확인하세요.\n${issues.join('\n')}\n그대로 저장할까요?`)) return;
-  const groups = document.getElementById('f-proj-id').value ? [] : gtCheck();
-  if (!groups) return;
-  if (!document.getElementById('f-proj-id').value && (!await pjDupOk(data.customer_id, data.name) || FS.pcOnly('프로젝트 저장'))) return;   // 확인하는 사이 폭이 바뀐 경우
-  if (document.getElementById('proj-qd').style.display !== 'none') {   // 지역이 없는 예전 프로젝트만 직접 입력
-    data.quantity = Number(document.getElementById('f-proj-quantity').value) || 0;
-    data.install_date = document.getElementById('f-proj-install-date').value;
-  }
-  data.warranty_periods = periods;
-  data.warranty_expire  = periods.length ? periods.map(r => r.end).sort().pop() : '';
-  data.warranty_start   = periods.find(r => r.start)?.start || '';
-  const id = document.getElementById('f-proj-id').value;
+  const rows = gtCheck();
+  if (!rows) return false;
+  if (!id && !await pjDupOk(selectedCustomerId, data.name)) return false;
+  if (FS.pcOnly('프로젝트 저장')) return false;   // 확인하는 사이 폭이 바뀐 경우
   if (id) {
-    FS.updateNow('projects', id, data);
-    FS.audit('수정', '프로젝트', id, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
-    const idx = allProjects.findIndex(x => x.id === id);
-    if (idx >= 0) allProjects[idx] = { ...allProjects[idx], ...data };
+    const p = allProjects.find(x => x.id === id);
+    if (!p) { Toast.error('다른 곳에서 삭제된 프로젝트입니다'); return false; }
+    const g = gtPatch(p, rows), was = p.groups || {}, roll = igRollupPatch(p, g.groups);
+    Object.keys(igRollup(g.groups)).forEach(k => { delete data[k]; });   // 지역에 값이 생겼으면 직접 입력보다 지역이 우선
+    Object.assign(data, roll);   // 프로젝트 대수·설치일
+    closeProjModal(true);
+    if (g.gone) Toast.warn(`그사이 다른 곳에서 뺀 지역 ${g.gone}개의 수정은 저장하지 않았습니다`);
+    if (!Object.keys(data).length && !Object.keys(g.patch).length) return true;
+    FS.updateNow('projects', id, { ...data, ...g.patch });
+    Object.assign(p, data);
+    if (Object.keys(g.patch).length) { p.groups = g.groups; ijSync(id, was); }   // 이어서 여는 창이 바로 볼 수 있게 (구독이 곧 덮어씀)
+    g.moves.forEach(([aid, to]) => FS.updateNow('assets', aid, { group_id: to }));
+    FS.audit('수정', '프로젝트', id, p.name, [(allCustomers.find(c => c.id === p.customer_id) || {}).name, g.log.length && `지역: ${g.log.join(', ')}`, g.moves.length && `서버 ${g.moves.length}대 옮김`].filter(Boolean).join(' · '));
+    Toast.success('수정되었습니다');
   } else {
-    data.quantity = 0; data.install_date = '';
-    if (groups.length) { data.groups = gtMap(groups); Object.assign(data, igRollup(data.groups)); }
+    const cust = allCustomers.find(c => c.id === selectedCustomerId);
+    if (!cust) { Toast.error('다른 곳에서 삭제된 고객사입니다'); return false; }
+    const groups = gtMap(rows);
+    Object.assign(data, { customer_id: cust.id, quantity: 0, install_date: '' }, igRollup(groups), rows.length ? { groups } : {});
     const newId = FS.addNow('projects', { ...data, ...FS.creator() });
-    FS.audit('등록', '프로젝트', newId, data.name, allCustomers.find(c => c.id === data.customer_id)?.name);
+    FS.audit('등록', '프로젝트', newId, data.name, cust.name);
     if (!allProjects.some(x => x.id === newId)) allProjects.push({ id: newId, ...data });
     ijSync(newId, {});
+    closeProjModal(true);
+    selectProject(newId);   // 바로 다음 단계(서버 표)로
+    Toast.success("프로젝트를 추가했습니다 — 이어서 '서버 표'에 서버를 넣으세요", 5000);
   }
-  if (gtHost === 'gt-host-proj') gtEnd();
-  closeProjModal(true);
-  renderProjects();
   renderCustomers();
-  Toast.success(id ? '수정되었습니다' : '프로젝트가 추가되었습니다');
+  renderProjects();
+  if (selectedProjectId) renderAssets();
+  return true;
 }
 
 async function deleteProject(id) {
@@ -1714,7 +1664,7 @@ function openAssetModal(id) {
     igMountSpec('as-spec-host');
     spFormLoad(null);
   }
-  // 지역 칸은 정해지지 않았을 때만 (새 장비인데 지역이 여럿이고 고른 지역이 없을 때). 지역을 옮기는 것은 '지역' 창에서
+  // 지역 칸은 정해지지 않았을 때만 (새 장비인데 지역이 여럿이고 고른 지역이 없을 때). 지역을 옮기는 것은 '서버 표'에서
   const gSel = document.getElementById('f-asset-group');
   document.getElementById('as-group-row').style.display = !id && !gSel.value && gSel.options.length > 2 ? '' : 'none';
   asCsRender(); asCsBase = JSON.stringify(asCsVal());
